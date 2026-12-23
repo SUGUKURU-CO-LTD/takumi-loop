@@ -1,0 +1,72 @@
+{
+  "dataset_id": "public-jp-issuer-samples-v1",
+  "synthetic": true,
+  "reference_repo": "SUGUKURU-CO-LTD/mcp-houjin-bangou",
+  "reference_commit": "fd5775f77b81e796ca03457aa634472670284bd3",
+  "note": "国税庁公開仕様に基づく合成検証データです。実在の事業者情報・個人情報は含みません。",
+  "cases": [
+    {
+      "id": "I1-expire-boundary",
+      "description": "失効日当日（2027-01-01）は無効、前日（2026-12-31）は有効。更新日（2026-10-15）で早期切替しない。",
+      "registration_number": "T9990000000001",
+      "data_as_of": "2027-01-31",
+      "rows": [
+        {
+          "sequence_number": 1,
+          "process": "03",
+          "kind": "2",
+          "registration_date": "2023-10-01",
+          "update_date": "2026-10-15",
+          "cancel_date": null,
+          "expire_date": "2027-01-01",
+          "latest": "1"
+        }
+      ]
+    },
+    {
+      "id": "I2-reregistration-gap",
+      "description": "再登録履歴における空白期間（2028-12-31）は無効、再登録日当日（2029-01-01）は有効。",
+      "registration_number": "T9990000000002",
+      "data_as_of": "2029-01-31",
+      "rows": [
+        {
+          "sequence_number": 1,
+          "process": "04",
+          "kind": "2",
+          "registration_date": "2023-10-01",
+          "cancel_date": "2027-01-01",
+          "expire_date": null,
+          "latest": "0"
+        },
+        {
+          "sequence_number": 2,
+          "process": "01",
+          "kind": "2",
+          "registration_date": "2029-01-01",
+          "cancel_date": null,
+          "expire_date": null,
+          "latest": "1"
+        }
+      ]
+    },
+    {
+      "id": "I3-future-expiration-hypothesis",
+      "description": "data_as_of より将来の失効予定日。国税庁全件CSV収録条件が未確認のため REVIEW。",
+      "registration_number": "T9990000000003",
+      "data_as_of": "2026-10-01",
+      "nta_zenken_future_date_confirmed": false,
+      "rows": [
+        {
+          "sequence_number": 1,
+          "process": "03",
+          "kind": "2",
+          "registration_date": "2023-10-01",
+          "update_date": "2026-09-15",
+          "cancel_date": null,
+          "expire_date": "2026-12-31",
+          "latest": "1"
+        }
+      ]
+    }
+  ]
+}

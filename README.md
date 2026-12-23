@@ -1,0 +1,70 @@
+# Takumi Loop（匠）
+
+**Antigravity Native Plugin / Host-Independent Deterministic Japan Business Logic Verification Engine**
+
+Developed by **SUGUKURU Co., Ltd.**
+
+Takumi Loop（匠）independently and deterministically verifies code outputs against Japanese statutory rules, public specifications (JP PINT, NTA), recipient-specific conditions (GEPS, GECS), and company settings — with zero LLM calls during scoring and full citation provenance.
+
+## Quick Start
+
+```bash
+# Install dependencies
+pnpm install
+
+# Build, typecheck, lint, test
+pnpm typecheck
+pnpm lint
+pnpm build
+pnpm test
+
+# Validate Antigravity plugin strictly
+agy plugin validate --strict .
+
+# Run CLI verification (exit codes: 0=PASS, 1=FAIL, 2=REVIEW, 3=ERROR)
+pnpm cli verify --case inv01-gecs-with-geps-fail
+pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
+
+# Run domain-specific mutation tests, StrykerJS, and 28×3 benchmark
+pnpm mutate:domain
+pnpm mutate:stryker
+pnpm benchmark
+```
+
+## Local Installation (Test Profile Only)
+
+```bash
+# Check existing plugins first (never overwrite existing plugins)
+agy plugin list
+
+# Install into an approved test profile
+agy plugin install .
+
+# Disable without deleting
+agy plugin disable takumi-loop
+```
+
+## Components
+
+- `plugin.json`, `mcp_config.json`, `hooks.json` — Antigravity native plugin manifest, stdio MCP config, and lifecycle hooks
+- `core/` — Host-independent verification engine, frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-issuer`), CLI, domain mutation runner (zero references to `evaluator/`)
+- `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
+- `skills/` — `/takumi-check`, `/jp-invoice`
+- `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)
+- `evaluator/` — Separated benchmark runner (`run-benchmark.ts`), standalone Method A / Method B evaluators, and 28-case unseen evaluation suite (`unseen/cases-v1.ts`; never imported by `core/`, `server/`, or `plugin.json`)
+- Verified primary-source NTA `2026-11-30` `zenken` CSV evidence (ADR-0003): `1,030` `latest='1'` rows with `expireDate > 2026-11-30` across `j_all_20261130.csv` (`32/7,975`) and `h_all_20261130_001.csv` (`998/496,431`), confirming the real defect in `mcp-houjin-bangou` (`fd5775f7`) with zero entity PII stored.
+
+## Documentation
+
+- Japanese README: [README.ja.md](./README.ja.md)
+- Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)
+- Architecture: [docs/architecture.md](./docs/architecture.md)
+- Threat Model: [docs/threat-model.md](./docs/threat-model.md)
+- Benchmark Results: [docs/benchmark.md](./docs/benchmark.md)
+- Verification Log: [docs/verification-log.md](./docs/verification-log.md)
+- Roadmap: [docs/roadmap.md](./docs/roadmap.md)
+- ADRs: [docs/adr/](./docs/adr/)
+
+## License
+
+Apache-2.0

@@ -1,0 +1,446 @@
+import { createHash } from 'node:crypto';
+import type { RuleDefinition, RuleProfile, RuleCitation } from '../schemas/index.js';
+import { RuleDefinitionSchema } from '../schemas/index.js';
+
+export const RULE_SET_VERSION = '1.1.0';
+export const ENGINE_VERSION = '0.1.0';
+export const RETRIEVED_AT_DATE = '2026-12-24';
+
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return '[' + value.map((item) => stableStringify(item)).join(',') + ']';
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return (
+    '{' +
+    keys
+      .filter((k) => obj[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
+      .join(',') +
+    '}'
+  );
+}
+
+export function computeRuleSha256(ruleWithoutHash: Omit<RuleDefinition, 'sha256'>): string {
+  return createHash('sha256').update(stableStringify(ruleWithoutHash), 'utf8').digest('hex');
+}
+
+function freezeRule(rule: Omit<RuleDefinition, 'sha256'>): RuleDefinition {
+  const withHash: RuleDefinition = {
+    ...rule,
+    sha256: computeRuleSha256(rule),
+  };
+  const parsed = RuleDefinitionSchema.parse(withHash);
+  return Object.freeze(parsed);
+}
+
+const RAW_RULES: ReadonlyArray<Omit<RuleDefinition, 'sha256'>> = [
+  {
+    rule_id: 'JP-INV-01-PINT',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: 'JP PINT IBT-010 / IBT-011 出現制約',
+    summary:
+      'JP PINT 1.1.3 における IBT-010（Buyer reference）および IBT-011（Project reference）はそれぞれ任意（0..1）。出現数のみで送信先整合を断定しない。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://docs.peppol.eu/poac/jp/pint-jp/trn-invoice/semantic-model/',
+    source_reference: 'OpenPeppol JP PINT 1.1.3 Semantic Model — IBT-010 / IBT-011 (0..1)',
+    published_at: '2025-11-01',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: 'JP PINT準拠のデジタルインボイス（送信先固有条件の前提となる構造規約）',
+    exceptions: ['一般企業間取引では発注者が特別に指定しない限り空欄を許容する'],
+    expected_behavior: 'IBT-010およびIBT-011は0回または1回のみ出現し、重複しないこと。',
+    evidence: [
+      {
+        id: 'EV-PINT-113-SEMANTIC',
+        title: 'OpenPeppol JP PINT 1.1.3 Semantic Model',
+        source_url: 'https://docs.peppol.eu/poac/jp/pint-jp/trn-invoice/semantic-model/',
+        source_reference: 'IBT-010 Buyer reference / IBT-011 Project reference',
+        excerpt_summary: '両要素ともカーディナリティ 0..1。送信先ごとの固定値指定は各調達システムの仕様で定義される。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+      {
+        id: 'EV-DIGITAL-AGENCY-PINT',
+        title: 'デジタル庁 デジタルインボイス（JP PINT）更新情報',
+        source_url: 'https://www.digital.go.jp/policies/electronic_invoice',
+        source_reference: 'JP PINT 1.1.3 / 1.2.0 公表情報（2026-12-14 1.2.0公表、必須適用2027-03-08予定）',
+        excerpt_summary: '1.2.0の公表日だけでは既存1.1.3合格基準を自動切替せず、適用版を明示管理する。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-01-GEPS',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: '政府電子調達システム（GEPS）向け送信先識別検証',
+    summary:
+      '発注者指定の提出経路が GEPS の場合、IBT-010 は半角大文字 "GEPS"、IBT-011 には検査結果通知メール等に記載された「履行番号」を設定する。',
+    jurisdiction: 'JP',
+    source_type: 'recipient_condition',
+    source_url:
+      'https://www.p-portal.go.jp/pps-web-biz/geps-common/resources/app/pdf/digital_invoice_manual.pdf',
+    source_reference: 'GEPS デジタルインボイス関連 事業者用マニュアル 第1.11版（2026-11-26）2-1-2（p.8）',
+    published_at: '2026-11-26',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: '発注者（請求先）が独立した入力として提出経路に GEPS を指定したデジタルインボイス',
+    exceptions: [
+      '一般企業向け取引には適用しない',
+      'GECS指定案件には適用しない',
+      '送信製品側が自動補完する場合、送信前中間データではなく送信ペイロード相当値を検査する',
+    ],
+    expected_behavior:
+      'IBT-010 === "GEPS"（半角大文字完全一致）かつ IBT-011 === 発注側通知の履行番号（非空・請求書IDとの混同禁止）。',
+    evidence: [
+      {
+        id: 'EV-GEPS-MANUAL-111',
+        title: 'GEPS デジタルインボイス関連 事業者用マニュアル 第1.11版',
+        source_url:
+          'https://www.p-portal.go.jp/pps-web-biz/geps-common/resources/app/pdf/digital_invoice_manual.pdf#page=8',
+        source_reference: '2-1-2 適格請求書（紙面8ページ）',
+        excerpt_summary:
+          '買い手参照（IBT-010）に半角大文字 "GEPS"、プロジェクト参照（IBT-011）に検査結果通知等の「履行番号」を指定。',
+        retrieved_at: RETRIEVED_AT_DATE,
+        verification_note: '実システムへの送信・受領は未検証（送信前フィールド値のみ比較）。',
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-01-GECS',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: '国土交通省電子契約システム（GECS）向け送信先識別検証',
+    summary:
+      '発注者指定の提出経路が GECS の場合、IBT-010 は半角大文字 "GECS"、IBT-011 にはGECSで発行された「請求書ID」を設定する。',
+    jurisdiction: 'JP',
+    source_type: 'recipient_condition',
+    source_url: 'https://www.gecs.mlit.go.jp/b_kensaseikyu.pdf',
+    source_reference: '国土交通省 電子契約システム（工事・業務）操作マニュアル 検査・請求業務編（2026-01）第3.3節 / p.53',
+    published_at: '2026-01-01',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: '発注者（請求先）が独立した入力として提出経路に GECS を指定したデジタルインボイス',
+    exceptions: [
+      '一般企業向け取引には適用しない',
+      'GEPS指定案件には適用しない',
+    ],
+    expected_behavior:
+      'IBT-010 === "GECS"（半角大文字完全一致）かつ IBT-011 === GECS発行の請求書ID（非空・履行番号との混同禁止）。',
+    evidence: [
+      {
+        id: 'EV-GECS-MANUAL-2026',
+        title: '国土交通省 電子契約システム（工事・業務）操作マニュアル 検査・請求業務編',
+        source_url: 'https://www.gecs.mlit.go.jp/b_kensaseikyu.pdf#page=54',
+        source_reference: '第3.3節（紙面53ページ / PDF 54ページ）',
+        excerpt_summary:
+          'IBT-010に半角大文字 "GECS"、IBT-011に請求書ID発行通知メールの「請求書ID」を入力する。未入力時は到達せずエラーメールも送信できない旨の説明あり。',
+        retrieved_at: RETRIEVED_AT_DATE,
+        verification_note: '誤った文字列（例: GEPS）を入れた場合の実際の配送・受付エラー応答は未検証。',
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-02-ROUNDING',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: '適格請求書 税率別1回の端数処理整合（参考規則）',
+    summary:
+      '同一請求書・単一税率の消費税計算では、明細行ごとではなく税率ごとの対価合計に対して1回のみ端数処理を行う（任意方式は法令上選択可だが製品設定と一致させること）。',
+    jurisdiction: 'JP',
+    source_type: 'statute',
+    source_url: 'https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/01-01.pdf',
+    source_reference: '消費税法施行令第70条の10 / 国税庁インボイスQ&A 問57（p.107）',
+    published_at: '2023-10-01',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: '適格請求書で税率別消費税額を算出する処理（会社設定で四捨五入・切捨て・切上げを明示）',
+    exceptions: ['切上げ・切捨て・四捨五入の選択自体は事業者裁量であり、設定未指定時はREVIEWとする'],
+    expected_behavior:
+      '同一税率の明細を分割しても、税率別合計に対する1回端数処理結果と一致すること（例: 税抜10% 104円×2行=208円 → 四捨五入設定で21円）。',
+    evidence: [
+      {
+        id: 'EV-NTA-QA-57',
+        title: '国税庁 インボイスQ&A 問57',
+        source_url:
+          'https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/01-01.pdf#page=107',
+        source_reference: '問57（1つの適格請求書につき税率ごとに1回の端数処理）',
+        excerpt_summary: '個々の商品ごとの消費税額の合計は認められず、税率区分ごとの合計額に1回だけ端数処理を行う。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+      {
+        id: 'EV-PINT-051',
+        title: 'OpenPeppol JP PINT ALIGNED-IBRP-051-JP',
+        source_url: 'https://docs.peppol.eu/poac/jp/pint-jp/trn-invoice/rule/aligned-ibrp-051-jp/',
+        source_reference: 'ALIGNED-IBRP-051-JP',
+        excerpt_summary: '208円10%の例では規則051単独で20円・21円の両方が許容され得るため、計算設定と明細分割試験の併用が必要。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-01-BOUNDARY',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: '適格請求書発行事業者 登録日・取消日・失効日の境界判定',
+    summary:
+      '基準日判定では登録日当日は有効、取消日当日・失効日当日は無効とする。更新日（updateDate）は効力発生日ではないため早期切替してはならない。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/files/k-web-api-tetuduki.pdf',
+    source_reference: '国税庁 Web-API機能の利用手続 参考2（p.9） / Web-API FAQ 問9（p.5）',
+    published_at: '2023-10-01',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: '登録番号・基準日を指定した適格請求書発行事業者の有効期間判定',
+    exceptions: ['複数登録期間がある場合は各期間を独立に判定し、いずれかが有効なら有効とする'],
+    expected_behavior:
+      'reference_date >= registration_date かつ (cancel_date === null || reference_date < cancel_date) かつ (expire_date === null || reference_date < expire_date)。',
+    evidence: [
+      {
+        id: 'EV-NTA-WEBAPI-REF2',
+        title: '国税庁 Web-API機能の利用手続・参考2',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/files/k-web-api-tetuduki.pdf#page=9',
+        source_reference: '参考2 登録履歴サンプル（更新日と失効日の分離）',
+        excerpt_summary: '登録の効力発生日は登録日、喪失日は取消日・失効日であり、公表データの更新年月日とは異なる。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-02-REREGISTRATION',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: '再登録履歴および登録空白期間の遡及防止',
+    summary:
+      '取消・失効後に再登録された事業者では、登録期間を複数保持して空白期間を無効（false）と判定する。最新の registered 状態を過去に遡及させてはならない。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/files/web-api_faq.pdf',
+    source_reference: '国税庁 Web-API FAQ 問9（p.5） / 履歴の範囲 FAQ 0014',
+    published_at: '2023-10-01',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: '同一登録番号に複数の登録年月日レコードが存在する履歴照会',
+    exceptions: ['process="99"（削除）は登録期間構築から除外する'],
+    expected_behavior:
+      'periods は登録年月日昇順で複数保持され、空白期間の日付では was_registered_on_reference_date === false、再登録日以降は true を返す。',
+    evidence: [
+      {
+        id: 'EV-NTA-FAQ-0014',
+        title: '国税庁 公表サイトFAQ 履歴の範囲',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/faq/faq-category/300/faq0014.html',
+        source_reference: 'FAQ 0014',
+        excerpt_summary: '過去の登録・取消・再登録の履歴に基づき、取引日時点で有効であったかを確認する。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-03-FUTURE-EXPIRE',
+    version: '1.1.0',
+    profile: 'jp-issuer',
+    title: '将来失効予定日における status と基準日判定の整合（国税庁全件CSV実測確認済）',
+    summary:
+      '国税庁2026-11-30月末全件CSV実測により、最新行（latest="1"）に data_as_of より将来の失効年月日を含む行が実在することを確認（j_all_20261130.csv: 32/7,975件、h_all_20261130_001.csv: 998/496,431件）。expireDate の有無のみで status="expired" とすると基準日時点の有効性（true）と矛盾する。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/download/zenken/',
+    source_reference:
+      '国税庁 月末全件データ（2026-11-30時点 CSV実測: 計1,030件の将来失効行） / mcp-houjin-bangou fd5775f7',
+    published_at: '2026-12-22',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2026-12-22',
+    effective_until: null,
+    applicability: '全件CSVまたは合成行に将来の失効予定日・取消予定日が含まれるケース',
+    exceptions: [
+      '供給条件確認フラグ（nta_zenken_future_date_confirmed）が未指定/falseの入力では断定せずREVIEWを返す',
+    ],
+    expected_behavior:
+      'data_as_of 時点の status が「失効済み/取消済み」と「同日基準で有効（true）」で矛盾しないこと。供給条件確認済み入力で矛盾がある場合はFAILを返す。',
+    evidence: [
+      {
+        id: 'EV-NTA-ZENKEN',
+        title: '国税庁 適格請求書発行事業者公表システム 全件データダウンロード',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/download/zenken/',
+        source_reference: '前月末日時点スナップショット（2026-11-30）',
+        excerpt_summary: '全件データは前月末日時点の状態をまとめたファイルとして翌月初に公表される。',
+        retrieved_at: RETRIEVED_AT_DATE,
+        verification_note:
+          '2026-11-30全件CSV実測（個別事業者情報・登録番号は非保持）: j_all_20261130.csv（7,975行中 latest="1" かつ expireDate > 2026-11-30 が 32件、registrationDate > 2026-11-30 が 5件、cancelDate > 2026-11-30 が 0件）、h_all_20261130_001.csv（496,431行中 latest="1" かつ expireDate > 2026-11-30 が 998件、registrationDate > 2026-11-30 が 304件、cancelDate > 2026-11-30 が 0件）。例: 2026-12-01, 2027-01-01, 2027-04-01。',
+      },
+      {
+        id: 'EV-MHB-FD5775F7',
+        title: 'mcp-houjin-bangou src/repository/invoice-repository.ts (fd5775f7)',
+        source_url:
+          'https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/blob/fd5775f77b81e796ca03457aa634472670284bd3/src/repository/invoice-repository.ts',
+        source_reference: 'status 判定ロジック（hasCancel / hasExpire に data_as_of 比較なし）',
+        excerpt_summary:
+          'status は最新行の cancelDate/expireDate 有無のみで決定される一方、was_registered_on_reference_date は基準日比較を行う。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-04-NOTFOUND-UNAVAILABLE',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: 'not_found / DATA_UNAVAILABLE / INVALID_INPUT / 基準日超過の厳密区別',
+    summary:
+      '該当なし（not_found）は「未登録」と断定せずデータ時点の未掲載として返す。DB未利用は DATA_UNAVAILABLE、不正入力は INVALID_INPUT として区別し、基準日超過時は注意書きを必須化する。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/download/zenken/',
+    source_reference: '国税庁 全件データ更新方式 / mcp-houjin-bangou interface v1.9',
+    published_at: '2026-12-22',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: 'lookup_invoice_issuer および verify_counterparty のエラー・不在・時点超過ハンドリング',
+    exceptions: ['process="99"（削除）は not_found として正常応答する'],
+    expected_behavior:
+      'not_found 時は was_registered_on_reference_date=null、DATA_UNAVAILABLE 時は not_found に化けさせずエラーコード DATA_UNAVAILABLE、reference_date > data_as_of 時は反映範囲注意書きを含める。',
+    evidence: [
+      {
+        id: 'EV-NTA-FAQ-0004',
+        title: '国税庁 公表サイトFAQ 最終更新日の意味',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/faq/faq-category/100/faq0004.html',
+        source_reference: 'FAQ 0004',
+        excerpt_summary: 'スナップショット基準日以降の変更は未反映であるため、未掲載をもって未登録と断定できない。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-05-CROSS-TOOL',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: 'lookup_invoice_issuer と verify_counterparty 間の判定整合性',
+    summary:
+      '同一の登録番号・基準日・データスナップショットに対し、2つのMCPツールが返す status・was_registered_on_reference_date・data_as_of・periods が一致すること。',
+    jurisdiction: 'JP',
+    source_type: 'company_setting',
+    source_url:
+      'https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/blob/fd5775f77b81e796ca03457aa634472670284bd3/src/tools/verify-counterparty.ts',
+    source_reference: 'mcp-houjin-bangou fd5775f7 — lookup_invoice_issuer.ts & verify-counterparty.ts',
+    published_at: '2026-12-22',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2026-12-22',
+    effective_until: null,
+    applicability: 'verify_counterparty に登録番号を明示指定し、lookup_invoice_issuer と同一条件で照合する場合',
+    exceptions: ['法人番号から派生照会（derived_from_corporate_number）した場合は明示照会と警告レベルが異なる'],
+    expected_behavior:
+      'status / was_registered_on_reference_date / data_as_of / periods が両ツール間で完全一致し、テキスト出力と構造化出力も矛盾しないこと。',
+    evidence: [
+      {
+        id: 'EV-MHB-CROSS-TOOL',
+        title: 'mcp-houjin-bangou 2ツール実装比較',
+        source_url:
+          'https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/blob/fd5775f77b81e796ca03457aa634472670284bd3/src/tools/lookup-invoice-issuer.ts',
+        source_reference: 'lookup-invoice-issuer.ts / verify-counterparty.ts',
+        excerpt_summary: '両ツールは同一 DbInvoiceDataProvider を経由するが、overall_status 集約時に status と was_registered_on_reference_date の扱いが異なる。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-06-PRIVACY',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: '個人事業者（kind="1"）および区分不明時の個人情報非開示',
+    summary:
+      '事業者区分が個人事業者（kind="1"）または不明の場合、DBに名称・所在地・国内外区分が残っていても出力では常に null とする。',
+    jurisdiction: 'JP',
+    source_type: 'company_setting',
+    source_url:
+      'https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/blob/fd5775f77b81e796ca03457aa634472670284bd3/src/repository/invoice-repository.ts',
+    source_reference: 'mcp-houjin-bangou R5 厳格許可リスト（kind === "2" のみ開示）',
+    published_at: '2026-12-22',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability: 'kind="1"（個人事業者）または kind が未定義・空・未知コードの全レスポンス',
+    exceptions: [],
+    expected_behavior: 'corporate_name === null && location === null && country === null。',
+    evidence: [
+      {
+        id: 'EV-MHB-R5-GATE',
+        title: 'mcp-houjin-bangou 個人事業者情報マスキング規約',
+        source_url:
+          'https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/blob/fd5775f77b81e796ca03457aa634472670284bd3/src/repository/invoice-repository.ts',
+        source_reference: 'canExposeIdentity = latestRow.kind === "2"',
+        excerpt_summary: '個人事業者・人格区分不明は氏名・屋号・所在地・国内外区分を一切返却しない。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+];
+
+export const RULES: ReadonlyArray<RuleDefinition> = Object.freeze(RAW_RULES.map(freezeRule));
+
+const RULES_BY_ID = new Map<string, RuleDefinition>(RULES.map((r) => [r.rule_id, r]));
+
+export function getRuleById(ruleId: string): RuleDefinition | undefined {
+  return RULES_BY_ID.get(ruleId);
+}
+
+export function requireRuleById(ruleId: string): RuleDefinition {
+  const rule = RULES_BY_ID.get(ruleId);
+  if (!rule) {
+    throw new Error(`Unknown rule_id: ${ruleId}`);
+  }
+  return rule;
+}
+
+export function listRules(profile: RuleProfile | 'all' = 'all'): ReadonlyArray<RuleDefinition> {
+  if (profile === 'all') {
+    return RULES;
+  }
+  return RULES.filter((r) => r.profile === profile);
+}
+
+export function toRuleCitation(rule: RuleDefinition): RuleCitation {
+  return {
+    rule_id: rule.rule_id,
+    rule_version: rule.version,
+    source_type: rule.source_type,
+    source_url: rule.source_url,
+    source_reference: rule.source_reference,
+    published_at: rule.published_at,
+    retrieved_at: rule.retrieved_at,
+    applicability: rule.applicability,
+    approved_status: rule.approved_status,
+  };
+}

@@ -1,0 +1,127 @@
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+const SERVER_ENTRY = join(process.cwd(), 'dist', 'server', 'index.js');
+
+async function withMcpClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
+  const transport = new StdioClientTransport({
+    command: 'node',
+    args: [SERVER_ENTRY],
+    cwd: process.cwd(),
+  });
+  const client = new Client({ name: 'takumi-contract-test', version: '0.1.0' });
+  await client.connect(transport);
+  try {
+    return await fn(client);
+  } finally {
+    await client.close();
+  }
+}
+
+describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
+  it('exposes the 4 required tools and binds inline UI resource URI', async () => {
+    await withMcpClient(async (client) => {
+      const list = await client.listTools();
+      const names = list.tools.map((t) => t.name).sort();
+      expect(names).toEqual([
+        'takumi_compare_results',
+        'takumi_get_evidence',
+        'takumi_list_rules',
+        'takumi_verify_case',
+      ]);
+
+      const verifyTool = list.tools.find((t) => t.name === 'takumi_verify_case');
+      const uiMeta = (verifyTool?._meta as { ui?: { resourceUri?: string } } | undefined)?.ui;
+      expect(uiMeta?.resourceUri).toBe('ui://takumi-loop/result.html');
+    });
+  });
+
+  it('serves ui://takumi-loop/result.html with MCP App MIME type and no external scripts', async () => {
+    await withMcpClient(async (client) => {
+      const resList = await client.listResources();
+      expect(resList.resources.some((r) => r.uri === 'ui://takumi-loop/result.html')).toBe(true);
+
+      const read = await client.readResource({ uri: 'ui://takumi-loop/result.html' });
+      const first = read.contents[0];
+      expect(first?.mimeType).toBe('text/html;profile=mcp-app');
+      const cspMeta = (
+        first as { _meta?: { ui?: { csp?: { connectDomains?: string[]; resourceDomains?: string[] } } } } | undefined
+      )?._meta?.ui?.csp;
+      expect(cspMeta?.connectDomains).toEqual([]);
+      expect(cspMeta?.resourceDomains).toEqual([]);
+      const html = 'text' in (first ?? {}) ? String((first as { text: string }).text) : '';
+      expect(html).toContain('Takumi Loop（匠）');
+      expect(html).toContain('未検証の範囲');
+      expect(html).toContain('適用条件: ');
+      expect(html).toContain('appCapabilities');
+      expect(html).toContain('ui/notifications/initialized');
+      expect(html).toContain('ui/open-link');
+      expect(html).toContain('ui/notifications/tool-cancelled');
+      expect(html).not.toContain('clientCapabilities');
+      expect(html).not.toMatch(/<script[^>]+src=/i);
+    });
+  });
+
+  it('returns plain-text content and valid structuredContent for verify/list/evidence/compare', async () => {
+    await withMcpClient(async (client) => {
+      const failRes = await client.callTool({
+        name: 'takumi_verify_case',
+        arguments: { case_id: 'inv01-gecs-with-geps-fail' },
+      });
+      expect(failRes.isError).toBeFalsy();
+      const failStructured = failRes.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        llm_calls: number;
+      };
+      expect(failStructured.overall_status).toBe('FAIL');
+      expect(failStructured.exit_code).toBe(1);
+      expect(failStructured.llm_calls).toBe(0);
+      expect(JSON.stringify(failRes.content)).toContain('GECS');
+
+      const cmpRes = await client.callTool({
+        name: 'takumi_compare_results',
+        arguments: {
+          baseline_case_id: 'inv01-gecs-with-geps-fail',
+          candidate_case_id: 'inv01-gecs-fixed-pass',
+        },
+      });
+      const cmpStructured = cmpRes.structuredContent as {
+        comparison: { baseline_status: string; candidate_status: string; status_changed: boolean };
+      };
+      expect(cmpStructured.comparison.baseline_status).toBe('FAIL');
+      expect(cmpStructured.comparison.candidate_status).toBe('PASS');
+      expect(cmpStructured.comparison.status_changed).toBe(true);
+
+      const rulesRes = await client.callTool({
+        name: 'takumi_list_rules',
+        arguments: { profile: 'jp-invoice' },
+      });
+      expect((rulesRes.structuredContent as { count: number }).count).toBe(4);
+
+      const evRes = await client.callTool({
+        name: 'takumi_get_evidence',
+        arguments: { rule_id: 'JP-INV-01-GECS' },
+      });
+      expect((evRes.structuredContent as { source_url: string }).source_url).toContain(
+        'gecs.mlit.go.jp',
+      );
+    });
+  });
+
+  it('rejects arbitrary paths, commands, URLs, or caller-supplied expected values', async () => {
+    await withMcpClient(async (client) => {
+      const injected = await client.callTool({
+        name: 'takumi_verify_case',
+        arguments: {
+          case_id: '/etc/passwd',
+          command: 'whoami',
+          expected: 'PASS',
+        },
+      });
+      expect(injected.isError).toBe(true);
+    });
+  });
+});

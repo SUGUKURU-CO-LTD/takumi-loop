@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "takumi-loop": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/dist/server/index.js"
+      ],
+      "env": {
+        "TAKUMI_PLUGIN_DATA": "${PLUGIN_DATA}"
+      }
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "name": "@sugukuru/takumi-loop",
+  "version": "0.1.0",
+  "description": "Takumi Loop (匠) — Antigravity native plugin & host-independent deterministic verification engine for Japanese statutory, public specification, and business logic rules.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "SUGUKURU Co., Ltd.",
+    "url": "https://github.com/SUGUKURU-CO-LTD"
+  },
+  "type": "module",
+  "bin": {
+    "takumi": "./dist/core/cli.js"
+  },
+  "exports": {
+    "./engine": "./dist/core/engine/index.js",
+    "./rules": "./dist/core/rules/index.js",
+    "./schemas": "./dist/core/schemas/index.js",
+    "./adapters/jp-invoice": "./dist/core/adapters/jp-invoice.js",
+    "./adapters/jp-issuer": "./dist/core/adapters/jp-issuer.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint core server tests scripts evaluator",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:contract": "vitest run tests/contract",
+    "test:acceptance": "vitest run tests/acceptance",
+    "test:regression": "vitest run tests/regression",
+    "test:hooks": "vitest run tests/integration/hooks.test.ts",
+    "mutate:domain": "tsx core/mutation/run-domain-mutation.ts",
+    "mutate:stryker": "stryker run",
+    "benchmark": "tsx evaluator/run-benchmark.ts",
+    "server": "node dist/server/index.js",
+    "cli": "node dist/core/cli.js",
+    "validate:plugin": "agy plugin validate --strict ."
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "tsx": "4.23.16",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

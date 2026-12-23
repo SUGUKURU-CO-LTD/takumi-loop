@@ -1,0 +1,56 @@
+{
+  "dataset_id": "public-jp-invoice-samples-v1",
+  "synthetic": true,
+  "data_as_of": "2026-12-24",
+  "note": "公開仕様に基づく合成デモデータです。実在の請求書・取引先・個人情報は含みません。",
+  "cases": [
+    {
+      "case_id": "inv01-gecs-with-geps-fail",
+      "expected_status": "FAIL",
+      "buyer_designated_destination": "GECS",
+      "expected_gecs_invoice_id": "123456789",
+      "observed": {
+        "ibt_010_buyer_reference": "GEPS",
+        "ibt_011_project_reference": "123456789"
+      }
+    },
+    {
+      "case_id": "inv01-gecs-fixed-pass",
+      "expected_status": "PASS",
+      "buyer_designated_destination": "GECS",
+      "expected_gecs_invoice_id": "123456789",
+      "observed": {
+        "ibt_010_buyer_reference": "GECS",
+        "ibt_011_project_reference": "123456789"
+      }
+    },
+    {
+      "case_id": "inv01-geps-with-gecs-fail",
+      "expected_status": "FAIL",
+      "buyer_designated_destination": "GEPS",
+      "expected_fulfillment_number": "2026-00012345",
+      "observed": {
+        "ibt_010_buyer_reference": "GECS",
+        "ibt_011_project_reference": "2026-00012345"
+      }
+    },
+    {
+      "case_id": "inv01-destination-unspecified-review",
+      "expected_status": "REVIEW",
+      "buyer_designated_destination": "UNSPECIFIED",
+      "observed": {
+        "ibt_010_buyer_reference": "GEPS",
+        "ibt_011_project_reference": "2026-00012345"
+      }
+    },
+    {
+      "case_id": "inv01-private-company-na",
+      "expected_status": "NOT_APPLICABLE",
+      "buyer_designated_destination": "PRIVATE_COMPANY",
+      "observed": {
+        "ibt_010_buyer_reference": null,
+        "ibt_011_project_reference": null
+      }
+    }
+  ]
+}

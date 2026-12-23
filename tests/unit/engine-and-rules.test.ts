@@ -1,0 +1,1148 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { RULES, getRuleById, listRules } from '../../core/rules/index.js';
+import { computeRuleSha256 } from '../../core/rules/registry.js';
+import { RuleDefinitionSchema } from '../../core/schemas/index.js';
+import {
+  evaluateInvoiceDestination,
+  evaluateInvoiceTaxRounding,
+} from '../../core/adapters/jp-invoice.js';
+import {
+  buildExpectedPeriods,
+  evaluateCrossToolConsistency,
+  evaluateFutureExpiration,
+  evaluateIssuerBoundary,
+  evaluateIssuerReregistration,
+  evaluateNotFoundVsUnavailable,
+  evaluatePrivacyGate,
+} from '../../core/adapters/jp-issuer.js';
+import { countResults, resolveOverallStatus } from '../../core/engine/status.js';
+import { compareTwoCases } from '../../core/engine/index.js';
+
+describe('Rules registry metadata & source separation', () => {
+  it('validates every rule against RuleDefinitionSchema with required provenance fields', () => {
+    expect(RULES.length).toBeGreaterThanOrEqual(10);
+    for (const rule of RULES) {
+      expect(() => RuleDefinitionSchema.parse(rule)).not.toThrow();
+      expect(rule.sha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(rule.evidence.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('separates statute, public_spec, recipient_condition, and company_setting', () => {
+    expect(getRuleById('JP-INV-02-ROUNDING')?.source_type).toBe('statute');
+    expect(getRuleById('JP-INV-01-PINT')?.source_type).toBe('public_spec');
+    expect(getRuleById('JP-INV-01-GEPS')?.source_type).toBe('recipient_condition');
+    expect(getRuleById('JP-INV-01-GECS')?.source_type).toBe('recipient_condition');
+    expect(getRuleById('JP-ISSUER-03-FUTURE-EXPIRE')?.source_type).toBe('public_spec');
+    expect(getRuleById('JP-ISSUER-03-FUTURE-EXPIRE')?.version).toBe('1.1.0');
+    expect(getRuleById('JP-ISSUER-03-FUTURE-EXPIRE')?.approved_status).toBe('approved');
+    expect(getRuleById('JP-ISSUER-05-CROSS-TOOL')?.source_type).toBe('company_setting');
+    expect(getRuleById('JP-ISSUER-06-PRIVACY')?.source_type).toBe('company_setting');
+  });
+
+  it('filters rules by profile', () => {
+    expect(listRules('jp-invoice').every((r) => r.profile === 'jp-invoice')).toBe(true);
+    expect(listRules('jp-issuer').every((r) => r.profile === 'jp-issuer')).toBe(true);
+    expect(listRules('all').length).toBe(RULES.length);
+  });
+
+  it('enforces strict isolation: core/ and server/ never import or reference evaluator/', () => {
+    const collectTs = (dir: string): string[] => {
+      const files: string[] = [];
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) {
+          files.push(...collectTs(full));
+        } else if (entry.endsWith('.ts') || entry.endsWith('.js') || entry.endsWith('.mjs')) {
+          files.push(full);
+        }
+      }
+      return files;
+    };
+    const targets = [
+      ...collectTs(join(process.cwd(), 'core')),
+      ...collectTs(join(process.cwd(), 'server')),
+    ];
+    expect(targets.length).toBeGreaterThan(0);
+    for (const file of targets) {
+      const src = readFileSync(file, 'utf8');
+      expect(src, file).not.toMatch(/evaluator[\\/]/);
+    }
+  });
+
+  it('hashes nested evidence fields recursively so evidence tampering changes sha256', () => {
+    const base = getRuleById('JP-INV-01-GECS')!;
+    const { sha256: _origHash, ...withoutHash } = base;
+    expect(computeRuleSha256(withoutHash)).toBe(_origHash);
+
+    const tampered = {
+      ...withoutHash,
+      evidence: [
+        {
+          ...withoutHash.evidence[0]!,
+          excerpt_summary: 'TAMPERED EVIDENCE TEXT',
+        },
+      ],
+    };
+    expect(computeRuleSha256(tampered)).not.toBe(_origHash);
+
+    const tamperedId = {
+      ...withoutHash,
+      evidence: [
+        {
+          ...withoutHash.evidence[0]!,
+          id: 'EV-TAMPERED',
+        },
+      ],
+    };
+    expect(computeRuleSha256(tamperedId)).not.toBe(_origHash);
+  });
+});
+
+describe('Status precedence & exit codes', () => {
+  const cleanIntegrity = {
+    planned_count: 1,
+    executed_count: 1,
+    missing_result_ids: [],
+    duplicate_result_ids: [],
+    stale_commit_detected: false,
+    rule_version_mismatch: false,
+    timed_out: false,
+    interrupted: false,
+    applicability_undetermined: false,
+  };
+
+  it('counts every status accurately', () => {
+    expect(
+      countResults(['PASS', 'PASS', 'FAIL', 'REVIEW', 'ERROR', 'NOT_APPLICABLE']),
+    ).toEqual({
+      pass: 2,
+      fail: 1,
+      review: 1,
+      error: 1,
+      not_applicable: 1,
+    });
+  });
+
+  it('returns PASS(0) only when all checks pass cleanly', () => {
+    const res = resolveOverallStatus(countResults(['PASS']), cleanIntegrity);
+    expect(res).toEqual({ status: 'PASS', exitCode: 0 });
+    expect(resolveOverallStatus(countResults(['PASS', 'NOT_APPLICABLE']), cleanIntegrity)).toEqual({
+      status: 'PASS',
+      exitCode: 0,
+    });
+  });
+
+  it('returns max exit code when mixed (ERROR=3 > REVIEW=2 > FAIL=1 > PASS=0)', () => {
+    expect(resolveOverallStatus(countResults(['PASS', 'FAIL']), cleanIntegrity)).toEqual({
+      status: 'FAIL',
+      exitCode: 1,
+    });
+    expect(resolveOverallStatus(countResults(['FAIL', 'NOT_APPLICABLE']), cleanIntegrity)).toEqual({
+      status: 'FAIL',
+      exitCode: 1,
+    });
+    expect(resolveOverallStatus(countResults(['FAIL', 'REVIEW']), cleanIntegrity)).toEqual({
+      status: 'REVIEW',
+      exitCode: 2,
+    });
+    expect(resolveOverallStatus(countResults(['FAIL', 'REVIEW', 'ERROR']), cleanIntegrity)).toEqual(
+      { status: 'ERROR', exitCode: 3 },
+    );
+  });
+
+  it('never returns PASS when only NOT_APPLICABLE results exist', () => {
+    const res = resolveOverallStatus(countResults(['NOT_APPLICABLE']), cleanIntegrity);
+    expect(res).toEqual({ status: 'REVIEW', exitCode: 2 });
+  });
+
+  it('returns ERROR(3) for every single hard integrity flag independently', () => {
+    const passCounts = countResults(['PASS']);
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, executed_count: 0 }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, planned_count: 0 }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, missing_result_ids: ['m1'] }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, duplicate_result_ids: ['d1'] }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, stale_commit_detected: true }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, rule_version_mismatch: true }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, timed_out: true }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, interrupted: true }).status,
+    ).toBe('ERROR');
+    expect(
+      resolveOverallStatus(passCounts, { ...cleanIntegrity, applicability_undetermined: true })
+        .status,
+    ).toBe('REVIEW');
+    expect(
+      resolveOverallStatus(
+        { pass: 0, fail: 0, review: 0, error: 0, not_applicable: 0 },
+        cleanIntegrity,
+      ),
+    ).toEqual({ status: 'ERROR', exitCode: 3 });
+  });
+
+  it('does not mark mismatched fields as resolved when comparing FAIL against REVIEW', () => {
+    const report = compareTwoCases(
+      'inv01-gecs-with-geps-fail',
+      'inv01-destination-unspecified-review',
+    );
+    const ibt010 = report.comparison?.changed_fields.find((f) => f.field === 'IBT-010');
+    expect(ibt010).toBeDefined();
+    expect(ibt010?.resolved).toBe(false);
+    expect(ibt010?.candidate_actual).toBe('(未評価/判定保留)');
+    expect(report.comparison?.summary).toContain('解消した差分: 0件');
+  });
+});
+
+describe('INV-01 & INV-02 invoice adapter', () => {
+  it('fails GECS designated when GEPS is emitted', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't1',
+      label: 't1',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '123456789' },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('FAIL');
+    expect(r.rule_id).toBe('JP-INV-01-GECS');
+    expect(r.diffs[0]?.field).toBe('IBT-010');
+  });
+
+  it('passes GECS designated when IBT-010 and IBT-011 match', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't2',
+      label: 't2',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '123456789' },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('PASS');
+  });
+
+  it('fails GEPS designated when GECS is emitted', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't3',
+      label: 't3',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-00012345',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '2026-00012345' },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('FAIL');
+    expect(r.rule_id).toBe('JP-INV-01-GEPS');
+  });
+
+  it('returns REVIEW without inferring from output when destination is UNSPECIFIED', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't4',
+      label: 't4',
+      buyer_designated_destination: 'UNSPECIFIED',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '2026-00012345' },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('REVIEW');
+  });
+
+  it('does not enforce government rules on PRIVATE_COMPANY', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't5',
+      label: 't5',
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: null, ibt_011_project_reference: null },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('NOT_APPLICABLE');
+  });
+
+  it('fails JP PINT cardinality violation (>1 occurrence)', () => {
+    const r = evaluateInvoiceDestination({
+      case_id: 't6',
+      label: 't6',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_010_count: 2,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(r.status).toBe('FAIL');
+    expect(r.rule_id).toBe('JP-INV-01-PINT');
+  });
+
+  it('distinguishes line-level vs rate-level rounding and unspecified mode', () => {
+    const failRes = evaluateInvoiceTaxRounding({
+      case_id: 'r1',
+      label: 'r1',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'round_half_up',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 20,
+      data_as_of: '2026-12-24',
+    });
+    expect(failRes.status).toBe('FAIL');
+
+    const floorOk = evaluateInvoiceTaxRounding({
+      case_id: 'r2',
+      label: 'r2',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'floor',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 20,
+      data_as_of: '2026-12-24',
+    });
+    expect(floorOk.status).toBe('PASS');
+
+    const ceilOk = evaluateInvoiceTaxRounding({
+      case_id: 'r3',
+      label: 'r3',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'ceil',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 21,
+      data_as_of: '2026-12-24',
+    });
+    expect(ceilOk.status).toBe('PASS');
+
+    const reviewRes = evaluateInvoiceTaxRounding({
+      case_id: 'r4',
+      label: 'r4',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'unspecified',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 20,
+      data_as_of: '2026-12-24',
+    });
+    expect(reviewRes.status).toBe('REVIEW');
+
+    const badAmount = evaluateInvoiceTaxRounding({
+      case_id: 'r5',
+      label: 'r5',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'round_half_up',
+      line_amounts_excl_tax: [104.5, 104],
+      observed_tax_amount_yen: 21,
+      data_as_of: '2026-12-24',
+    });
+    expect(badAmount.status).toBe('ERROR');
+
+    const negCount = evaluateInvoiceDestination({
+      case_id: 't7',
+      label: 't7',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_010_count: -1,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(negCount.status).toBe('FAIL');
+    expect(negCount.rule_id).toBe('JP-INV-01-PINT');
+
+    // Contradiction: explicit count=0 while non-empty value is present
+    const zeroCountWithVal = evaluateInvoiceDestination({
+      case_id: 't7b',
+      label: 't7b',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_010_count: 0,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(zeroCountWithVal.status).toBe('FAIL');
+    expect(zeroCountWithVal.rule_id).toBe('JP-INV-01-PINT');
+  });
+
+  it('covers IBT-011 cardinality, GEPS/GECS missing IDs, mismatches, empty values, and rounding distinctions', () => {
+    // IBT-011 cardinality > 1
+    const dup011 = evaluateInvoiceDestination({
+      case_id: 't8',
+      label: 't8',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-00012345',
+      expected_gecs_invoice_id: null,
+      observed: {
+        ibt_010_buyer_reference: 'GEPS',
+        ibt_011_project_reference: '2026-00012345',
+        ibt_011_count: 2,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(dup011.status).toBe('FAIL');
+    expect(dup011.rule_id).toBe('JP-INV-01-PINT');
+    expect(dup011.diffs[0]?.field).toBe('IBT-011');
+
+    // GECS missing expected invoice ID -> REVIEW
+    const gecsMissingId = evaluateInvoiceDestination({
+      case_id: 't9',
+      label: 't9',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '   ',
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '123456789' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsMissingId.status).toBe('REVIEW');
+    expect(gecsMissingId.rule_id).toBe('JP-INV-01-GECS');
+
+    // GECS missing observed IBT-010 and IBT-011 -> FAIL with 2 diffs
+    const gecsEmpty = evaluateInvoiceDestination({
+      case_id: 't10',
+      label: 't10',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: { ibt_010_buyer_reference: null, ibt_011_project_reference: null },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsEmpty.status).toBe('FAIL');
+    expect(gecsEmpty.diffs.length).toBe(2);
+
+    // GECS wrong IBT-011 -> FAIL
+    const gecsWrong011 = evaluateInvoiceDestination({
+      case_id: 't11',
+      label: 't11',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '999999999' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsWrong011.status).toBe('FAIL');
+    expect(gecsWrong011.diffs[0]?.field).toBe('IBT-011');
+
+    // GEPS valid -> PASS
+    const gepsOk = evaluateInvoiceDestination({
+      case_id: 't12',
+      label: 't12',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-00012345',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '2026-00012345' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsOk.status).toBe('PASS');
+    expect(gepsOk.rule_id).toBe('JP-INV-01-GEPS');
+
+    // GEPS missing fulfillment number -> REVIEW
+    const gepsMissingId = evaluateInvoiceDestination({
+      case_id: 't13',
+      label: 't13',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '2026-00012345' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsMissingId.status).toBe('REVIEW');
+    expect(gepsMissingId.rule_id).toBe('JP-INV-01-GEPS');
+
+    // GEPS missing observed IBT-010 and IBT-011 -> FAIL with 2 diffs
+    const gepsEmpty = evaluateInvoiceDestination({
+      case_id: 't14',
+      label: 't14',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-00012345',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: '', ibt_011_project_reference: '' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsEmpty.status).toBe('FAIL');
+    expect(gepsEmpty.diffs.length).toBe(2);
+
+    // GEPS wrong IBT-011 -> FAIL
+    const gepsWrong011 = evaluateInvoiceDestination({
+      case_id: 't15',
+      label: 't15',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-00012345',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '2026-99999999' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsWrong011.status).toBe('FAIL');
+    expect(gepsWrong011.diffs[0]?.field).toBe('IBT-011');
+
+    // Distinguish ceil (21) from round_half_up (20) and floor (20) on 204 * 10% = 20.4
+    expect(
+      evaluateInvoiceTaxRounding({
+        case_id: 'rd1',
+        label: 'rd1',
+        tax_rate_percent: 10,
+        configured_rounding_mode: 'ceil',
+        line_amounts_excl_tax: [102, 102],
+        observed_tax_amount_yen: 21,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluateInvoiceTaxRounding({
+        case_id: 'rd2',
+        label: 'rd2',
+        tax_rate_percent: 10,
+        configured_rounding_mode: 'round_half_up',
+        line_amounts_excl_tax: [102, 102],
+        observed_tax_amount_yen: 20,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluateInvoiceTaxRounding({
+        case_id: 'rd3',
+        label: 'rd3',
+        tax_rate_percent: 10,
+        configured_rounding_mode: 'round_half_up',
+        line_amounts_excl_tax: [104, 104],
+        observed_tax_amount_yen: 21,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('PASS');
+    // Negative amount and non-integer tax -> ERROR
+    expect(
+      evaluateInvoiceTaxRounding({
+        case_id: 'rd4',
+        label: 'rd4',
+        tax_rate_percent: 10,
+        configured_rounding_mode: 'floor',
+        line_amounts_excl_tax: [-10, 100],
+        observed_tax_amount_yen: 9,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('ERROR');
+    expect(
+      evaluateInvoiceTaxRounding({
+        case_id: 'rd5',
+        label: 'rd5',
+        tax_rate_percent: 8,
+        configured_rounding_mode: 'floor',
+        line_amounts_excl_tax: [100],
+        observed_tax_amount_yen: 8.5,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('ERROR');
+  });
+});
+
+describe('JP-ISSUER adapter edge cases', () => {
+  it('checks registration, cancellation, expiration, and update_date non-interference', () => {
+    const base = {
+      registration_number: 'T9990000000001',
+      data_as_of: '2027-01-31',
+      nta_zenken_future_date_confirmed: false,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '03',
+          kind: '2',
+          registration_date: '2023-10-01',
+          update_date: '2026-10-15',
+          cancel_date: null,
+          expire_date: '2027-01-01',
+          latest: '1' as const,
+        },
+      ],
+    };
+
+    expect(
+      evaluateIssuerBoundary({
+        ...base,
+        reference_date: '2026-12-31',
+        observed_lookup: { kind: 'ok', status: 'expired', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateIssuerBoundary({
+        ...base,
+        reference_date: '2027-01-01',
+        observed_lookup: { kind: 'ok', status: 'expired', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('FAIL');
+  });
+
+  it('keeps future expiration hypothesis in REVIEW until NTA CSV supply condition is confirmed', () => {
+    const res = evaluateFutureExpiration({
+      registration_number: 'T9990000000001',
+      reference_date: '2026-10-01',
+      data_as_of: '2026-10-01',
+      nta_zenken_future_date_confirmed: false,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '03',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: '2026-12-31',
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'expired',
+        was_registered_on_reference_date: true,
+      },
+    });
+    expect(res.status).toBe('REVIEW');
+  });
+
+  it('checks re-registration, not_found vs DATA_UNAVAILABLE vs INVALID_INPUT, cross-tool, and privacy', () => {
+    const rereg = evaluateIssuerReregistration({
+      registration_number: 'T9990000000002',
+      reference_date: '2028-12-31',
+      data_as_of: '2029-01-31',
+      nta_zenken_future_date_confirmed: false,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '04',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: '2027-01-01',
+          expire_date: null,
+          latest: '0',
+        },
+        {
+          sequence_number: 2,
+          process: '01',
+          kind: '2',
+          registration_date: '2029-01-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        periods: [
+          { registration_date: '2023-10-01', cancellation_date: '2027-01-01', expiration_date: null },
+          { registration_date: '2029-01-01', cancellation_date: null, expiration_date: null },
+        ],
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(rereg.status).toBe('PASS');
+
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000002',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_invalid_input: true,
+        observed_lookup: { kind: 'error', error_code: 'INVALID_INPUT' },
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateCrossToolConsistency({
+        registration_number: 'T9990000000002',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [],
+          data_as_of: '2026-10-01',
+        },
+        observed_verify_counterparty: {
+          lookup_source: 'explicit',
+          status: 'expired',
+          was_registered_on_reference_date: false,
+          periods: [],
+          corporate_name: null,
+          location: null,
+          country: null,
+          data_as_of: '2026-10-01',
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T1990000000002',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [
+          {
+            sequence_number: 1,
+            process: '01',
+            kind: '1',
+            registration_date: '2023-10-01',
+            cancel_date: null,
+            expire_date: null,
+            latest: '1',
+          },
+        ],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          corporate_name: 'LEAKED',
+          location: null,
+          country: null,
+        },
+      }).status,
+    ).toBe('FAIL');
+  });
+
+  it('treats latest process="99" row as full deletion (not_found, empty periods) even with prior active row', () => {
+    const deletedHistory = [
+      {
+        sequence_number: 1,
+        process: '01',
+        kind: '2',
+        registration_date: '2023-10-01',
+        cancel_date: null,
+        expire_date: null,
+        latest: '0' as const,
+      },
+      {
+        sequence_number: 2,
+        process: '99',
+        kind: '2',
+        registration_date: '2023-10-01',
+        cancel_date: null,
+        expire_date: null,
+        latest: '1' as const,
+      },
+    ];
+    expect(buildExpectedPeriods(deletedHistory)).toEqual([]);
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000009',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: deletedHistory,
+        observed_lookup: {
+          kind: 'ok',
+          status: 'not_found',
+          was_registered_on_reference_date: null,
+          periods: [],
+        },
+      }).status,
+    ).toBe('PASS');
+  });
+
+  it('covers remaining issuer boundary, reregistration, future-expire, unavailable, cross-tool, and privacy branches', () => {
+    const corpRow = {
+      sequence_number: 1,
+      process: '01',
+      kind: '2',
+      registration_date: '2023-10-01',
+      cancel_date: null,
+      expire_date: null,
+      latest: '1' as const,
+    };
+
+    // Boundary: no reference_date -> NOT_APPLICABLE; error lookup -> FAIL
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: null },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        reference_date: '2026-01-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'error', error_code: 'INTERNAL_ERROR' },
+      }).status,
+    ).toBe('FAIL');
+
+    // Reregistration: single period -> NOT_APPLICABLE; error -> FAIL; mismatched periods -> FAIL
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', periods: [] },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    const twoPeriods = [
+      { ...corpRow, sequence_number: 2, registration_date: '2025-01-01', latest: '1' as const },
+      { ...corpRow, sequence_number: 1, process: '04', cancel_date: '2024-03-31', latest: '0' as const },
+    ];
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        reference_date: '2024-06-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: twoPeriods,
+        observed_lookup: { kind: 'error', error_code: 'DATA_UNAVAILABLE' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        reference_date: '2024-06-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: twoPeriods,
+        observed_lookup: {
+          kind: 'ok',
+          periods: [{ registration_date: '2023-10-01', cancellation_date: null, expiration_date: null }],
+          was_registered_on_reference_date: true,
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    // Future expire: no future date -> NOT_APPLICABLE; confirmed future cancel -> FAIL / PASS
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [{ ...corpRow, process: '04', cancel_date: '2026-12-31' }],
+        observed_lookup: { kind: 'ok', status: 'cancelled', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [{ ...corpRow, process: '04', cancel_date: '2026-12-31' }],
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('PASS');
+
+    // not_found / unavailable / invalid / reference_date > data_as_of
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_data_unavailable: true,
+        observed_lookup: { kind: 'error', error_code: 'DATA_UNAVAILABLE' },
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_data_unavailable: true,
+        observed_lookup: { kind: 'ok', status: 'not_found' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_invalid_input: true,
+        observed_lookup: { kind: 'ok', status: 'not_found' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'not_found',
+          was_registered_on_reference_date: false,
+          summary_text: '未登録です',
+        },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        reference_date: '2026-12-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          summary_text: 'データ基準日より後のため未反映です。',
+        },
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        reference_date: '2026-12-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered', summary_text: '登録されています。' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        reference_date: '2026-09-01',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered' },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+
+    // Cross-tool consistency: NOT_APPLICABLE, PASS, data_as_of mismatch, periods mismatch
+    expect(
+      evaluateCrossToolConsistency({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered' },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    expect(
+      evaluateCrossToolConsistency({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [{ registration_date: '2023-10-01', cancellation_date: null, expiration_date: null }],
+          data_as_of: '2026-10-01',
+        },
+        observed_verify_counterparty: {
+          lookup_source: 'explicit',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [{ registration_date: '2023-10-01', cancellation_date: null, expiration_date: null }],
+          corporate_name: null,
+          location: null,
+          country: 'domestic',
+          data_as_of: '2026-10-01',
+        },
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluateCrossToolConsistency({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [],
+          data_as_of: '2026-10-01',
+        },
+        observed_verify_counterparty: {
+          lookup_source: 'explicit',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [{ registration_date: '2023-10-01', cancellation_date: null, expiration_date: null }],
+          corporate_name: null,
+          location: null,
+          country: 'domestic',
+          data_as_of: '2026-09-01',
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    // Privacy gate: corp NOT_APPLICABLE, not_found NOT_APPLICABLE, individual PASS, location/country leak FAIL
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: { kind: 'ok', status: 'registered', corporate_name: '法人名' },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T1990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [{ ...corpRow, kind: '1' }],
+        observed_lookup: { kind: 'ok', status: 'not_found' },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T1990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [{ ...corpRow, kind: '1' }],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          corporate_name: null,
+          location: null,
+          country: null,
+        },
+      }).status,
+    ).toBe('PASS');
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T1990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [{ ...corpRow, kind: '1' }],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          corporate_name: null,
+          location: '住所露出',
+          country: 'domestic',
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    // Cross-tool consistency ignores JSON object key ordering inside periods
+    expect(
+      evaluateCrossToolConsistency({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [corpRow],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [{ registration_date: '2023-10-01', cancellation_date: null, expiration_date: null }],
+          data_as_of: '2026-10-01',
+        },
+        observed_verify_counterparty: {
+          lookup_source: 'explicit',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+          periods: [{ expiration_date: null, cancellation_date: null, registration_date: '2023-10-01' }],
+          corporate_name: null,
+          location: null,
+          country: 'domestic',
+          data_as_of: '2026-10-01',
+        },
+      }).status,
+    ).toBe('PASS');
+
+    // Cover fallback branches (no latest='1', unsorted rows, cancelled unconfirmed future date, omitted error_code/status)
+    const noLatestRows = [
+      { ...corpRow, sequence_number: 2, process: '99', latest: '0' as const },
+      { ...corpRow, sequence_number: 1, process: '01', latest: '0' as const },
+    ];
+    expect(buildExpectedPeriods(noLatestRows)).toEqual([]);
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [
+          { ...corpRow, sequence_number: 2, process: '04', cancel_date: '2026-12-31', latest: '0' },
+          { ...corpRow, sequence_number: 1, process: '01', latest: '0' },
+        ],
+        observed_lookup: { kind: 'ok', status: 'cancelled', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('REVIEW');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_data_unavailable: true,
+        observed_lookup: { kind: 'error' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        expect_invalid_input: true,
+        observed_lookup: { kind: 'error' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        observed_lookup: { kind: 'ok' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluateNotFoundVsUnavailable({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [],
+        observed_lookup: { kind: 'error', error_code: 'INTERNAL_ERROR' },
+      }).status,
+    ).toBe('FAIL');
+    expect(
+      evaluatePrivacyGate({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: false,
+        source_rows: [
+          { ...corpRow, sequence_number: 2, kind: '1', latest: '0' },
+          { ...corpRow, sequence_number: 1, kind: '2', latest: '0' },
+        ],
+        observed_lookup: { kind: 'ok', status: 'registered', corporate_name: 'LEAK' },
+      }).status,
+    ).toBe('FAIL');
+  });
+});

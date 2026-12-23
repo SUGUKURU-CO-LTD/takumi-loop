@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+/**
+ * Antigravity Stop Hook — Takumi Loop Gate (Loop-bounded Advisory)
+ *
+ * 注意:
+ * - ワークスペース内の自己申告ファイル（例: current_run.json）を最終合格証拠として信頼しない。
+ * - Stop フックは必須検証の未実施通知と上限付きの再検証案内に限定する。
+ * - 無限ループ防止のため stop_hook_active / 再試行上限を必ず尊重する。
+ */
+import { readFileSync } from 'node:fs';
+
+const MAX_STOP_RETRIES = 2;
+
+function respond(payload) {
+  process.stdout.write(JSON.stringify(payload) + '\n');
+  process.exit(0);
+}
+
+try {
+  if (process.env.TAKUMI_HOOKS_DISABLED === '1') {
+    respond({ decision: 'approve' });
+  }
+
+  const raw = readFileSync(0, 'utf8').trim();
+  if (!raw) {
+    respond({ decision: 'approve' });
+  }
+
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    respond({
+      decision: 'approve',
+      reason: '[Takumi Loop] Stop hook received invalid JSON; skipping advisory to avoid blocking.',
+    });
+  }
+
+  const retryCount = Number(event?.retry_count ?? event?.stop_retry_count ?? 0);
+  const stopHookActive = Boolean(event?.stop_hook_active);
+
+  // 無限ループ禁止（不正な retry_count / NaN も上限到達扱いで停止）
+  if (stopHookActive || !Number.isFinite(retryCount) || retryCount >= MAX_STOP_RETRIES) {
+    respond({
+      decision: 'approve',
+      reason: '[Takumi Loop] Stop hook retry limit reached; stopping advisory loop.',
+    });
+  }
+
+  // 独立実行証拠が渡されていない場合は「未検証の自己申告を合格扱いしない」旨を案内
+  const hasIndependentFailures = Boolean(event?.unresolved_critical_failures);
+  if (hasIndependentFailures) {
+    respond({
+      decision: 'block',
+      reason:
+        '[Takumi Loop] 未解決の重大な検証失敗が報告されています。takumi_verify_case または CLI (`pnpm cli verify-all`) で独立再検証を実施してください（自己申告ファイルは合格証拠になりません）。',
+    });
+  }
+
+  respond({
+    decision: 'approve',
+    reason:
+      '[Takumi Loop] 完了前に必要に応じて `pnpm test` / `pnpm cli verify-all` / `agy plugin validate --strict .` で独立検証を実施してください。ワークスペース内の自己申告ファイルは最終合格証拠として扱いません。',
+  });
+} catch {
+  respond({ decision: 'approve' });
+}

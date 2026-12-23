@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none';" />
+  <title>Takumi Loop（匠）検証結果</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #ffffff;
+      --surface: #f8fafc;
+      --surface-elevated: #ffffff;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --pass-bg: #ecfdf5;
+      --pass-border: #86efac;
+      --pass-text: #166534;
+      --fail-bg: #fef2f2;
+      --fail-border: #fca5a5;
+      --fail-text: #991b1b;
+      --review-bg: #fffbeb;
+      --review-border: #fcd34d;
+      --review-text: #92400e;
+      --error-bg: #faf5ff;
+      --error-border: #d8b4fe;
+      --error-text: #6b21a8;
+      --na-bg: #f1f5f9;
+      --na-border: #cbd5e1;
+      --na-text: #334155;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b0f17;
+        --surface: #111827;
+        --surface-elevated: #151d2e;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --text: #f1f5f9;
+        --text-muted: #cbd5e1;
+        --text-subtle: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --pass-bg: rgba(22, 163, 74, 0.14);
+        --pass-border: rgba(74, 222, 128, 0.4);
+        --pass-text: #86efac;
+        --fail-bg: rgba(220, 38, 38, 0.15);
+        --fail-border: rgba(248, 113, 113, 0.42);
+        --fail-text: #fca5a5;
+        --review-bg: rgba(217, 119, 6, 0.15);
+        --review-border: rgba(251, 191, 36, 0.42);
+        --review-text: #fde68a;
+        --error-bg: rgba(147, 51, 234, 0.16);
+        --error-border: rgba(216, 180, 254, 0.42);
+        --error-text: #e9d5ff;
+        --na-bg: rgba(100, 116, 139, 0.18);
+        --na-border: rgba(148, 163, 184, 0.35);
+        --na-text: #cbd5e1;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b0f17;
+      --surface: #111827;
+      --surface-elevated: #151d2e;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-subtle: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --pass-bg: rgba(22, 163, 74, 0.14);
+      --pass-border: rgba(74, 222, 128, 0.4);
+      --pass-text: #86efac;
+      --fail-bg: rgba(220, 38, 38, 0.15);
+      --fail-border: rgba(248, 113, 113, 0.42);
+      --fail-text: #fca5a5;
+      --review-bg: rgba(217, 119, 6, 0.15);
+      --review-border: rgba(251, 191, 36, 0.42);
+      --review-text: #fde68a;
+      --error-bg: rgba(147, 51, 234, 0.16);
+      --error-border: rgba(216, 180, 254, 0.42);
+      --error-text: #e9d5ff;
+      --na-bg: rgba(100, 116, 139, 0.18);
+      --na-border: rgba(148, 163, 184, 0.35);
+      --na-text: #cbd5e1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.5;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .shell {
+      max-width: 820px;
+      margin: 0 auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-elevated);
+      overflow: hidden;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .mode-pill {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      background: var(--bg);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+    }
+    .badge-PASS { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass-text); }
+    .badge-FAIL { background: var(--fail-bg); border-color: var(--fail-border); color: var(--fail-text); }
+    .badge-REVIEW { background: var(--review-bg); border-color: var(--review-border); color: var(--review-text); }
+    .badge-ERROR { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+    .badge-NOT_APPLICABLE { background: var(--na-bg); border-color: var(--na-border); color: var(--na-text); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-elevated);
+    }
+
+    select, button {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 5px 9px;
+    }
+    select { flex: 1 1 220px; min-width: 160px; }
+    button {
+      cursor: pointer;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:focus-visible, select:focus-visible, a:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .meta-cell {
+      padding: 7px 12px;
+      background: var(--bg);
+    }
+    .meta-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-subtle);
+    }
+    .meta-value {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+
+    .section {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: var(--surface);
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin: 0 0 6px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .kv-table th, .kv-table td {
+      text-align: left;
+      padding: 5px 6px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .kv-table tr:last-child th, .kv-table tr:last-child td { border-bottom: none; }
+    .kv-table th {
+      width: 110px;
+      color: var(--text-subtle);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+    .reason-box {
+      padding: 8px 10px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    .diff-table-wrap { overflow-x: auto; }
+    .diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    .diff-table th, .diff-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    .diff-table th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-subtle);
+      background: var(--surface);
+    }
+    .diff-table tr:last-child td { border-bottom: none; }
+
+    .cite-link {
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .cite-link:hover { text-decoration: underline; }
+
+    .unverified-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .unverified-list li { margin-bottom: 2px; }
+
+    .empty {
+      padding: 20px;
+      text-align: center;
+      color: var(--text-subtle);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 6px; }
+      .header, .controls, .body { padding: 8px 10px; }
+      .kv-table th { width: 84px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell" aria-label="Takumi Loop 検証結果カード">
+    <header class="header">
+      <div class="brand">
+        <span>Takumi Loop（匠）</span>
+        <span id="data-mode" class="mode-pill">待機中</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="status-badge" class="badge badge-NOT_APPLICABLE" role="status" aria-live="polite">WAITING</span>
+        <button id="theme-toggle" type="button" aria-label="ライト/ダークテーマ切替">テーマ</button>
+      </div>
+    </header>
+
+    <div class="controls" role="region" aria-label="ケース選択および再検証操作">
+      <label class="sr-only" for="case-select">検証ケース</label>
+      <select id="case-select" aria-label="検証ケースを選択">
+        <option value="inv01-gecs-with-geps-fail">読み込み中...</option>
+      </select>
+      <button id="btn-rerun" type="button" class="primary">再検証</button>
+      <button id="btn-fix" type="button" disabled>修正例を比較</button>
+    </div>
+
+    <div class="meta-grid" aria-label="実行メタデータ">
+      <div class="meta-cell">
+        <div class="meta-label">実行ID</div>
+        <div id="meta-run-id" class="meta-value">-</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-label">データ基準日</div>
+        <div id="meta-as-of" class="meta-value">-</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-label">規則バージョン</div>
+        <div id="meta-rule-ver" class="meta-value">-</div>
+      </div>
+      <div class="meta-cell">
+        <div class="meta-label">LLM呼出 / 終了コード</div>
+        <div id="meta-llm-exit" class="meta-value">-</div>
+      </div>
+    </div>
+
+    <div id="content" class="body">
+      <div class="empty">ホストからの検証結果を待機しています。</div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var currentReport = null;
+      var currentCaseId = null;
+      var rpcSeq = 1;
+      var initRequestId = null;
+      var pendingToolCallIds = {};
+      var pendingForwardComparisons = {};
+      var hostConnected = false;
+
+      function el(tag, attrs, children) {
+        var node = document.createElement(tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            if (k === 'className') node.className = attrs[k];
+            else if (k === 'textContent') node.textContent = attrs[k];
+            else if (k === 'href') {
+              var safe = typeof attrs[k] === 'string' && /^https:\/\//i.test(attrs[k]) ? attrs[k] : null;
+              if (safe) node.setAttribute('href', safe);
+            } else {
+              node.setAttribute(k, String(attrs[k]));
+            }
+          });
+        }
+        if (children) {
+          children.forEach(function (child) {
+            if (child === null || child === undefined) return;
+            if (typeof child === 'string') node.appendChild(document.createTextNode(child));
+            else node.appendChild(child);
+          });
+        }
+        return node;
+      }
+
+      function setTheme(theme) {
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.setAttribute('data-theme', theme);
+        }
+      }
+
+      function statusLabel(status) {
+        if (status === 'PASS') return 'PASS（合格）';
+        if (status === 'FAIL') return 'FAIL（仕様違反）';
+        if (status === 'REVIEW') return 'REVIEW（要確認・保留）';
+        if (status === 'ERROR') return 'ERROR（検証不成立）';
+        return '対象外';
+      }
+
+      function sourceTypeLabel(type) {
+        if (type === 'statute') return '法令';
+        if (type === 'public_spec') return '公的仕様';
+        if (type === 'recipient_condition') return '送信先固有条件';
+        if (type === 'company_setting') return '会社固有設定';
+        return String(type || '-');
+      }
+
+      function showNotice(message) {
+        var root = document.getElementById('content');
+        var existing = document.getElementById('takumi-notice');
+        if (existing) existing.remove();
+        var info = el('div', {
+          id: 'takumi-notice',
+          className: 'reason-box',
+          role: 'alert',
+          textContent: message,
+        });
+        root.prepend(info);
+      }
+
+      function setControlsBusy(busy) {
+        document.getElementById('btn-rerun').disabled = busy;
+        document.getElementById('case-select').disabled = busy;
+        var fixBtn = document.getElementById('btn-fix');
+        if (busy) {
+          fixBtn.disabled = true;
+        } else {
+          fixBtn.disabled = !fixBtn.getAttribute('data-fix-case');
+        }
+      }
+
+      function notifySizeChanged() {
+        if (!hostConnected || !window.parent || window.parent === window) return;
+        var shell = document.querySelector('.shell');
+        if (!shell) return;
+        var rect = shell.getBoundingClientRect();
+        window.parent.postMessage(
+          {
+            jsonrpc: '2.0',
+            method: 'ui/notifications/size-changed',
+            params: {
+              width: Math.ceil(rect.width),
+              height: Math.ceil(rect.height + 24),
+            },
+          },
+          '*',
+        );
+      }
+
+      function openCitationLink(url, event) {
+        if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
+          if (event) event.preventDefault();
+          return;
+        }
+        if (hostConnected && window.parent && window.parent !== window) {
+          if (event) event.preventDefault();
+          window.parent.postMessage(
+            {
+              jsonrpc: '2.0',
+              id: rpcSeq++,
+              method: 'ui/open-link',
+              params: { url: url },
+            },
+            '*',
+          );
+        }
+      }
+
+      function renderReport(report) {
+        if (!report || typeof report !== 'object') return;
+        currentReport = report;
+        setControlsBusy(false);
+
+        var badge = document.getElementById('status-badge');
+        badge.className = 'badge badge-' + (report.overall_status || 'ERROR');
+        badge.textContent = statusLabel(report.overall_status);
+
+        var modeEl = document.getElementById('data-mode');
+        modeEl.textContent = report.data_mode === 'isolated_adapter_measurement' ? '隔離実測' : '合成デモ';
+
+        document.getElementById('meta-run-id').textContent = report.run_id || '-';
+        document.getElementById('meta-as-of').textContent = report.data_as_of || '-';
+        document.getElementById('meta-rule-ver').textContent = 'v' + (report.rule_set_version || '-');
+        document.getElementById('meta-llm-exit').textContent =
+          String(report.llm_calls ?? 0) + '回 / exit ' + String(report.exit_code ?? '-');
+
+        var select = document.getElementById('case-select');
+        var available = Array.isArray(report.available_cases) ? report.available_cases : [];
+        if (available.length > 0) {
+          var optionsMatch = select.options.length === available.length;
+          if (optionsMatch) {
+            for (var oi = 0; oi < available.length; oi++) {
+              var optEl = select.options[oi];
+              if (!optEl || optEl.value !== available[oi].case_id || optEl.textContent !== available[oi].label) {
+                optionsMatch = false;
+                break;
+              }
+            }
+          }
+          if (!optionsMatch) {
+            select.innerHTML = '';
+            available.forEach(function (c) {
+              var opt = el('option', { value: c.case_id, textContent: c.label });
+              select.appendChild(opt);
+            });
+          }
+        }
+
+        var first = Array.isArray(report.results) ? report.results[0] : null;
+        if (first && first.case_id) {
+          currentCaseId = first.case_id;
+          select.value = first.case_id;
+        }
+
+        var fixBtn = document.getElementById('btn-fix');
+        if (first && first.suggested_fix_case_id) {
+          fixBtn.disabled = false;
+          fixBtn.setAttribute('data-fix-case', first.suggested_fix_case_id);
+          fixBtn.textContent = '修正例を比較';
+        } else {
+          fixBtn.disabled = true;
+          fixBtn.removeAttribute('data-fix-case');
+          fixBtn.textContent = '修正例なし';
+        }
+
+        var root = document.getElementById('content');
+        root.innerHTML = '';
+
+        var results = Array.isArray(report.results) ? report.results : [];
+        if (results.length === 0) {
+          root.appendChild(el('div', { className: 'empty', textContent: '検証結果がありません（0件実行はERROR扱いです）。' }));
+        } else {
+          results.forEach(function (r) {
+            var sec = el('section', { className: 'section', 'aria-label': '検証詳細' });
+            sec.appendChild(
+              el('h2', { className: 'section-title' }, [
+                el('span', { textContent: r.target_label || r.case_id }),
+                el('span', { className: 'badge badge-' + r.status, textContent: statusLabel(r.status) }),
+              ]),
+            );
+
+            var table = el('table', { className: 'kv-table' });
+            var rows = [
+              ['規則ID', r.rule_id + ' (v' + r.rule_version + ')'],
+              ['期待値', r.expected_summary],
+              ['実際の値', r.actual_summary],
+            ];
+            rows.forEach(function (pair) {
+              table.appendChild(
+                el('tr', null, [
+                  el('th', { textContent: pair[0] }),
+                  el('td', { className: 'mono', textContent: pair[1] }),
+                ]),
+              );
+            });
+            sec.appendChild(table);
+
+            sec.appendChild(el('div', { className: 'reason-box', style: 'margin-top:8px;', textContent: '理由: ' + (r.reason || '-') }));
+
+            if (Array.isArray(r.diffs) && r.diffs.length > 0) {
+              var wrap = el('div', { className: 'diff-table-wrap', style: 'margin-top:8px;' });
+              var dTable = el('table', { className: 'diff-table' });
+              dTable.appendChild(
+                el('thead', null, [
+                  el('tr', null, [
+                    el('th', { textContent: '項目' }),
+                    el('th', { textContent: '期待値' }),
+                    el('th', { textContent: '実際の値' }),
+                  ]),
+                ]),
+              );
+              var tbody = el('tbody');
+              r.diffs.forEach(function (d) {
+                tbody.appendChild(
+                  el('tr', null, [
+                    el('td', null, [el('strong', { textContent: d.label || d.field }), el('div', { className: 'mono', style: 'color:var(--text-subtle);', textContent: d.field })]),
+                    el('td', { className: 'mono', textContent: d.expected === null ? '(なし)' : String(d.expected) }),
+                    el('td', { className: 'mono', textContent: d.actual === null ? '(空)' : String(d.actual) }),
+                  ]),
+                );
+              });
+              dTable.appendChild(tbody);
+              wrap.appendChild(dTable);
+              sec.appendChild(wrap);
+            }
+
+            if (r.citation) {
+              var citeSec = el('div', { style: 'margin-top:8px;font-size:12px;color:var(--text-muted);' });
+              citeSec.appendChild(el('strong', { textContent: '公式根拠（' + sourceTypeLabel(r.citation.source_type) + '）: ' }));
+              citeSec.appendChild(document.createTextNode(r.citation.source_reference + ' '));
+              var citeLink = el('a', {
+                className: 'cite-link',
+                href: r.citation.source_url,
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                textContent: '[原典を開く]',
+              });
+              citeLink.addEventListener('click', function (ev) {
+                openCitationLink(r.citation.source_url, ev);
+              });
+              citeSec.appendChild(citeLink);
+              if (r.citation.applicability) {
+                citeSec.appendChild(
+                  el('div', {
+                    style: 'margin-top:3px;font-size:11.5px;color:var(--text-muted);',
+                    textContent: '適用条件: ' + r.citation.applicability,
+                  }),
+                );
+              }
+              citeSec.appendChild(
+                el('div', {
+                  style: 'margin-top:2px;font-size:11px;color:var(--text-subtle);',
+                  textContent:
+                    '公表日: ' + r.citation.published_at +
+                    ' / 取得日: ' + r.citation.retrieved_at +
+                    ' / 承認状態: ' + r.citation.approved_status,
+                }),
+              );
+              sec.appendChild(citeSec);
+            }
+
+            root.appendChild(sec);
+          });
+        }
+
+        if (report.comparison) {
+          var cmp = report.comparison;
+          var cmpSec = el('section', { className: 'section', 'aria-label': '修正例との比較' });
+          cmpSec.appendChild(
+            el('h2', { className: 'section-title' }, [
+              el('span', { textContent: '修正例との比較' }),
+              el('span', { className: 'mono', textContent: cmp.baseline_status + ' → ' + cmp.candidate_status }),
+            ]),
+          );
+          cmpSec.appendChild(el('div', { style: 'margin-bottom:6px;font-size:12px;', textContent: cmp.summary }));
+
+          if (Array.isArray(cmp.changed_fields) && cmp.changed_fields.length > 0) {
+            var cWrap = el('div', { className: 'diff-table-wrap' });
+            var cTable = el('table', { className: 'diff-table' });
+            cTable.appendChild(
+              el('thead', null, [
+                el('tr', null, [
+                  el('th', { textContent: '項目' }),
+                  el('th', { textContent: '変更前' }),
+                  el('th', { textContent: '変更後' }),
+                  el('th', { textContent: '状態' }),
+                ]),
+              ]),
+            );
+            var cBody = el('tbody');
+            cmp.changed_fields.forEach(function (f) {
+              var statusText = f.resolved
+                ? '解消'
+                : cmp.candidate_status === 'REVIEW' || cmp.candidate_status === 'ERROR'
+                  ? '未評価'
+                  : '継続';
+              cBody.appendChild(
+                el('tr', null, [
+                  el('td', { className: 'mono', textContent: f.field }),
+                  el('td', { className: 'mono', textContent: f.baseline_actual ?? '-' }),
+                  el('td', { className: 'mono', textContent: f.candidate_actual ?? '-' }),
+                  el('td', { textContent: statusText }),
+                ]),
+              );
+            });
+            cTable.appendChild(cBody);
+            cWrap.appendChild(cTable);
+            cmpSec.appendChild(cWrap);
+          }
+
+          if (cmp.candidate_case_id && cmp.candidate_case_id !== currentCaseId) {
+            var applyFixBtn = el('button', { type: 'button', style: 'margin-top:8px;', textContent: '修正例（' + cmp.candidate_case_id + '）を実行して再検証' });
+            applyFixBtn.addEventListener('click', function () {
+              callVerify(cmp.candidate_case_id, undefined, cmp);
+            });
+            cmpSec.appendChild(applyFixBtn);
+          } else if (cmp.baseline_case_id && cmp.baseline_case_id !== currentCaseId) {
+            var backBtn = el('button', { type: 'button', style: 'margin-top:8px;', textContent: '元の比較元（' + cmp.baseline_case_id + '）を再検証' });
+            backBtn.addEventListener('click', function () {
+              callVerify(cmp.baseline_case_id);
+            });
+            cmpSec.appendChild(backBtn);
+          }
+          root.appendChild(cmpSec);
+        }
+
+        var unverified = Array.isArray(report.unverified_scope) ? report.unverified_scope : [];
+        var uSec = el('section', { className: 'section', 'aria-label': '未検証の範囲' });
+        uSec.appendChild(el('h2', { className: 'section-title', textContent: '未検証の範囲（過信防止）' }));
+        var ul = el('ul', { className: 'unverified-list' });
+        unverified.forEach(function (item) {
+          ul.appendChild(el('li', { textContent: item }));
+        });
+        uSec.appendChild(ul);
+        root.appendChild(uSec);
+        notifySizeChanged();
+      }
+
+      function callVerify(caseId, compareWith, forwardComparison) {
+        if (!caseId) return;
+        var args = { case_id: caseId };
+        if (compareWith) args.compare_with_case_id = compareWith;
+
+        if (window.parent && window.parent !== window) {
+          var reqId = rpcSeq++;
+          pendingToolCallIds[reqId] = true;
+          if (forwardComparison && forwardComparison.candidate_case_id === caseId) {
+            pendingForwardComparisons[reqId] = forwardComparison;
+          }
+          setControlsBusy(true);
+          window.parent.postMessage(
+            {
+              jsonrpc: '2.0',
+              id: reqId,
+              method: 'tools/call',
+              params: {
+                name: 'takumi_verify_case',
+                arguments: args,
+              },
+            },
+            '*',
+          );
+        } else {
+          showNotice(
+            'スタンドアロン表示のためMCPホスト接続がありません（case_id=' + caseId + '）。Antigravity App内で実行すると再検証されます。',
+          );
+        }
+      }
+
+      document.getElementById('btn-rerun').addEventListener('click', function () {
+        var select = document.getElementById('case-select');
+        callVerify(select.value || currentCaseId);
+      });
+
+      document.getElementById('btn-fix').addEventListener('click', function () {
+        var fixCase = this.getAttribute('data-fix-case');
+        if (!fixCase) return;
+        var forwardCmp =
+          currentReport &&
+          currentReport.comparison &&
+          currentReport.comparison.candidate_case_id === fixCase
+            ? currentReport.comparison
+            : null;
+        callVerify(fixCase, undefined, forwardCmp);
+      });
+
+      document.getElementById('case-select').addEventListener('change', function () {
+        if (hostConnected && this.value) callVerify(this.value);
+      });
+
+      document.getElementById('theme-toggle').addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme');
+        if (cur === 'dark') setTheme('light');
+        else if (cur === 'light') setTheme('dark');
+        else {
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          setTheme(prefersDark ? 'light' : 'dark');
+        }
+      });
+
+      window.addEventListener('message', function (event) {
+        var msg = event.data;
+        if (!msg || typeof msg !== 'object') return;
+
+        // ui/initialize 応答を受信したらテーマ反映のうえ ui/notifications/initialized を送信（MCP Apps 2026-01-26）
+        if (initRequestId !== null && msg.id === initRequestId) {
+          initRequestId = null;
+          hostConnected = true;
+          if (msg.result && msg.result.hostContext && msg.result.hostContext.theme) {
+            setTheme(msg.result.hostContext.theme);
+          }
+          if (window.parent && window.parent !== window) {
+            window.parent.postMessage(
+              {
+                jsonrpc: '2.0',
+                method: 'ui/notifications/initialized',
+                params: {},
+              },
+              '*',
+            );
+          }
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-result' && msg.params) {
+          hostConnected = true;
+          var sc = msg.params.structuredContent || (msg.params.result && msg.params.result.structuredContent);
+          if (sc) renderReport(sc);
+          else if (msg.params.isError) {
+            setControlsBusy(false);
+            showNotice('検証ツールの実行でエラーが発生しました。');
+          }
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-cancelled') {
+          if (msg.params && msg.params.id !== undefined) {
+            delete pendingToolCallIds[msg.params.id];
+            delete pendingForwardComparisons[msg.params.id];
+          } else {
+            pendingToolCallIds = {};
+            pendingForwardComparisons = {};
+          }
+          setControlsBusy(false);
+          var reason = msg.params && msg.params.reason ? msg.params.reason : 'キャンセルされました';
+          showNotice('検証実行が中断されました: ' + reason);
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/host-context-changed' && msg.params && msg.params.theme) {
+          setTheme(msg.params.theme);
+          return;
+        }
+
+        if (msg.id !== undefined && pendingToolCallIds[msg.id]) {
+          var forwardCmp = pendingForwardComparisons[msg.id] || null;
+          delete pendingToolCallIds[msg.id];
+          delete pendingForwardComparisons[msg.id];
+          setControlsBusy(false);
+          if (msg.error) {
+            showNotice('再検証リクエストに失敗しました: ' + (msg.error.message || '不明なエラー'));
+            return;
+          }
+          if (msg.result && msg.result.isError) {
+            showNotice('再検証ツールがエラーを返しました。');
+            return;
+          }
+          if (msg.result && msg.result.structuredContent) {
+            hostConnected = true;
+            var nextReport = msg.result.structuredContent;
+            if (forwardCmp && (!nextReport.comparison || nextReport.comparison.baseline_case_id === forwardCmp.candidate_case_id)) {
+              var freshFirst = Array.isArray(nextReport.results) ? nextReport.results[0] : null;
+              var freshStatus = freshFirst ? freshFirst.status : nextReport.overall_status;
+              var statusMatchesForward = freshStatus === forwardCmp.candidate_status;
+              var nextChangedFields = statusMatchesForward
+                ? forwardCmp.changed_fields
+                : (Array.isArray(forwardCmp.changed_fields) ? forwardCmp.changed_fields : []).map(function (f) {
+                    return Object.assign({}, f, {
+                      resolved: false,
+                      candidate_actual: freshStatus === 'PASS' ? '(期待値と一致)' : '(未評価/継続)',
+                    });
+                  });
+              var nextSummary = statusMatchesForward
+                ? forwardCmp.summary
+                : '判定は ' + forwardCmp.baseline_status + ' から ' + freshStatus + ' へ変化しました（再検証結果に基づき更新）。';
+              var merged = Object.assign({}, nextReport, {
+                comparison: Object.assign({}, forwardCmp, {
+                  candidate_status: freshStatus,
+                  status_changed: forwardCmp.baseline_status !== freshStatus,
+                  changed_fields: nextChangedFields,
+                  summary: nextSummary,
+                }),
+              });
+              renderReport(merged);
+            } else {
+              renderReport(nextReport);
+            }
+          }
+        }
+      });
+
+      if (window.parent && window.parent !== window) {
+        initRequestId = rpcSeq++;
+        window.parent.postMessage(
+          {
+            jsonrpc: '2.0',
+            id: initRequestId,
+            method: 'ui/initialize',
+            params: {
+              protocolVersion: '2026-01-26',
+              appCapabilities: {},
+              appInfo: { name: 'takumi-loop-result-card', version: '0.1.0' },
+            },
+          },
+          '*',
+        );
+      }
+
+      if (window.__TAKUMI_RESULT__) {
+        renderReport(window.__TAKUMI_RESULT__);
+      }
+    })();
+  </script>
+</body>
+</html>

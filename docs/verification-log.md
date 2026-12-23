@@ -1,0 +1,68 @@
+# Verification Log — Takumi Loop（匠）
+
+記録日時: 2026-12-23T18:14Z（対象コミットベース: ローカル作業ツリー / 隔離参照 `.isolated/mcp-houjin-bangou` = `fd5775f77b81e796ca03457aa634472670284bd3` 無変更）
+
+## 1. 静的検証・自動テスト実行ログ
+
+| 検証項目 | コマンド | 区分 | 結果 | 備考 |
+|---|---|---|---|---|
+| TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
+| ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
+| Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 7ファイル / 54テスト全件合格 |
+| MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
+| MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
+| Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
+| 自社MCP 読み取り専用プローブ | `tests/integration/mcp-houjin-bangou-probe.test.ts` | 静的プローブ | PASS | Section 10 優先6ファイル確認完了、`.isolated/mcp-houjin-bangou` 無変更 |
+| `core/` vs `evaluator/` 隔離検査 | `tests/unit/engine-and-rules.test.ts` | 静的 | PASS | `core/`・`server/` に `evaluator/` 参照0件を機械検査 |
+| Antigravity プラグイン厳格検証 | `agy plugin validate --strict .` | 実CLI | PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
+| 独立ベンチマーク（28×3 + 故障6） | `pnpm benchmark` | 自動実行 | PASS | 84評価完了、再現性差分0件、故障6件で誤合格0件（詳細: [benchmark.md](./benchmark.md)） |
+| ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
+| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,360変異（656 killed / 676 survived / 28 no cov / 0 timeout / 0 error、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
+| Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.1.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
+| MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
+| 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |
+| 秘密情報スキャン | PowerShell regex scan | 静的 | PASS | 既知シークレット形式一致0件 |
+
+## 2. 本監査修正中に発見・修正した実不具合
+
+- **`server/ui/result.html` の比較方向反転バグ（UIランタイムテストで検出）**:
+  - 症状: `inv01-gecs-with-geps-fail`（FAIL）表示中に「修正例を比較」ボタンを押下すると、`takumi_verify_case({ case_id: 'inv01-gecs-fixed-pass', compare_with_case_id: 'inv01-gecs-with-geps-fail' })` を呼び出していたため、比較カードが `PASS → FAIL` と逆方向で表示され、さらに壊れた失敗ケースを「修正例として実行」と案内するボタンが描画されていた。
+  - 修正: `btn-fix` および比較カード内の修正例実行ボタンから `takumi_verify_case({ case_id: fixCase })` を呼び出し、比較元→比較先の順方向（`FAIL → PASS`）を維持したまま新しい結果ステータスを反映するよう修正。完了後の比較カード内ボタンも「元の比較元（...）を再検証」へ切り替わるよう修正。
+  - 回帰防止: `tests/contract/ui-runtime.test.ts` に `FAIL → PASS`・`解消` 表示および `PASS → FAIL` 非表示のアサーションを追加。
+
+- **`server/ui/result.html` の `tool-cancelled` 後遅延応答・順方向比較ドリフト・単一選択肢未更新**:
+  - `ui/notifications/tool-cancelled` 受信時に `pendingToolCallIds` / `pendingForwardComparisons` を破棄し、キャンセル後に遅延到着した応答が画面を上書きしないよう修正。
+  - 順方向比較マージ時にサーバー側最新ステータスが事前計算値と異なった場合、`resolved: false` と最新 `summary` に更新するよう修正。
+  - `case-select` のオプション更新判定を件数比較だけでなく `value` / `textContent` 一致確認に改善。
+- **`core/adapters/jp-invoice.ts` および `core/engine/verifier.ts` の出現数矛盾すり抜け**:
+  - `ibt_010_count: 0`（または `ibt_011_count: 0`）と非空値の矛盾入力が `PASS` になる不具合を `JP-INV-01-PINT` `FAIL` で拒否するよう修正。
+- **`core/adapters/jp-issuer.ts` のツール間 `periods` 比較のキー順序依存**:
+  - `JSON.stringify` 比較から `registration_date` / `cancellation_date` / `expiration_date` のフィールド比較へ変更。
+- **`scripts/pre-tool-guard.mjs` のコマンド連結誤検知および不足エイリアス**:
+  - `.*` を `[^;|&\\r\\n]*` に限定して `rm temp.txt; Get-Content core/rules/registry.ts` 等の無害コマンド誤拒否を解消し、`ren` / `rni` / `mi` / `clc` および `move|rename` ツール名を追加。
+- **`scripts/stop-gate.mjs` の `retry_count` `NaN` 回避**:
+  - `!Number.isFinite(retryCount)` も上限到達扱いにし、非数値 `retry_count` でのループガードすり抜けを防止。
+- **`evaluator/unseen/cases-v1.ts` の未使用フラグ削除**:
+  - 参照されていなかった旧メタデータ `covered_by_method_a` / `covered_by_method_b`（`N11` の不整合含む）を削除。
+
+## 3. 静的検証と実機検証の区別 / `UNVERIFIED` 項目
+
+以下はヘッドレス環境・未取得データ・未実施タイムトライアルのため **`UNVERIFIED`** とする（PASS 扱いしない）。
+
+| 項目 | 状態 | 理由 | 再開・確認条件 |
+|---|---|---|---|
+| Antigravity App GUI 上のプラグイン発見・カード実描画・クリック操作 | 一部 PASS / Electron 最終目視 `UNVERIFIED` | `agy plugin install .` によるローカル登録、および実 Chrome + 実 stdio MCP ホストブリッジでの全6項目操作・5枚スクショ検証は PASS。Antigravity Electron チャット UI 上での最終目視のみ未確認 | 新規チャットを開き `Takumi Loop（匠）` の起動プロンプトを実行して目視確認 |
+| Antigravity App によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | `UNVERIFIED` | CLI から直接 node 起動した契約試験のみ完了 | テスト専用プロファイル上の実エージェントセッションで発火ログ確認 |
+| 国税庁月末全件CSVにおける将来失効日／取消日の実収録有無 | **PASS（一次確認済）** | 2026-11-30時点2ファイル実測（ADR-0003）: `j_all_20261130.csv` 32/7,975件・`h_all_20261130_001.csv` 998/496,431件が `latest='1'` かつ `expireDate > 2026-11-30`（`cancelDate > 2026-11-30` は両ファイル0件、副次発見として `registrationDate > 2026-11-30` 計309件）。一時展開後即削除・個別PII非保持 | 残り4分割法人CSV・個人CSVの件数集計は未実施（任意） |
+| 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |
+| 人間の実作業時間（導入工数・規則更新工数・2経路目適用30%削減実証） | `UNVERIFIED` | 自動ベンチマークでは人間工数を計測不可 | 同一公開仕様・同等担当条件での手動タイムトライアル実施 |
+| `mcp-houjin-bangou` 本番 PostgreSQL 数百万行および Web-API ライブ通信 | `UNVERIFIED` | 本番変更・外部通信禁止方針のため未接続 | 隔離検証DB構築時のみ実施 |
+| `git push` / main 反映 | 未実施 | ガバナンス規程（承認なし push 禁止）によりローカル作業ツリー留め置き | 担当者による差分レビュー・明示承認後 |
+
+## 4. 未解決事項・次ステップ
+
+1. `core/adapters/jp-invoice.ts` / `jp-issuer.ts` の論理系生存変異（各 114 / 175件）のうち、テストで追加検証すべき境界条件と、表示用メッセージ・フォールバックの等価変異のさらなる仕分け（`logicNoCov` は全3ファイルで0件に到達）。
+2. 承認済みテストプロファイルでの Antigravity App GUI 実機検証（インラインカード描画・ダーク/ライトモード視認性・狭い表示領域・スクリーンリーダー操作確認）。
+3. 国税庁月末全件CSVの供給条件確認（`JP-ISSUER-03-FUTURE-EXPIRE` を `REVIEW` のまま維持するか、`approved` へ昇格して確定不具合として扱うかの判断）。
+4. 2経路目適用・規則更新工数の手動タイムトライアル計測（Section 15 選択基準の定量的評価）。

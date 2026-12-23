@@ -1,0 +1,39 @@
+{
+  "takumi-pre-tool-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/pre-tool-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "takumi-post-edit-check": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/post-edit-check.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "takumi-stop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/stop-gate.mjs",
+        "timeout": 10
+      }
+    ]
+  }
+}

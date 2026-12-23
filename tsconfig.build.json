@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist",
+    "rootDir": "."
+  },
+  "include": ["core/**/*.ts", "server/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".isolated",
+    "tests",
+    "evaluator",
+    "core/mutation/run-domain-mutation.ts",
+    "**/*.test.ts"
+  ]
+}
