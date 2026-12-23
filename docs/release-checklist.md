@@ -1,0 +1,55 @@
+# 公開前チェックリスト（Release Checklist）
+
+- **対象**: `takumi-loop` v0.1.0（Antigravity ネイティブプラグイン）
+- **作成日**: 2026-12-24
+- **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
+
+---
+
+## 1. 技術ゲート（ローカル自動検証）
+
+| # | 確認項目 | コマンド / 確認方法 | 状態 | 備考 |
+|---|---|---|---|---|
+| T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
+| T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
+| T3 | ビルド生成 | `pnpm build` | ☑ 過去PASS | ソースコード変更時は再実行 |
+| T4 | 全自動テスト（54件） | `pnpm test` | ☑ PASS | 7ファイル / 54テスト全件合格（2026-12-24 確認済） |
+| T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ 過去PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
+| T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
+| T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ 過去PASS | `pnpm test` に包含 |
+| T8 | MCP 5ケース実機実行（S1b） | `takumi_verify_case` 5ケース（`FAIL` / `PASS` / `REVIEW` / `ERROR` / `FAIL`） | ☑ PASS | 全期待ステータス一致・一意実行ID（`verification-log.md`） |
+| T9 | 隔離リポジトリ無変更 | `git -C .isolated/mcp-houjin-bangou status --short` が空 | ☑ PASS | 差分0確認済（2026-12-24） |
+
+---
+
+## 2. ガバナンス・セキュリティゲート（必須確認）
+
+| # | 確認項目 | 基準 | 状態 |
+|---|---|---|---|
+| G1 | **実データ・PII 非混入** | 実在の登録番号・個人情報・給与・実請求データ・秘密鍵・APIトークンがリポジトリ・プラグイン・ログ・ドキュメントに含まれていないこと | ☐ 公開前に最終スキャン |
+| G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
+| G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
+| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ⏳ 人間承認待ち |
+| G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
+| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ⏳ 人間判断待ち |
+
+---
+
+## 3. UI・運用確認（人間目視）
+
+| # | 確認項目 | 状態 |
+|---|---|---|
+| U1 | Antigravity Electron チャットUI上のインラインカード描画（Light / Dark 視認性、バッジ折返し） | ☑ PASS（2026-12-24 人間目視確認済） |
+| U2 | カード上の「修正例を比較」ボタン操作による `FAIL → PASS` 遷移確認 | ☑ PASS（2026-12-24 人間目視確認済） |
+| U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | ⏳ 未確認（`UNVERIFIED`） |
+| U4 | 人間による工数タイムトライアル（[time-trial-protocol.md](./time-trial-protocol.md)）実施と D10 判定記録 | ⏳ 未実施 |
+| U5 | 公開先 OS（Windows / macOS）での新規プロファイル導入・アンインストール／無効化手順の実測 | ⏳ macOS未確認 |
+
+---
+
+## 4. 本番データ投入に関する方針（重要）
+
+現在の `takumi-loop` 規程（`rules/AGENTS.md` §4）および計画書では、**本プラグイン／検証環境への実請求データ・個人情報・本番DBの接続は禁止**されている。
+本番データの検証が必要になった場合は、直接本プラグインに流し込むのではなく、以下のいずれかで **別決裁・環境分離** を経ること：
+1. **匿名化・最小構造化出力の利用**: 個人情報・登録番号を除去または仮ID化した最小JSON/NDJSONのみをオフライン検証器へ渡す。
+2. **専用隔離環境の別審査**: アクセス制御・保持期間・削除手順・外向き通信遮断を明文化した別計画を承認した上で実施する。

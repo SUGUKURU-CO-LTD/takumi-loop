@@ -436,3 +436,251 @@ export function evaluateInvoiceTaxRounding(input: InvoiceRoundingInput): Adapter
     unverified_scope: unverifiedScope,
   };
 }
+
+export type JpPintSpecVersion = '1.1.3' | '1.2.0';
+
+export interface InvoiceTaxLineInput {
+  case_id: string;
+  label: string;
+  spec_version: JpPintSpecVersion;
+  /** 税区分コード（例: 'S'=標準, 'AA'=軽減, 'O'=対象外, 'AAA'=臨時1%等） */
+  tax_category_code: string;
+  /** 明細の税率（%）。欠落テスト時は null */
+  tax_rate_percent: number | null;
+  data_as_of: string;
+}
+
+/**
+ * INV-03: JP PINT 1.1.3 / 1.2.0 併走検証（ALIGNED-IBRP-050-JP 明細税率整合）
+ */
+export function evaluatePintLineTaxRule(input: InvoiceTaxLineInput): AdapterEvaluationResult {
+  const rule = requireRuleById('JP-INV-03-PINT-120');
+  const unverifiedScope = [
+    'OpenPeppol 1.2.0 必須適用時（2027-03-08予定）の実運用トランザクション',
+    '商用検証API側の 1.2.0 対応状況および他規則エラー全般',
+  ];
+
+  if (
+    input.tax_rate_percent !== null &&
+    (!Number.isFinite(input.tax_rate_percent) || input.tax_rate_percent < 0)
+  ) {
+    return {
+      status: 'ERROR',
+      rule_id: rule.rule_id,
+      expected_summary: '非負の有限数値または null の明細税率',
+      actual_summary: `不正な税率入力（tax_rate_percent=${String(input.tax_rate_percent)}）`,
+      reason: '明細税率が非負の有限数値ではないため検証不成立（ERROR）としました。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  const category = input.tax_category_code.trim().toUpperCase();
+  if (category === 'O') {
+    if (input.tax_rate_percent === null) {
+      return {
+        status: 'PASS',
+        rule_id: rule.rule_id,
+        expected_summary: '対象外区分 "O" は明細税率なし（null）を許容',
+        actual_summary: `spec=${input.spec_version}, category="O", tax_rate=null`,
+        reason: `JP PINT ${input.spec_version} において対象外区分 "O" の税率なしは正常です。`,
+        diffs: [],
+        citation: toRuleCitation(rule),
+        unverified_scope: unverifiedScope,
+      };
+    }
+    return {
+      status: 'FAIL',
+      rule_id: rule.rule_id,
+      expected_summary: '対象外区分 "O" は明細税率なし（null）',
+      actual_summary: `spec=${input.spec_version}, category="O", tax_rate=${input.tax_rate_percent}%`,
+      reason: '対象外区分 "O" の明細に税率が設定されています。',
+      diffs: [
+        {
+          field: 'tax_rate_percent',
+          label: '明細税率 (%)',
+          expected: 'null（対象外区分 "O"）',
+          actual: String(input.tax_rate_percent),
+          reason: '対象外区分 "O" には税率を指定しない必要があります。',
+          severity: 'critical',
+        },
+      ],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  if (input.tax_rate_percent === null) {
+    if (input.spec_version === '1.2.0') {
+      return {
+        status: 'FAIL',
+        rule_id: rule.rule_id,
+        expected_summary: 'JP PINT 1.2.0 課税明細には税率の明示が必要（ALIGNED-IBRP-050-JP）',
+        actual_summary: `spec="1.2.0", category="${category}", tax_rate=null`,
+        reason:
+          'JP PINT 1.2.0 の明細検査（ALIGNED-IBRP-050-JP）により、課税明細の税率欠落を検出しました。',
+        diffs: [
+          {
+            field: 'tax_rate_percent',
+            label: '明細税率 (%)',
+            expected: '課税区分に対応する税率（数値）',
+            actual: 'null',
+            reason: 'ALIGNED-IBRP-050-JP 違反: 課税明細に税率が設定されていません。',
+            severity: 'critical',
+          },
+        ],
+        citation: toRuleCitation(rule),
+        unverified_scope: unverifiedScope,
+      };
+    }
+
+    return {
+      status: 'REVIEW',
+      rule_id: rule.rule_id,
+      expected_summary: 'JP PINT 1.1.3 / 1.2.0 併走確認（旧版 1.1.3 の規則050不発に注意）',
+      actual_summary: `spec="1.1.3", category="${category}", tax_rate=null`,
+      reason:
+        'JP PINT 1.1.3 では ALIGNED-IBRP-050-JP が対象要素に一致せず機能しないため、旧版単体で合格とせず 1.2.0 併走確認を要する保留（REVIEW）としました。',
+      diffs: [
+        {
+          field: 'tax_rate_percent',
+          label: '明細税率 (%)',
+          expected: '1.2.0 併走での税率欠落確認',
+          actual: 'null',
+          reason: '旧版 1.1.3 規則050不発のため、他規則エラーは別記の上で 1.2.0 検証を推奨します。',
+          severity: 'warning',
+        },
+      ],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  return {
+    status: 'PASS',
+    rule_id: rule.rule_id,
+    expected_summary: '課税明細に有効な明細税率が設定されていること',
+    actual_summary: `spec=${input.spec_version}, category="${category}", tax_rate=${input.tax_rate_percent}%`,
+    reason: `JP PINT ${input.spec_version} において課税明細の税率設定が確認されました。`,
+    diffs: [],
+    citation: toRuleCitation(rule),
+    unverified_scope: unverifiedScope,
+  };
+}
+
+export interface TemporaryTaxRateInput {
+  case_id: string;
+  transaction_type: 'sale' | 'return';
+  /** 対象取引日（返品時は返品日） */
+  transaction_date: string;
+  /** 返品時の原取引日（新規販売時は null） */
+  original_sale_date: string | null;
+  /** 対象飲食料品該当フラグ */
+  is_eligible_food_beverage: boolean;
+  /** 経過措置・認識基準・返品処理基準が確認済みか */
+  transitional_policy_confirmed: boolean;
+  observed_tax_rate_percent: 1 | 8 | 10;
+}
+
+/**
+ * JP-INV-04: 2027-04-01〜2029-03-31 対象飲食料品 臨時1%税率および返品原取引日分離検証
+ */
+export function evaluateTemporaryTaxRate(input: TemporaryTaxRateInput): AdapterEvaluationResult {
+  const rule = requireRuleById('JP-INV-04-TEMP-1PCT');
+  const unverifiedScope = [
+    '個別企業の経過措置適用可否および税務判断（本検証は適法性保証を行わない）',
+    '引渡し認識基準・継続適用している返品処理基準の妥当性そのもの',
+  ];
+
+  if (!input.is_eligible_food_beverage) {
+    return {
+      status: 'NOT_APPLICABLE',
+      rule_id: rule.rule_id,
+      expected_summary: '対象飲食料品のみが臨時1%税率検証の対象',
+      actual_summary: `対象外品目（observed=${input.observed_tax_rate_percent}%）`,
+      reason: '対象飲食料品に該当しないため対象外（NOT_APPLICABLE）です。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  if (!input.transitional_policy_confirmed) {
+    return {
+      status: 'REVIEW',
+      rule_id: rule.rule_id,
+      expected_summary: '経過措置・引渡し認識基準・返品処理基準の確認済み前提',
+      actual_summary: `方針未確認（type=${input.transaction_type}, date=${input.transaction_date}, observed=${input.observed_tax_rate_percent}%）`,
+      reason:
+        '経過措置・引渡し認識基準・継続適用する返品処理基準が未確認のため、適用税率を断定せず保留（REVIEW）としました。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  if (
+    input.transaction_type === 'return' &&
+    (!input.original_sale_date || input.original_sale_date.trim() === '')
+  ) {
+    return {
+      status: 'REVIEW',
+      rule_id: rule.rule_id,
+      expected_summary: '返品時の原取引日（original_sale_date）の明示',
+      actual_summary: `原取引日未指定（return_date=${input.transaction_date}, observed=${input.observed_tax_rate_percent}%）`,
+      reason:
+        '返品（対価の返還等）の原取引日が未指定のため、適用税率（1% / 8%）を断定せず保留（REVIEW）としました。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  const effectiveDate =
+    input.transaction_type === 'return'
+      ? input.original_sale_date!.trim()
+      : input.transaction_date.trim();
+  const isTemp1PctPeriod = effectiveDate >= '2027-04-01' && effectiveDate <= '2029-03-31';
+  const expectedRate: 1 | 8 = isTemp1PctPeriod ? 1 : 8;
+
+  if (input.observed_tax_rate_percent !== expectedRate) {
+    const basisNote =
+      input.transaction_type === 'return'
+        ? `返品は原取引日（${effectiveDate}）を基準に原則 ${expectedRate}% を適用します（返品日 ${input.transaction_date} ではない）。`
+        : `取引日（${effectiveDate}）は臨時1%期間${isTemp1PctPeriod ? '内' : '外'}のため原則 ${expectedRate}% を適用します。`;
+    return {
+      status: 'FAIL',
+      rule_id: rule.rule_id,
+      expected_summary: `適用税率 ${expectedRate}%（基準日 ${effectiveDate} / ${input.transaction_type}）`,
+      actual_summary: `${input.observed_tax_rate_percent}%`,
+      reason: `${basisNote} 実測税率 ${input.observed_tax_rate_percent}% と不一致です。`,
+      diffs: [
+        {
+          field: 'tax_rate_percent',
+          label: '適用税率 (%)',
+          expected: `${expectedRate}%`,
+          actual: `${input.observed_tax_rate_percent}%`,
+          reason: basisNote,
+          severity: 'critical',
+        },
+      ],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  return {
+    status: 'PASS',
+    rule_id: rule.rule_id,
+    expected_summary: `適用税率 ${expectedRate}%（基準日 ${effectiveDate} / ${input.transaction_type}）`,
+    actual_summary: `${input.observed_tax_rate_percent}%`,
+    reason:
+      input.transaction_type === 'return'
+        ? `返品の原取引日（${effectiveDate}）基準の原則税率 ${expectedRate}% と一致しました。`
+        : `取引日（${effectiveDate}）基準の原則税率 ${expectedRate}% と一致しました。`,
+    diffs: [],
+    citation: toRuleCitation(rule),
+    unverified_scope: unverifiedScope,
+  };
+}

@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RULES, getRuleById, listRules } from '../../core/rules/index.js';
+import { RULES, RULE_SET_VERSION, getRuleById, listRules } from '../../core/rules/index.js';
 import { computeRuleSha256 } from '../../core/rules/registry.js';
 import { RuleDefinitionSchema } from '../../core/schemas/index.js';
 import {
   evaluateInvoiceDestination,
   evaluateInvoiceTaxRounding,
+  evaluatePintLineTaxRule,
+  evaluateTemporaryTaxRate,
 } from '../../core/adapters/jp-invoice.js';
 import {
   buildExpectedPeriods,
@@ -1144,5 +1146,467 @@ describe('JP-ISSUER adapter edge cases', () => {
         observed_lookup: { kind: 'ok', status: 'registered', corporate_name: 'LEAK' },
       }).status,
     ).toBe('FAIL');
+  });
+});
+
+describe('Stryker boundary mutation reinforcement', () => {
+  const baseRow = {
+    sequence_number: 1,
+    process: '01',
+    latest: '1' as const,
+    kind: '2' as const,
+    registration_date: '2023-10-01',
+    update_date: '2023-10-01',
+    cancel_date: null as string | null,
+    expire_date: null as string | null,
+  };
+
+  it('catches IBT-011 cardinality contradictions, empty strings, and non-integer counts', () => {
+    const zeroWithVal = evaluateInvoiceDestination({
+      case_id: 'sb1',
+      label: 'sb1',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_011_count: 0,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(zeroWithVal.status).toBe('FAIL');
+    expect(zeroWithVal.rule_id).toBe('JP-INV-01-PINT');
+    expect(zeroWithVal.diffs[0]?.actual).toContain('count=0');
+    expect(zeroWithVal.diffs[0]?.reason).toContain('矛盾');
+
+    const zeroWithEmpty = evaluateInvoiceDestination({
+      case_id: 'sb2',
+      label: 'sb2',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '',
+        ibt_011_count: 0,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(zeroWithEmpty.status).toBe('FAIL');
+    expect(zeroWithEmpty.rule_id).toBe('JP-INV-01-GECS');
+    expect(zeroWithEmpty.diffs[0]?.reason).toContain('欠落');
+
+    const neg011 = evaluateInvoiceDestination({
+      case_id: 'sb3',
+      label: 'sb3',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_011_count: -1,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(neg011.status).toBe('FAIL');
+    expect(neg011.rule_id).toBe('JP-INV-01-PINT');
+
+    const float011 = evaluateInvoiceDestination({
+      case_id: 'sb4',
+      label: 'sb4',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_011_count: 1.5,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(float011.status).toBe('FAIL');
+    expect(float011.rule_id).toBe('JP-INV-01-PINT');
+  });
+
+  it('distinguishes empty strings for GECS IBT-010 and IBT-011', () => {
+    const empty010 = evaluateInvoiceDestination({
+      case_id: 'sb5',
+      label: 'sb5',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      observed: {
+        ibt_010_buyer_reference: '',
+        ibt_011_project_reference: '123456789',
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(empty010.status).toBe('FAIL');
+    expect(empty010.diffs[0]?.field).toBe('IBT-010');
+    expect(empty010.diffs[0]?.reason).toContain('未入力');
+  });
+
+  it('handles mixed deleted history rows, unsorted sequences, and exact registration/cancellation boundaries', () => {
+    const mixedRows = [
+      { ...baseRow, sequence_number: 3, process: '03', latest: '1' as const, expire_date: '2025-12-31' },
+      { ...baseRow, sequence_number: 1, process: '99', latest: '0' as const },
+      { ...baseRow, sequence_number: 2, process: '01', latest: '0' as const, expire_date: null },
+    ];
+    expect(buildExpectedPeriods(mixedRows)).toEqual([
+      { registration_date: '2023-10-01', cancellation_date: null, expiration_date: '2025-12-31' },
+    ]);
+
+    const reregRows = [
+      { ...baseRow, sequence_number: 1, process: '01', latest: '0' as const, registration_date: '2023-10-01', cancel_date: null },
+      { ...baseRow, sequence_number: 2, process: '04', latest: '0' as const, registration_date: '2023-10-01', cancel_date: '2024-06-30' },
+      { ...baseRow, sequence_number: 3, process: '01', latest: '1' as const, registration_date: '2025-01-01', cancel_date: null },
+    ];
+
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        reference_date: '2024-06-30',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: false },
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        reference_date: '2024-06-30',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        reference_date: '2025-01-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: true },
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateIssuerBoundary({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        reference_date: '2025-01-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: false },
+      }).status,
+    ).toBe('FAIL');
+  });
+
+  it('fails reregistration check on period length or individual date field mismatch and passes without reference_date', () => {
+    const reregRows = [
+      { ...baseRow, sequence_number: 1, process: '01', latest: '0' as const, registration_date: '2023-10-01', cancel_date: null },
+      { ...baseRow, sequence_number: 2, process: '04', latest: '0' as const, registration_date: '2023-10-01', cancel_date: '2024-06-30' },
+      { ...baseRow, sequence_number: 3, process: '01', latest: '1' as const, registration_date: '2025-01-01', cancel_date: null },
+    ];
+    const expected = [
+      { registration_date: '2023-10-01', cancellation_date: '2024-06-30', expiration_date: null },
+      { registration_date: '2025-01-01', cancellation_date: null, expiration_date: null },
+    ];
+
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', periods: expected },
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: { kind: 'ok', status: 'registered', periods: [expected[0]!] },
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          periods: [{ ...expected[0]!, registration_date: '2023-10-02' }, expected[1]!],
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          periods: [{ ...expected[0]!, cancellation_date: '2024-07-01' }, expected[1]!],
+        },
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluateIssuerReregistration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-10-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: reregRows,
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          periods: [{ ...expected[0]!, expiration_date: '2024-06-30' }, expected[1]!],
+        },
+      }).status,
+    ).toBe('FAIL');
+  });
+
+  it('treats expiration or cancellation equal to data_as_of as NOT_APPLICABLE for future expiration rule', () => {
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-12-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [{ ...baseRow, process: '03', expire_date: '2026-12-01' }],
+        observed_lookup: { kind: 'ok', status: 'expired', was_registered_on_reference_date: false },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+
+    expect(
+      evaluateFutureExpiration({
+        registration_number: 'T9990000000001',
+        data_as_of: '2026-12-01',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [{ ...baseRow, process: '04', cancel_date: '2026-12-01' }],
+        observed_lookup: { kind: 'ok', status: 'cancelled', was_registered_on_reference_date: false },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+  });
+});
+
+describe('ADR-0004: JP PINT 1.2.0 parallel & temporary 1% tax rate', () => {
+  it('registers JP-INV-03-PINT-120 and JP-INV-04-TEMP-1PCT with RULE_SET_VERSION 1.2.0', () => {
+    expect(RULE_SET_VERSION).toBe('1.2.0');
+    const pint120 = getRuleById('JP-INV-03-PINT-120');
+    expect(pint120?.source_type).toBe('public_spec');
+    expect(pint120?.approved_status).toBe('approved');
+    const temp1pct = getRuleById('JP-INV-04-TEMP-1PCT');
+    expect(temp1pct?.source_type).toBe('statute');
+    expect(temp1pct?.approved_status).toBe('pending_review');
+  });
+
+  it('distinguishes JP PINT 1.1.3 vs 1.2.0 behavior for ALIGNED-IBRP-050-JP and category O', () => {
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-taxable-missing-rate-113',
+        label: '1.1.3 taxable missing rate',
+        spec_version: '1.1.3',
+        tax_category_code: 'S',
+        tax_rate_percent: null,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('REVIEW');
+
+    const fail120 = evaluatePintLineTaxRule({
+      case_id: 'inv03-taxable-missing-rate-120',
+      label: '1.2.0 taxable missing rate',
+      spec_version: '1.2.0',
+      tax_category_code: 'S',
+      tax_rate_percent: null,
+      data_as_of: '2026-12-24',
+    });
+    expect(fail120.status).toBe('FAIL');
+    expect(fail120.reason).toContain('ALIGNED-IBRP-050-JP');
+
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-out-of-scope-no-rate-113',
+        label: '1.1.3 O no rate',
+        spec_version: '1.1.3',
+        tax_category_code: 'O',
+        tax_rate_percent: null,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-out-of-scope-no-rate-120',
+        label: '1.2.0 O no rate',
+        spec_version: '1.2.0',
+        tax_category_code: 'O',
+        tax_rate_percent: null,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-out-of-scope-with-rate',
+        label: 'O with rate',
+        spec_version: '1.2.0',
+        tax_category_code: 'O',
+        tax_rate_percent: 10,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('FAIL');
+
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-taxable-valid',
+        label: 'taxable valid',
+        spec_version: '1.2.0',
+        tax_category_code: 'AAA',
+        tax_rate_percent: 1,
+        data_as_of: '2027-04-01',
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluatePintLineTaxRule({
+        case_id: 'inv03-negative-rate',
+        label: 'negative rate',
+        spec_version: '1.2.0',
+        tax_category_code: 'S',
+        tax_rate_percent: -1,
+        data_as_of: '2026-12-24',
+      }).status,
+    ).toBe('ERROR');
+  });
+
+  it('evaluates temporary 1% tax rate boundaries, return original sale date, and review/NA guards', () => {
+    // New sale on 2027-04-01
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-sale-pass',
+        transaction_type: 'sale',
+        transaction_date: '2027-04-01',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 1,
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-sale-fail',
+        transaction_type: 'sale',
+        transaction_date: '2027-04-01',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 8,
+      }).status,
+    ).toBe('FAIL');
+
+    // Return in April for 2027-03-31 sale -> 8%
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-return-pass',
+        transaction_type: 'return',
+        transaction_date: '2027-04-10',
+        original_sale_date: '2027-03-31',
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 8,
+      }).status,
+    ).toBe('PASS');
+
+    const returnFail = evaluateTemporaryTaxRate({
+      case_id: 't1pct-return-fail',
+      transaction_type: 'return',
+      transaction_date: '2027-04-10',
+      original_sale_date: '2027-03-31',
+      is_eligible_food_beverage: true,
+      transitional_policy_confirmed: true,
+      observed_tax_rate_percent: 1,
+    });
+    expect(returnFail.status).toBe('FAIL');
+    expect(returnFail.diffs[0]?.reason).toContain('原取引日');
+
+    // Period end boundaries
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-end-day',
+        transaction_type: 'sale',
+        transaction_date: '2029-03-31',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 1,
+      }).status,
+    ).toBe('PASS');
+
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-after-end',
+        transaction_type: 'sale',
+        transaction_date: '2029-04-01',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 8,
+      }).status,
+    ).toBe('PASS');
+
+    // Guards
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-unconfirmed',
+        transaction_type: 'sale',
+        transaction_date: '2027-04-01',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: false,
+        observed_tax_rate_percent: 1,
+      }).status,
+    ).toBe('REVIEW');
+
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-return-missing-orig',
+        transaction_type: 'return',
+        transaction_date: '2027-04-10',
+        original_sale_date: null,
+        is_eligible_food_beverage: true,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 8,
+      }).status,
+    ).toBe('REVIEW');
+
+    expect(
+      evaluateTemporaryTaxRate({
+        case_id: 't1pct-non-eligible',
+        transaction_type: 'sale',
+        transaction_date: '2027-04-01',
+        original_sale_date: null,
+        is_eligible_food_beverage: false,
+        transitional_policy_confirmed: true,
+        observed_tax_rate_percent: 10,
+      }).status,
+    ).toBe('NOT_APPLICABLE');
   });
 });

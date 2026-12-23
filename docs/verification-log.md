@@ -21,10 +21,18 @@
 | StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,360変異（656 killed / 676 survived / 28 no cov / 0 timeout / 0 error、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
 | Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.1.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
+| Antigravity Electron チャットUI 実機実行（S1b 5ケース） | `takumi_verify_case`（MCPツール実呼出） | 実機MCP | PASS | 全5ケースで期待ステータスおよび一意な実行IDを確認：`inv01-gecs-with-geps-fail` (`FAIL`, `run-1798054304907-cfee21eb`, 比較 `FAIL→PASS`) / `inv01-gecs-fixed-pass` (`PASS`, `run-1798054305016-e2987ea6`) / `inv01-destination-unspecified-review` (`REVIEW`, `run-1798054305124-20ab4691`) / `inv01-missing-result-error` (`ERROR`, `run-1798054305231-404a8f0c`) / `issuer-future-expire-confirmed-fail` (`FAIL`, `run-1798054305350-b6006f9e`) |
+| `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
+| ADR-0004 実装（`RULE_SET_VERSION = 1.2.0`）& 境界テスト補強 | `pnpm typecheck` / `lint` / `build` / `test` / `mutate:domain` / `benchmark` | 静的・結合 | PASS | `JP-INV-03-PINT-120`（`public_spec` / `approved`）・`JP-INV-04-TEMP-1PCT`（`statute` / `pending_review`）を追加し、Stryker 境界補強5テスト＋ADR-0004テスト3件を追加（計62テスト全件合格） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |
 | 秘密情報スキャン | PowerShell regex scan | 静的 | PASS | 既知シークレット形式一致0件 |
 
 ## 2. 本監査修正中に発見・修正した実不具合
+
+- **`--preserve-symlinks` 環境下での `zod-to-json-schema` `ERR_MODULE_NOT_FOUND`（MCPサーバー起動失敗）**:
+  - 症状: Antigravity ホスト経由の起動で、シンボリックリンク経由の `@modelcontextprotocol/sdk` が推移的依存 `zod-to-json-schema` をトップレベル `node_modules/` から探索して解決できず、起動直後に `ERR_MODULE_NOT_FOUND`（`connection closed: calling "initialize": EOF`）で終了。
+  - 修正: 導入済みプラグインと開発元リポジトリ双方の `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記し、フラットな `node_modules` 構成に変更。
+  - 検証: `node --preserve-symlinks dist/server/index.js` で MCP `initialize` 応答正常、プラグイン側 `pnpm test` 7ファイル・54テスト全件合格。
 
 - **`server/ui/result.html` の比較方向反転バグ（UIランタイムテストで検出）**:
   - 症状: `inv01-gecs-with-geps-fail`（FAIL）表示中に「修正例を比較」ボタンを押下すると、`takumi_verify_case({ case_id: 'inv01-gecs-fixed-pass', compare_with_case_id: 'inv01-gecs-with-geps-fail' })` を呼び出していたため、比較カードが `PASS → FAIL` と逆方向で表示され、さらに壊れた失敗ケースを「修正例として実行」と案内するボタンが描画されていた。
@@ -52,7 +60,7 @@
 
 | 項目 | 状態 | 理由 | 再開・確認条件 |
 |---|---|---|---|
-| Antigravity App GUI 上のプラグイン発見・カード実描画・クリック操作 | 一部 PASS / Electron 最終目視 `UNVERIFIED` | `agy plugin install .` によるローカル登録、および実 Chrome + 実 stdio MCP ホストブリッジでの全6項目操作・5枚スクショ検証は PASS。Antigravity Electron チャット UI 上での最終目視のみ未確認 | 新規チャットを開き `Takumi Loop（匠）` の起動プロンプトを実行して目視確認 |
+| Antigravity App GUI 上のプラグイン発見・カード実描画・クリック操作 | **PASS（2026-12-24 人間目視確認済）** | `agy plugin install .` 登録、実 Chrome + 実 stdio MCP ホストブリッジ全6項目操作、Antigravity Electron チャットUIでの `takumi_verify_case` 5ケース実実行（全期待ステータス一致・一意実行ID）、およびチャットUI上のインラインカード描画・動作の人間目視OKまで完了（ネイティブ Hooks 実発火は下段で別管理） | 完了（Hooks 実発火は別行で確認） |
 | Antigravity App によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | `UNVERIFIED` | CLI から直接 node 起動した契約試験のみ完了 | テスト専用プロファイル上の実エージェントセッションで発火ログ確認 |
 | 国税庁月末全件CSVにおける将来失効日／取消日の実収録有無 | **PASS（一次確認済）** | 2026-11-30時点2ファイル実測（ADR-0003）: `j_all_20261130.csv` 32/7,975件・`h_all_20261130_001.csv` 998/496,431件が `latest='1'` かつ `expireDate > 2026-11-30`（`cancelDate > 2026-11-30` は両ファイル0件、副次発見として `registrationDate > 2026-11-30` 計309件）。一時展開後即削除・個別PII非保持 | 残り4分割法人CSV・個人CSVの件数集計は未実施（任意） |
 | 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |

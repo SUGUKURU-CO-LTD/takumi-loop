@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { RuleDefinition, RuleProfile, RuleCitation } from '../schemas/index.js';
 import { RuleDefinitionSchema } from '../schemas/index.js';
 
-export const RULE_SET_VERSION = '1.1.0';
+export const RULE_SET_VERSION = '1.2.0';
 export const ENGINE_VERSION = '0.1.0';
 export const RETRIEVED_AT_DATE = '2026-12-24';
 
@@ -404,6 +404,98 @@ const RAW_RULES: ReadonlyArray<Omit<RuleDefinition, 'sha256'>> = [
       },
     ],
     approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-03-PINT-120',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: 'JP PINT 1.1.3 / 1.2.0 併走検証（ALIGNED-IBRP-050-JP 明細税率整合）',
+    summary:
+      'JP PINT 1.2.0（2026-12-14公表・2027-03-08必須適用予定）で修正された明細税率検査 ALIGNED-IBRP-050-JP について、spec_version を明示指定して 1.1.3 と 1.2.0 の発火差を併走検証する。公表日のみで既存1.1.3基準を自動切替しない。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://docs.peppol.eu/poac/jp/upcoming/pint-jp/release-notes/',
+    source_reference:
+      'OpenPeppol JP PINT 1.2.0 Release Notes (Changes 2, 4) / デジタル庁 2026-12-14 公表（必須適用 2027-03-08 予定）',
+    published_at: '2026-12-14',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2027-03-08',
+    effective_until: null,
+    applicability: 'JP PINT 1.1.3 / 1.2.0 の明細税区分コードおよび税率を明示版で検証する場合',
+    exceptions: [
+      '対象外区分 "O" は税率なしを正常とする',
+      '1.2.0公表日（2026-12-14）のみで既存1.1.3合格基準を自動切替しない',
+    ],
+    expected_behavior:
+      '課税明細の税率欠落を 1.2.0 では FAIL（ALIGNED-IBRP-050-JP 違反）、1.1.3 では REVIEW（旧版不発・併走確認要）として区別し、対象外区分 "O" で税率なしは両版とも PASS とする。',
+    evidence: [
+      {
+        id: 'EV-PINT-120-RN',
+        title: 'OpenPeppol JP PINT 1.2.0 Release Notes',
+        source_url: 'https://docs.peppol.eu/poac/jp/upcoming/pint-jp/release-notes/',
+        source_reference: 'Changes 2, 4 / Example Files',
+        excerpt_summary:
+          '旧版1.1.3の ALIGNED-IBRP-050-JP が対象要素に一致せず機能していなかった履歴と、公式サンプル例9件が両版で合格する点を記録。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+      {
+        id: 'EV-DIGITAL-AGENCY-PINT-120',
+        title: 'デジタル庁 JP PINT 1.2.0 公表情報',
+        source_url: 'https://www.digital.go.jp/policies/electronic_invoice',
+        source_reference: '2026-12-14 公表・必須適用 2027-03-08 予定',
+        excerpt_summary: '移行期間中は旧版1.1.3と新版1.2.0を明示指定して併走検証する。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'approved',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-04-TEMP-1PCT',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: '対象飲食料品の臨時1%税率（AAA）および返品原取引日分離検証',
+    summary:
+      '令和8年法律第102号による対象飲食料品の臨時1%税率（2027-04-01〜2029-03-31）について、仕様上の税区分コード受理と取引適用税率を分離検証し、返品は原取引日を基準に判定する。経過措置等が未確認なら REVIEW を返す。',
+    jurisdiction: 'JP',
+    source_type: 'statute',
+    source_url:
+      'https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026011-135-03.pdf',
+    source_reference:
+      '令和8年法律第102号第2条第1項（2026-12-18公布） / 国税庁Q&A（2026-12改訂）問1-1〜1-6',
+    published_at: '2026-12-18',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2027-04-01',
+    effective_until: '2029-03-31',
+    applicability: '対象飲食料品の譲渡等およびこれに係る売上げに係る対価の返還等（返品）',
+    exceptions: [
+      '対象飲食料品以外の取引には適用しない',
+      '経過措置・引渡しの認識基準・継続適用する返品処理基準が未確認の場合は REVIEW（保留）とする',
+    ],
+    expected_behavior:
+      '2027-04-01〜2029-03-31の新規販売は原則1%、期間外（2027-03-31以前・2029-04-01以降）およびその原取引日に基づく返品は原則8%とする。',
+    evidence: [
+      {
+        id: 'EV-ACT-2026-102',
+        title: '衆議院審議経過（令和8年法律第102号）',
+        source_url: 'https://www.shugiin.go.jp/internet/itdb_gian.nsf/HTML/gian/keika/1DE342E.htm',
+        source_reference: '令和8年法律第102号第2条第1項（2026-12-18公布）',
+        excerpt_summary: '2027-04-01から2029-03-31まで対象飲食料品に臨時1%税率を原則適用。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+      {
+        id: 'EV-NTA-TEMP-1PCT-QA',
+        title: '国税庁 飲食料品に係る2年間の消費税率引下げに関するQ&A',
+        source_url:
+          'https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/0026011-135-03.pdf#page=10',
+        source_reference: '2026年12月改訂 問1-1〜1-6（返品と例外）',
+        excerpt_summary:
+          '2027-03-31に8%で販売した対象商品を2027-04に返品した場合、元の販売に対応する返還は原則8%。経過措置等の未確認時は保留する。',
+        retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'pending_review',
     owner: 'SUGUKURU Takumi Loop Rules Committee',
   },
 ];

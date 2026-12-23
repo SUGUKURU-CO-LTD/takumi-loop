@@ -99,7 +99,7 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
         name: 'takumi_list_rules',
         arguments: { profile: 'jp-invoice' },
       });
-      expect((rulesRes.structuredContent as { count: number }).count).toBe(4);
+      expect((rulesRes.structuredContent as { count: number }).count).toBe(6);
 
       const evRes = await client.callTool({
         name: 'takumi_get_evidence',
