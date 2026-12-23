@@ -57,18 +57,18 @@
 
 ### 3-2. StrykerJS 実測（`pnpm mutate:stryker` / v10.2.0）
 
-対象3ファイル（合計 **1,360 mutants**、実行時間 1分30秒、timeout 0 / runtime errors 0）:
+対象3ファイル（合計 **1,553 mutants**、実行時間 1分42秒、timeout 0 / runtime errors 0 — ADR-0004 追加・境界テスト補強後）:
 
 | ファイル | total score | covered score | killed | survived | no cov | timeout | errors | 備考 |
 |---|---|---|---|---|---|---|---|---|
-| `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 3 | 0 | 0 | 0 | 生存3件は構造上の等価変異（logic `no cov` = 0） |
-| `core/adapters/jp-invoice.ts` | **45.53%** | 47.03% | 214 | 241 | 15 | 0 | 0 | logic `no cov` = 0（表示文字列/構造体変異127件 + 論理114件） |
-| `core/adapters/jp-issuer.ts` | **44.03%** | 44.76% | 350 | 432 | 13 | 0 | 0 | logic `no cov` = 0（表示文字列/構造体変異257件 + 論理175件） |
-| **All files** | **48.24%** | **49.25%** | **656** | **676** | **28** | **0** | **0** | 前回 600 killed / 55 no cov → レビュー補強後 656 killed / 28 no cov（全ファイル logic `no cov` = 0） |
+| `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 3 | 0 | 0 | 0 | 生存3件は構造上の等価変異（`logicNoCov` = 0） |
+| `core/adapters/jp-invoice.ts` | **51.67%** | 52.70% | 341 | 306 | 13 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体201件 + 論理105件） |
+| `core/adapters/jp-issuer.ts` | **47.62%** | 48.41% | 380 | 405 | 13 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体260件 + 論理145件） |
+| **All files** | **52.35%** | **53.24%** | **813** | **714** | **26** | **0** | **0** | 前回（1,360件: 656 killed / 676 survived / 28 no cov / 48.24%）から **+4.11pt・論理生存変異大幅減** |
 
 - 注意: ミューテーションスコア単独で製品の正しさを判断しない。`jp-invoice.ts`・`jp-issuer.ts` の生存変異内訳（表示用日本語メッセージ等の `StringLiteral` / `ObjectLiteral` / `ArrayDeclaration`）は `reports/stryker-mutation-report.json` に全件保存済み。
-  - `jp-invoice.ts` 生存241件 = 論理系114件 + 表示文字列/構造体127件（`no cov` 15件はすべて表示文字列/構造体、`logicNoCov = 0`）
-  - `jp-issuer.ts` 生存432件 = 論理系175件 + 表示文字列/構造体257件（`no cov` 13件はすべて表示文字列/構造体、`logicNoCov = 0`）
+  - `jp-invoice.ts` 生存306件 = 論理系105件（前回114件） + 表示文字列/構造体201件（`no cov` 13件はすべて表示文字列/構造体、`logicNoCov = 0`）
+  - `jp-issuer.ts` 生存405件 = 論理系145件（前回175件、**-30件**） + 表示文字列/構造体260件（`no cov` 13件はすべて表示文字列/構造体、`logicNoCov = 0`）
   - `status.ts` 生存3件 = すべて構造上の等価変異（`counts.error` 符号反転、および `counts.not_applicable > 0` 簡約）
 
 ## 4. 自社プロダクト実不具合の一次資料確定（人工不具合との厳格分離）
