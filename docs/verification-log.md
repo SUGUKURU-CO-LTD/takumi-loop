@@ -67,11 +67,13 @@
 | 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |
 | 人間の実作業時間（導入工数・規則更新工数・2経路目適用30%削減実証） | `UNVERIFIED` | 自動ベンチマークでは人間工数を計測不可 | 同一公開仕様・同等担当条件での手動タイムトライアル実施 |
 | `mcp-houjin-bangou` 本番 PostgreSQL 数百万行および Web-API ライブ通信 | `UNVERIFIED` | 本番変更・外部通信禁止方針のため未接続 | 隔離検証DB構築時のみ実施 |
-| `git push` / main 反映 | 未実施 | ガバナンス規程（承認なし push 禁止）によりローカル作業ツリー留め置き | 担当者による差分レビュー・明示承認後 |
+| `git push` / main 反映 | 権限ブロック | `kabebe` に `SUGUKURU-CO-LTD` の `CreateRepository` 権限なし（ローカルコミット済み） | 空の private リポジトリ `SUGUKURU-CO-LTD/takumi-loop` 作成または権限付与後に push |
+| `mcp-houjin-bangou` PR #188 反映 | **PASS（`MERGED`）** | 全4チェック（`test` / `CodeQL` / `analyze (javascript-typescript)` / `dependency-review`）SUCCESS でマージ済 | 完了（`JP-ISSUER-07` は別件） |
 
 ## 4. 未解決事項・次ステップ
 
-1. `core/adapters/jp-invoice.ts` / `jp-issuer.ts` の論理系生存変異（各 114 / 175件）のうち、テストで追加検証すべき境界条件と、表示用メッセージ・フォールバックの等価変異のさらなる仕分け（`logicNoCov` は全3ファイルで0件に到達）。
-2. 承認済みテストプロファイルでの Antigravity App GUI 実機検証（インラインカード描画・ダーク/ライトモード視認性・狭い表示領域・スクリーンリーダー操作確認）。
-3. 国税庁月末全件CSVの供給条件確認（`JP-ISSUER-03-FUTURE-EXPIRE` を `REVIEW` のまま維持するか、`approved` へ昇格して確定不具合として扱うかの判断）。
-4. 2経路目適用・規則更新工数の手動タイムトライアル計測（Section 15 選択基準の定量的評価）。
+1. `SUGUKURU-CO-LTD/takumi-loop`（private）作成または権限付与後の `git push -u origin main` および GitHub Actions（[.github/workflows/ci.yml](../.github/workflows/ci.yml)）初回実行確認。
+2. 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認。
+3. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
+4. `JP-ISSUER-07`（将来登録日309件）の別PR化判断（[pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) §4）。
+5. Claude Code / Codex / Cursor 実機接続試験（[multi-host-integration.md](./multi-host-integration.md)）。

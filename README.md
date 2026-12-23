@@ -62,6 +62,7 @@ agy plugin disable takumi-loop
 - Threat Model: [docs/threat-model.md](./docs/threat-model.md)
 - Benchmark Results: [docs/benchmark.md](./docs/benchmark.md)
 - Verification Log: [docs/verification-log.md](./docs/verification-log.md)
+- Multi-Host & CI Guide: [docs/multi-host-integration.md](./docs/multi-host-integration.md)
 - Roadmap: [docs/roadmap.md](./docs/roadmap.md)
 - ADRs: [docs/adr/](./docs/adr/)
 

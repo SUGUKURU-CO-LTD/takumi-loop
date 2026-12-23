@@ -57,7 +57,7 @@ agy plugin disable takumi-loop
 
 - MCPツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は許可リストIDのみ受け付け、任意のコマンド・ファイルパス・URL・期待値注入を拒否します。
 - ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
-- Antigravity App GUI上での実機インラインカード描画・クリック操作は、ヘッドレス実行環境のため `UNVERIFIED` です。
+- Antigravity App GUI 上のインラインカード描画・動作は人間目視確認済（2026-12-24）。実エージェントセッションでのネイティブ Hooks 実発火のみ `UNVERIFIED` です。
 
 ## ドキュメント
 
@@ -66,5 +66,6 @@ agy plugin disable takumi-loop
 - [docs/threat-model.md](./docs/threat-model.md) — 脅威モデルとガバナンス
 - [docs/benchmark.md](./docs/benchmark.md) — 比較評価・ミューテーション実測結果
 - [docs/verification-log.md](./docs/verification-log.md) — 実行ログ・静的/実機検証マトリクス・未確認項目
+- [docs/multi-host-integration.md](./docs/multi-host-integration.md) — GitHub Actions / Claude Code / Codex / Cursor 連携ガイド
 - [docs/roadmap.md](./docs/roadmap.md) — 次フェーズ計画
 - [docs/adr/](./docs/adr/) — 設計判断記録（ADR）

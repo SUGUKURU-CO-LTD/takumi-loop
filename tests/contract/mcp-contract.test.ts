@@ -108,6 +108,37 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       expect((evRes.structuredContent as { source_url: string }).source_url).toContain(
         'gecs.mlit.go.jp',
       );
+
+      const pint120Ev = await client.callTool({
+        name: 'takumi_get_evidence',
+        arguments: { rule_id: 'JP-INV-03-PINT-120' },
+      });
+      expect(pint120Ev.isError).toBeFalsy();
+      expect((pint120Ev.structuredContent as { rule_id: string }).rule_id).toBe(
+        'JP-INV-03-PINT-120',
+      );
+
+      const pint120Fail = await client.callTool({
+        name: 'takumi_verify_case',
+        arguments: { case_id: 'inv03-pint120-missing-rate-fail' },
+      });
+      expect((pint120Fail.structuredContent as { overall_status: string }).overall_status).toBe(
+        'FAIL',
+      );
+
+      const temp1pctCmp = await client.callTool({
+        name: 'takumi_compare_results',
+        arguments: {
+          baseline_case_id: 'inv04-temp1pct-return-wrong-rate-fail',
+          candidate_case_id: 'inv04-temp1pct-return-fixed-pass',
+        },
+      });
+      const temp1pctStructured = temp1pctCmp.structuredContent as {
+        comparison: { baseline_status: string; candidate_status: string; status_changed: boolean };
+      };
+      expect(temp1pctStructured.comparison.baseline_status).toBe('FAIL');
+      expect(temp1pctStructured.comparison.candidate_status).toBe('PASS');
+      expect(temp1pctStructured.comparison.status_changed).toBe(true);
     });
   });
 

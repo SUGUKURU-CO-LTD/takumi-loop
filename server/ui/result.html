@@ -156,6 +156,8 @@
       padding: 3px 8px;
       border-radius: 4px;
       border: 1px solid transparent;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .badge-PASS { background: var(--pass-bg); border-color: var(--pass-border); color: var(--pass-text); }
     .badge-FAIL { background: var(--fail-bg); border-color: var(--fail-border); color: var(--fail-text); }
@@ -239,6 +241,7 @@
       color: var(--text-muted);
       margin: 0 0 6px 0;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
@@ -331,6 +334,7 @@
     @media (max-width: 520px) {
       body { padding: 6px; }
       .header, .controls, .body { padding: 8px 10px; }
+      .controls select { flex: 1 1 100%; width: 100%; }
       .kv-table th { width: 84px; }
     }
   </style>
@@ -908,6 +912,14 @@
           },
           '*',
         );
+      }
+
+      window.addEventListener('resize', notifySizeChanged);
+      if (typeof ResizeObserver === 'function') {
+        var shellEl = document.querySelector('.shell');
+        if (shellEl) {
+          new ResizeObserver(notifySizeChanged).observe(shellEl);
+        }
       }
 
       if (window.__TAKUMI_RESULT__) {

@@ -8,7 +8,12 @@ import type {
 } from '../schemas/index.js';
 import { VerificationRunReportSchema } from '../schemas/index.js';
 import { ENGINE_VERSION, RULE_SET_VERSION, requireRuleById, toRuleCitation } from '../rules/index.js';
-import { evaluateInvoiceDestination, evaluateInvoiceTaxRounding } from '../adapters/jp-invoice.js';
+import {
+  evaluateInvoiceDestination,
+  evaluateInvoiceTaxRounding,
+  evaluatePintLineTaxRule,
+  evaluateTemporaryTaxRate,
+} from '../adapters/jp-invoice.js';
 import { evaluateFutureExpiration, evaluateIssuerReregistration } from '../adapters/jp-issuer.js';
 import { getSyntheticCase, listAvailableCasesSummary, type SyntheticCaseDefinition } from './cases.js';
 import { countResults, resolveOverallStatus } from './status.js';
@@ -34,14 +39,19 @@ function evaluateSingleCase(def: SyntheticCaseDefinition): CaseVerificationResul
       ? evaluateInvoiceDestination(def.input)
       : def.kind === 'invoice_rounding'
         ? evaluateInvoiceTaxRounding(def.input)
-        : def.rule_selector === 'future_expire'
-          ? evaluateFutureExpiration(def.input)
-          : evaluateIssuerReregistration(def.input);
+        : def.kind === 'invoice_pint_line'
+          ? evaluatePintLineTaxRule(def.input)
+          : def.kind === 'invoice_temp_1pct'
+            ? evaluateTemporaryTaxRate(def.input)
+            : def.rule_selector === 'future_expire'
+              ? evaluateFutureExpiration(def.input)
+              : evaluateIssuerReregistration(def.input);
 
   return {
     result_id: `res:${def.case_id}:${evalResult.rule_id}`,
     case_id: def.case_id,
-    target_label: def.input && 'label' in def.input ? def.input.label : def.label,
+    target_label:
+      'label' in def.input && typeof def.input.label === 'string' ? def.input.label : def.label,
     rule_id: evalResult.rule_id,
     rule_version: evalResult.citation.rule_version,
     status: evalResult.status,
@@ -90,6 +100,12 @@ function expectedResultId(def: SyntheticCaseDefinition): string {
   }
   if (def.kind === 'invoice_rounding') {
     return `res:${def.case_id}:JP-INV-02-ROUNDING`;
+  }
+  if (def.kind === 'invoice_pint_line') {
+    return `res:${def.case_id}:JP-INV-03-PINT-120`;
+  }
+  if (def.kind === 'invoice_temp_1pct') {
+    return `res:${def.case_id}:JP-INV-04-TEMP-1PCT`;
   }
   const ruleId =
     def.rule_selector === 'future_expire'

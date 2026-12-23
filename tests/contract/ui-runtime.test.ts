@@ -235,11 +235,17 @@ function createHarness(initialPrefersDark = false) {
     for (const fn of list) fn({ data });
   }
 
+  function postWindowEvent(type: string, ev: unknown = { type }) {
+    const list = windowListeners[type] ?? [];
+    for (const fn of list) fn(ev);
+  }
+
   return {
     documentElement,
     byId,
     postedMessages,
     postFromHost,
+    postWindowEvent,
     collectAllText: () => collectText(shellEl),
     findAll: (pred: (el: HarnessElement) => boolean) => findAll(shellEl, pred),
     getElement: (id: string) => {
@@ -493,5 +499,30 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
     });
     expect(h.getElement('btn-rerun').disabled).toBe(false);
     expect(h.getElement('takumi-notice').textContent).toContain('エラー');
+  });
+
+  it('keeps badges unwrapped, stacks select on narrow screens, and notifies size-changed on resize', () => {
+    const html = readFileSync(UI_HTML_PATH, 'utf8');
+    expect(html).toContain('white-space: nowrap;');
+    expect(html).toContain('flex-shrink: 0;');
+    expect(html).toContain('flex-wrap: wrap;');
+    expect(html).toContain('.controls select { flex: 1 1 100%; width: 100%; }');
+
+    const h = createHarness(false);
+    const initMsg = h.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: initMsg.id,
+      result: { protocolVersion: '2026-01-26', hostContext: { theme: 'light' } },
+    });
+
+    const beforeCount = h.postedMessages.filter(
+      (m) => m.method === 'ui/notifications/size-changed',
+    ).length;
+    h.postWindowEvent('resize');
+    const afterCount = h.postedMessages.filter(
+      (m) => m.method === 'ui/notifications/size-changed',
+    ).length;
+    expect(afterCount).toBe(beforeCount + 1);
   });
 });

@@ -1,5 +1,10 @@
 import type { AllowedCaseId, RuleProfile } from '../schemas/index.js';
-import type { InvoiceRoundingInput, InvoiceVerificationInput } from '../adapters/jp-invoice.js';
+import type {
+  InvoiceRoundingInput,
+  InvoiceTaxLineInput,
+  InvoiceVerificationInput,
+  TemporaryTaxRateInput,
+} from '../adapters/jp-invoice.js';
 import type { IssuerHistoryInput } from '../adapters/jp-issuer.js';
 
 export type SyntheticCaseDefinition =
@@ -26,6 +31,28 @@ export type SyntheticCaseDefinition =
       data_as_of: string;
       input: InvoiceRoundingInput;
       simulate_missing_result?: boolean;
+    }
+  | {
+      case_id: AllowedCaseId;
+      label: string;
+      profile: RuleProfile;
+      description: string;
+      is_fix_example: boolean;
+      suggested_fix_case_id: AllowedCaseId | null;
+      kind: 'invoice_pint_line';
+      data_as_of: string;
+      input: InvoiceTaxLineInput;
+    }
+  | {
+      case_id: AllowedCaseId;
+      label: string;
+      profile: RuleProfile;
+      description: string;
+      is_fix_example: boolean;
+      suggested_fix_case_id: AllowedCaseId | null;
+      kind: 'invoice_temp_1pct';
+      data_as_of: string;
+      input: TemporaryTaxRateInput;
     }
   | {
       case_id: AllowedCaseId;
@@ -265,6 +292,105 @@ export const SYNTHETIC_CASES: ReadonlyArray<SyntheticCaseDefinition> = Object.fr
       line_amounts_excl_tax: [104, 104],
       observed_tax_amount_yen: 21,
       data_as_of: DEMO_DATA_AS_OF,
+    },
+  },
+  {
+    case_id: 'inv03-pint120-missing-rate-fail',
+    label: 'JP PINT 1.2.0 課税明細の税率欠落（不具合・FAIL）',
+    profile: 'jp-invoice',
+    description:
+      'JP PINT 1.2.0（必須適用2027-03-08予定）の明細検査 ALIGNED-IBRP-050-JP により、課税区分 "S" で税率欠落（null）を検出する合成例。',
+    is_fix_example: false,
+    suggested_fix_case_id: 'inv03-pint120-fixed-pass',
+    kind: 'invoice_pint_line',
+    data_as_of: '2026-12-24',
+    input: {
+      case_id: 'inv03-pint120-missing-rate-fail',
+      label: '合成請求書 #SYN-PINT120-001（課税明細の税率欠落）',
+      spec_version: '1.2.0',
+      tax_category_code: 'S',
+      tax_rate_percent: null,
+      data_as_of: '2026-12-24',
+    },
+  },
+  {
+    case_id: 'inv03-pint120-fixed-pass',
+    label: 'JP PINT 1.2.0 課税明細・税率明示済（修正例・PASS）',
+    profile: 'jp-invoice',
+    description:
+      '課税区分 "S" に標準税率 10% を明示した JP PINT 1.2.0 の合成修正例。',
+    is_fix_example: true,
+    suggested_fix_case_id: null,
+    kind: 'invoice_pint_line',
+    data_as_of: '2026-12-24',
+    input: {
+      case_id: 'inv03-pint120-fixed-pass',
+      label: '合成請求書 #SYN-PINT120-001（修正済み）',
+      spec_version: '1.2.0',
+      tax_category_code: 'S',
+      tax_rate_percent: 10,
+      data_as_of: '2026-12-24',
+    },
+  },
+  {
+    case_id: 'inv03-pint113-missing-rate-review',
+    label: 'JP PINT 1.1.3 規則050不発・併走保留（REVIEW）',
+    profile: 'jp-invoice',
+    description:
+      '旧版 1.1.3 では ALIGNED-IBRP-050-JP が対象不一致で機能しないため、課税明細の税率欠落を合格とせず REVIEW で併走確認を促す合成例。',
+    is_fix_example: false,
+    suggested_fix_case_id: 'inv03-pint120-fixed-pass',
+    kind: 'invoice_pint_line',
+    data_as_of: '2026-12-24',
+    input: {
+      case_id: 'inv03-pint113-missing-rate-review',
+      label: '合成請求書 #SYN-PINT113-001（1.1.3 規則050不発）',
+      spec_version: '1.1.3',
+      tax_category_code: 'S',
+      tax_rate_percent: null,
+      data_as_of: '2026-12-24',
+    },
+  },
+  {
+    case_id: 'inv04-temp1pct-return-wrong-rate-fail',
+    label: '臨時1%税率：返品に返品日税率1%を誤適用（不具合・FAIL）',
+    profile: 'jp-invoice',
+    description:
+      '2027-03-31（8%）販売分の 2027-04-10 返品に対し、原取引日ではなく返品日基準で臨時1%を誤適用した合成例。',
+    is_fix_example: false,
+    suggested_fix_case_id: 'inv04-temp1pct-return-fixed-pass',
+    kind: 'invoice_temp_1pct',
+    data_as_of: '2027-04-10',
+    input: {
+      case_id: 'inv04-temp1pct-return-wrong-rate-fail',
+      label: '合成返品 #SYN-RET-001（原取引日2027-03-31 / 1%誤適用）',
+      transaction_type: 'return',
+      transaction_date: '2027-04-10',
+      original_sale_date: '2027-03-31',
+      is_eligible_food_beverage: true,
+      transitional_policy_confirmed: true,
+      observed_tax_rate_percent: 1,
+    },
+  },
+  {
+    case_id: 'inv04-temp1pct-return-fixed-pass',
+    label: '臨時1%税率：返品に原取引日税率8%を適用（修正例・PASS）',
+    profile: 'jp-invoice',
+    description:
+      '2027-03-31 販売分の返品に対して、原取引日基準の 8% を適用した合成修正例。',
+    is_fix_example: true,
+    suggested_fix_case_id: null,
+    kind: 'invoice_temp_1pct',
+    data_as_of: '2027-04-10',
+    input: {
+      case_id: 'inv04-temp1pct-return-fixed-pass',
+      label: '合成返品 #SYN-RET-001（修正済み・8%適用）',
+      transaction_type: 'return',
+      transaction_date: '2027-04-10',
+      original_sale_date: '2027-03-31',
+      is_eligible_food_beverage: true,
+      transitional_policy_confirmed: true,
+      observed_tax_rate_percent: 8,
     },
   },
   {
