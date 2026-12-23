@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ 過去PASS | ソースコード変更時は再実行 |
-| T4 | 全自動テスト（54件） | `pnpm test` | ☑ PASS | 7ファイル / 54テスト全件合格（2026-12-24 確認済） |
+| T4 | 全自動テスト（62件） | `pnpm test` | ☑ PASS | 7ファイル / 62テスト全件合格（2026-12-24 確認済） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ 過去PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ 過去PASS | `pnpm test` に包含 |
@@ -26,12 +26,12 @@
 
 | # | 確認項目 | 基準 | 状態 |
 |---|---|---|---|
-| G1 | **実データ・PII 非混入** | 実在の登録番号・個人情報・給与・実請求データ・秘密鍵・APIトークンがリポジトリ・プラグイン・ログ・ドキュメントに含まれていないこと | ☐ 公開前に最終スキャン |
+| G1 | **実データ・PII 非混入** | 実在の登録番号・個人情報・給与・実請求データ・秘密鍵・APIトークンがリポジトリ・プラグイン・ログ・ドキュメントに含まれていないこと | ☑ PASS（2026-12-24 最終スキャン `SECRET_SCAN=CLEAN`） |
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
-| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ⏳ 人間承認待ち |
+| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ⛔ ブロック（`kabebe` に `SUGUKURU-CO-LTD` の `CreateRepository` 権限なし。空の private リポジトリ作成待ち） |
 | G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
-| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ⏳ 人間判断待ち |
+| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ 起票済（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188 ） |
 
 ---
 
