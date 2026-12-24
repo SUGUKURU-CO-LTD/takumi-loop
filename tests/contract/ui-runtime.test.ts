@@ -269,9 +269,11 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
     const initParams = initMsg.params as {
       protocolVersion: string;
       appCapabilities: Record<string, unknown>;
+      appInfo: { name: string; version: string };
     };
     expect(initParams.protocolVersion).toBe('2026-01-26');
     expect(initParams.appCapabilities).toEqual({});
+    expect(initParams.appInfo.version).toBe('0.5.0');
 
     h.postFromHost({
       jsonrpc: '2.0',
@@ -420,6 +422,21 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
       jsonrpc: '2.0',
       method: 'ui/notifications/host-context-changed',
       params: { theme: 'dark' },
+    });
+    expect(h.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    // Nested hostContext.theme format (SEP-1865)
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/host-context-changed',
+      params: { hostContext: { theme: 'light' } },
+    });
+    expect(h.documentElement.getAttribute('data-theme')).toBe('light');
+
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/host-context-changed',
+      params: { hostContext: { theme: 'dark' } },
     });
     expect(h.documentElement.getAttribute('data-theme')).toBe('dark');
 
@@ -574,5 +591,259 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
     expect(errText).toContain('XML_XXE_FORBIDDEN');
     expect(errText).toContain('JP-INV-01-PINT');
     expect(h.getElement('btn-fix').disabled).toBe(true);
+  });
+
+  it('responds to ping and ui/resource-teardown (clearing pending requests)', () => {
+    const h = createHarness(false);
+    const initMsg = h.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: initMsg.id,
+      result: { protocolVersion: '2026-01-26', hostContext: { theme: 'light' } },
+    });
+
+    // Respond to ping
+    h.postFromHost({ jsonrpc: '2.0', id: 901, method: 'ping', params: {} });
+    expect(h.postedMessages).toContainEqual({ jsonrpc: '2.0', id: 901, result: {} });
+
+    // Start an in-flight tools/call
+    const failReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    const inFlightCall = [...h.postedMessages].reverse().find((m) => m.method === 'tools/call')!;
+    expect(h.getElement('btn-rerun').disabled).toBe(true);
+
+    // Teardown responds with {} and clears pending request tracking
+    h.postFromHost({ jsonrpc: '2.0', id: 902, method: 'ui/resource-teardown', params: {} });
+    expect(h.postedMessages).toContainEqual({ jsonrpc: '2.0', id: 902, result: {} });
+
+    // Teardown without id does not post a bogus response
+    const countAfterTeardown = h.postedMessages.length;
+    h.postFromHost({ jsonrpc: '2.0', method: 'ui/resource-teardown', params: {} });
+    expect(h.postedMessages.length).toBe(countAfterTeardown);
+
+    // Late response for torn-down call must be ignored
+    const passReport = runSyntheticVerification(['inv01-gecs-fixed-pass']);
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: inFlightCall.id,
+      result: { structuredContent: passReport },
+    });
+    expect(h.getElement('status-badge').textContent).toBe('FAIL（仕様違反）');
+  });
+
+  it('reruns inline-xml via takumi_verify_xml when tool-input is present and shows safe notice otherwise', () => {
+    const xmlDir = join(process.cwd(), 'examples', 'jp-invoice', 'xml');
+    const failXml = readFileSync(join(xmlDir, 'gecs-with-geps-fail.xml'), 'utf8');
+    const failReport = runInlineXmlVerification({
+      xml: failXml,
+      buyer_designated_destination: 'GECS',
+      expected_id: '123456789',
+    });
+
+    const h = createHarness(false);
+    const initMsg = h.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: initMsg.id,
+      result: { protocolVersion: '2026-01-26', hostContext: { theme: 'light' } },
+    });
+
+    // Render inline-xml report WITHOUT prior tool-input
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+    const select = h.getElement('case-select');
+    expect(select.value).toBe('inline-xml');
+    expect(select.options[0]?.value).toBe('inline-xml');
+    expect(select.options[0]?.textContent).toContain('インラインXML検証結果');
+
+    // Selecting 'inline-xml' in change event must be ignored
+    const toolCallsBefore = h.postedMessages.filter((m) => m.method === 'tools/call').length;
+    select.dispatchEvent({ type: 'change' });
+    expect(h.postedMessages.filter((m) => m.method === 'tools/call').length).toBe(toolCallsBefore);
+
+    // Clicking rerun without tool-input must show safe notice and NEVER call takumi_verify_case('inline-xml')
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    expect(h.postedMessages.filter((m) => m.method === 'tools/call').length).toBe(toolCallsBefore);
+    expect(h.getElement('takumi-notice').textContent).toContain('takumi_verify_xml');
+
+    // Deliver ui/notifications/tool-input with valid VerifyXmlInput fields + extra unexpected key
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-input',
+      params: {
+        arguments: {
+          xml: failXml,
+          buyer_designated_destination: 'GECS',
+          expected_id: '123456789',
+          spec_version: '1.2.0',
+          rounding_mode: 'round_half_up',
+          data_as_of: '2026-10-01',
+          unexpected_extra_field: 'should-not-be-copied',
+        },
+      },
+    });
+
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    const rerunCall = [...h.postedMessages].reverse().find((m) => m.method === 'tools/call')!;
+    expect(rerunCall.params).toEqual({
+      name: 'takumi_verify_xml',
+      arguments: {
+        xml: failXml,
+        buyer_designated_destination: 'GECS',
+        expected_id: '123456789',
+        spec_version: '1.2.0',
+        rounding_mode: 'round_half_up',
+        data_as_of: '2026-10-01',
+      },
+    });
+    expect(h.getElement('btn-rerun').disabled).toBe(true);
+
+    // Resolve the inline XML rerun
+    const passXml = readFileSync(join(xmlDir, 'geps-valid.xml'), 'utf8');
+    const passReport = runInlineXmlVerification({
+      xml: passXml,
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+    });
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: rerunCall.id,
+      result: { structuredContent: passReport },
+    });
+    expect(h.getElement('status-badge').textContent).toContain('PASS');
+    expect(h.getElement('btn-rerun').disabled).toBe(false);
+
+    // Switching dropdown to a synthetic case clears lastInlineXmlArgs and calls takumi_verify_case
+    select.value = 'inv01-gecs-with-geps-fail';
+    select.dispatchEvent({ type: 'change' });
+    const synthCall = [...h.postedMessages].reverse().find((m) => m.method === 'tools/call')!;
+    expect(synthCall.params).toEqual({
+      name: 'takumi_verify_case',
+      arguments: { case_id: 'inv01-gecs-with-geps-fail' },
+    });
+
+    // If an inline-xml report renders again without fresh tool-input, rerun falls back to notice
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+    const callsBeforeFallback = h.postedMessages.filter((m) => m.method === 'tools/call').length;
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    expect(h.postedMessages.filter((m) => m.method === 'tools/call').length).toBe(
+      callsBeforeFallback,
+    );
+    expect(h.getElement('takumi-notice').textContent).toContain('takumi_verify_xml');
+
+    // tool-input with case_id also resets lastInlineXmlArgs
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-input',
+      params: { arguments: { xml: failXml, buyer_designated_destination: 'GECS' } },
+    });
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-input',
+      params: { arguments: { case_id: 'inv01-gecs-fixed-pass' } },
+    });
+    const callsBeforeResetFallback = h.postedMessages.filter((m) => m.method === 'tools/call').length;
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    expect(h.postedMessages.filter((m) => m.method === 'tools/call').length).toBe(
+      callsBeforeResetFallback,
+    );
+  });
+
+  it('capability-gates the 結果をチャットに添付 (ui/update-model-context) button', () => {
+    const failReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
+
+    // Without updateModelContext capability: button must NOT be rendered
+    const hWithout = createHarness(false);
+    const initWithout = hWithout.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    hWithout.postFromHost({
+      jsonrpc: '2.0',
+      id: initWithout.id,
+      result: {
+        protocolVersion: '2026-01-26',
+        hostContext: { theme: 'light' },
+        hostCapabilities: {},
+      },
+    });
+    hWithout.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+    expect(hWithout.byId.get('btn-attach-context')).toBeUndefined();
+    expect(hWithout.collectAllText()).not.toContain('結果をチャットに添付');
+
+    // With updateModelContext capability: button renders and sends ui/update-model-context
+    const hWith = createHarness(false);
+    const initWith = hWith.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    hWith.postFromHost({
+      jsonrpc: '2.0',
+      id: initWith.id,
+      result: {
+        protocolVersion: '2026-01-26',
+        hostContext: { theme: 'dark' },
+        hostCapabilities: { updateModelContext: { text: {} } },
+      },
+    });
+    hWith.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+
+    const attachBtn = hWith.getElement('btn-attach-context');
+    expect(attachBtn.textContent).toBe('結果をチャットに添付');
+
+    attachBtn.dispatchEvent({ type: 'click' });
+    const ctxReq = [...hWith.postedMessages]
+      .reverse()
+      .find((m) => m.method === 'ui/update-model-context')!;
+    expect(ctxReq).toBeDefined();
+    const ctxParams = ctxReq.params as {
+      content: Array<{
+        type: string;
+        text: string;
+        _meta: { 'com.google.antigravity/ui': { label: string } };
+      }>;
+    };
+    expect(ctxParams.content.length).toBe(1);
+    const block = ctxParams.content[0]!;
+    expect(block.type).toBe('text');
+    expect(block.text).toContain('FAIL');
+    expect(block.text).toContain('JP-INV-01-GECS');
+    expect(block.text).toContain(failReport.results[0]!.expected_summary);
+    expect(block.text).toContain(failReport.results[0]!.actual_summary);
+    expect(block.text).toContain('https://');
+    expect(block.text).toContain('未検証の範囲');
+    expect(block._meta['com.google.antigravity/ui'].label).toBe(
+      'Takumi Loop: JP-INV-01-GECS [FAIL]',
+    );
+
+    // Confirmation notice on success
+    hWith.postFromHost({ jsonrpc: '2.0', id: ctxReq.id, result: {} });
+    expect(hWith.getElement('takumi-notice').textContent).toContain('添付');
+
+    // Error notice on failure
+    attachBtn.dispatchEvent({ type: 'click' });
+    const ctxReqErr = [...hWith.postedMessages]
+      .reverse()
+      .find((m) => m.method === 'ui/update-model-context')!;
+    hWith.postFromHost({
+      jsonrpc: '2.0',
+      id: ctxReqErr.id,
+      error: { message: 'context denied' },
+    });
+    expect(hWith.getElement('takumi-notice').textContent).toContain('context denied');
   });
 });

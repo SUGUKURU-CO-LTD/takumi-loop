@@ -64,8 +64,14 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       expect(html).toContain('適用条件: ');
       expect(html).toContain('appCapabilities');
       expect(html).toContain('ui/notifications/initialized');
+      expect(html).toContain('ui/notifications/tool-input');
       expect(html).toContain('ui/open-link');
       expect(html).toContain('ui/notifications/tool-cancelled');
+      expect(html).toContain('ui/resource-teardown');
+      expect(html).toContain('ui/update-model-context');
+      expect(html).toContain("msg.method === 'ping'");
+      expect(html).toContain('takumi_verify_xml');
+      expect(html).toContain("version: '0.5.0'");
       expect(html).not.toContain('clientCapabilities');
       expect(html).not.toMatch(/<script[^>]+src=/i);
     });

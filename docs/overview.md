@@ -1,6 +1,6 @@
 # Takumi Loop（匠）解説ガイド（`v0.5.0`）
 
-**最終更新**: 2026-12-24 / **現行版**: `v0.5.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
+**最終更新**: 2026-12-24 / **現行版**: `v0.5.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PUBLIC`（`SUGUKURU-CO-LTD/takumi-loop`）
 
 ---
 
@@ -35,7 +35,7 @@ flowchart LR
   end
 
   subgraph Server["MCP / Hooks 層"]
-    MCP["stdio MCP Server\n(4ツール許可リスト限定)"]
+    MCP["stdio MCP Server\n(5ツール・ゼロ依存 bundle/server.mjs)"]
     HOOK["Native Hooks\n(PreToolUse / PostToolUse / Stop)"]
   end
 
@@ -74,20 +74,20 @@ flowchart LR
 
 ---
 
-## 3. 実装済みの機能一覧（`v0.4.0`）
+## 3. 実装済みの機能一覧（`v0.5.0`）
 
 | 機能 | 主なファイル | 内容 |
 |---|---|---|
 | **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.5.0)`。128×128ロゴ・日英 `description`・`homepage`・`validate --strict` PASS |
 | **ゼロビルド MCP バンドル** | `bundle/server.mjs`, `bundle/ui/result.html`, `scripts/build-bundle.mjs` | `esbuild` 非難読化単一ファイル（`node_modules/` / `dist/` 不要、macOS `realpathSync` 済） |
-| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 読取専用5ツール（`takumi_verify_xml` 追加）、単一HTMLカード（`ui://takumi-loop/result.html`）、テキスト＋`structuredContent` 併記 |
+| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 読取専用5ツール（`takumi_verify_xml` 追加）、単一HTMLカード（`ui://takumi-loop/result.html`）、テキスト＋`structuredContent` 併記、`tool-input` XML再実行・`ping`・`ui/resource-teardown`・機能検出付き `ui/update-model-context`（本レビューブランチで反映） |
 | **Marketplace 安全文書** | `PRIVACY.md`, `SECURITY.md`, `docs/marketplace-submission.md` | テレメトリゼロ・外部通信ゼロ・免責・脆弱性報告手順・3分審査ウォークスルー |
 | **規則レジストリ（13規則 / 22デモ）** | `core/rules/registry.ts` | `INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-ISSUER-01..07` |
-| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ・文書レベル値引加算・外貨/会計通貨・負数返品対応）。**OpenPeppol公式9/9 PASS**、合成フィクスチャ12種 |
-| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`、`init --host cursor\|claude\|github-actions`（`@v0.4.0`） |
+| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ空白耐性・文書レベル値引加算・外貨/会計通貨 `TaxCurrencyCode` ガード・負数返品対応）。**OpenPeppol公式9/9 PASS**、合成フィクスチャ12種 |
+| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`（`jp-invoice` および `jp-issuer` SARIF 2.1.0 パリティ対応を本レビューブランチで反映）、`init --host cursor\|claude\|github-actions`（`@v0.5.0`） |
 | **再利用可能 GitHub Action** | `.github/actions/takumi-verify/action.yml` | 既定 `mode: advisory`、`batch` 入力・`sarif` 入力/`sarif-path` 出力・`input`+`batch` 排他拒否、BSD/GNU 両対応 `mktemp`、3-OS 自動ドッグフーディング8ケース |
 | **根拠URL鮮度監視** | `scripts/check-sources.mjs` | `pnpm check:sources`（`--offline-dry-run` 対応）。全13規則のユニークURL **17/17 HTTP `200`** をゼロ依存で監視 |
-| **マルチホスト Hooks** | `scripts/pre-tool-guard.mjs`, `post-edit-check.mjs`, `stop-gate.mjs` | Antigravity ネイティブ camelCase（ADR-0006）および Claude Code モード（`--host=claude` / `TAKUMI_HOOK_HOST=claude`）両対応 |
+| **マルチホスト Hooks** | `scripts/pre-tool-guard.mjs`, `post-edit-check.mjs`, `stop-gate.mjs`, `hook-scope.mjs` | ワークスペース・スコープ制限付き。Antigravity ネイティブ camelCase（ADR-0006）および Claude Code モード（`--host=claude` / `TAKUMI_HOOK_HOST=claude`）両対応 |
 | **S8/D10 判定・S9 台本** | `docs/technical-decision.md`, `docs/demo-draft.md` | 「限定継続」技術判定書、5分ライブデモ台本、公式根拠 公1〜公9、顧客面談質問4項目（PIIゼロ） |
 
 ---
@@ -104,7 +104,7 @@ flowchart LR
 - 再現性差分: **0件** / 検証エンジン故障試験（6件）誤合格: **0件**（全件 `ERROR` / exit `3`）
 - ドメイン固有変異（`pnpm mutate:domain`）: **7/7 killed** ＋ 等価変異 **1件** 分離記録
 
-### 4-2. StrykerJS 5ファイル最新実測（PR #16 UBL 2.1 互換拡張後 / `v0.4.0`）
+### 4-2. StrykerJS 5ファイル実測ベースライン（PR #16 計測値 / `v0.5.0` 継承）
 | ファイル | total | covered | killed | timeout | survived | no cov | `logicNoCov` | errors |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 0 | 3 | 0 | **0** | 0 |

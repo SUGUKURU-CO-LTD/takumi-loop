@@ -121,7 +121,7 @@ runs:
 
         OUTPUT_FORMAT="json"
         SARIF_FILE=""
-        if [ "${TAKUMI_SARIF}" = "true" ] && { [ "${TAKUMI_PROFILE}" = "verify-all" ] || [ "${TAKUMI_PROFILE}" = "jp-invoice" ]; }; then
+        if [ "${TAKUMI_SARIF}" = "true" ] && { [ "${TAKUMI_PROFILE}" = "verify-all" ] || [ "${TAKUMI_PROFILE}" = "jp-invoice" ] || [ "${TAKUMI_PROFILE}" = "jp-issuer" ]; }; then
           OUTPUT_FORMAT="sarif"
           SARIF_FILE="${REPORT_BASE}.sarif"
         fi

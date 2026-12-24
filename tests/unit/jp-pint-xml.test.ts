@@ -449,4 +449,68 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
       expect(custom.data.recognized_pint_jp_profile).toBe(false);
     }
   });
+
+  it('does not swallow following elements after self-closing tags with whitespace and preserves slashes in attributes', () => {
+    const xml = `
+      <Invoice xmlns="http://example.com/ubl">
+        <cbc:CustomizationID xmlns="http://example.com/ubl">urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID>
+        <cbc:BuyerReference />
+        <cbc:BuyerReference xmlns="http://example.com/ubl" />
+        <cbc:BuyerReference xmlns="http://example.com/ubl">GEPS</cbc:BuyerReference>
+        <cac:AllowanceCharge />
+        <cac:AllowanceCharge xmlns="http://example.com/ubl">
+          <cbc:ChargeIndicator>true</cbc:ChargeIndicator>
+          <cbc:Amount currencyID="JPY">500</cbc:Amount>
+          <cac:TaxCategory>
+            <cbc:ID>S</cbc:ID>
+            <cbc:Percent>10</cbc:Percent>
+          </cac:TaxCategory>
+        </cac:AllowanceCharge>
+      </Invoice>
+    `;
+    const parsed = parseJpPintInvoiceXml(xml);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.customization_id).toBe('urn:peppol:pint:billing-1@jp-1.1.3');
+      expect(parsed.data.ibt_010_count).toBe(1);
+      expect(parsed.data.ibt_010_buyer_reference).toBe('GEPS');
+      expect(parsed.data.document_allowance_charges).toHaveLength(1);
+      expect(parsed.data.document_allowance_charges[0]).toEqual({
+        charge_indicator: true,
+        amount: 500,
+        tax_category_code: 'S',
+        tax_rate_percent: 10,
+      });
+    }
+  });
+
+  it('skips JPY integer rounding checks when DocumentCurrencyCode is JPY and TaxCurrencyCode is foreign (USD)', () => {
+    const xml = `
+      <Invoice>
+        <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID>
+        <cbc:DocumentCurrencyCode>JPY</cbc:DocumentCurrencyCode>
+        <cbc:TaxCurrencyCode>USD</cbc:TaxCurrencyCode>
+        <cac:InvoiceLine>
+          <cbc:ID>1</cbc:ID>
+          <cbc:LineExtensionAmount>105</cbc:LineExtensionAmount>
+          <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>10</cbc:Percent></cac:ClassifiedTaxCategory>
+        </cac:InvoiceLine>
+        <cac:TaxTotal>
+          <cac:TaxSubtotal>
+            <cbc:TaxAmount currencyID="JPY">10.50</cbc:TaxAmount>
+            <cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>10</cbc:Percent></cac:TaxCategory>
+          </cac:TaxSubtotal>
+        </cac:TaxTotal>
+      </Invoice>
+    `;
+    const res = verifyJpPintInvoiceXml(xml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      rounding_mode: 'round_half_up',
+    });
+    expect(res.overall_status).toBe('PASS');
+    expect(res.exit_code).toBe(0);
+    expect(res.parsed_summary?.document_currency_code).toBe('JPY');
+    expect(res.parsed_summary?.tax_currency_code).toBe('USD');
+    expect(res.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING')).toBe(false);
+  });
 });

@@ -4,7 +4,8 @@
  */
 import type { VerificationRunReport, FieldDiff, RuleCitation } from '../schemas/index.js';
 import type { JpPintXmlVerificationReport } from '../adapters/jp-pint-xml.js';
-import { ENGINE_VERSION, getRuleById } from '../rules/index.js';
+import type { AdapterEvaluationResult } from '../adapters/jp-invoice.js';
+import { ENGINE_VERSION, RULE_SET_VERSION, getRuleById } from '../rules/index.js';
 
 export const SARIF_SCHEMA_URL = 'https://json.schemastore.org/sarif-2.1.0.json';
 
@@ -297,6 +298,84 @@ export function formatXmlReportAsSarif(
         properties: {
           overall_status: report.overall_status,
           rule_set_version: report.rule_set_version,
+          llm_calls: 0,
+          unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
+        },
+      },
+    ],
+  };
+}
+
+export interface IssuerVerificationReport {
+  profile: 'jp-issuer';
+  overall_status: 'PASS' | 'FAIL' | 'REVIEW' | 'ERROR';
+  exit_code: 0 | 1 | 2 | 3;
+  counts: {
+    pass: number;
+    fail: number;
+    review: number;
+    error: number;
+    not_applicable: number;
+  };
+  results: Array<AdapterEvaluationResult & { registration_number: string }>;
+  llm_calls: 0;
+}
+
+export function formatIssuerReportAsSarif(
+  report: IssuerVerificationReport,
+  artifactUri?: string,
+): SarifLog {
+  const rulesMap = new Map<string, SarifRuleDescriptor>();
+  const results: SarifResult[] = [];
+  const normalizedUri = artifactUri ? artifactUri.replace(/\\/g, '/') : undefined;
+  const locations = normalizedUri
+    ? [{ physicalLocation: { artifactLocation: { uri: normalizedUri } } }]
+    : undefined;
+
+  for (const r of report.results) {
+    if (!rulesMap.has(r.rule_id)) {
+      rulesMap.set(r.rule_id, toRuleDescriptor(r.rule_id, r.citation));
+    }
+    if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+    results.push({
+      ruleId: r.rule_id,
+      level: mapStatusToLevel(r.status),
+      message: { text: buildResultMessage(r.status, r.reason, r.diffs) },
+      ...(locations ? { locations } : {}),
+      properties: {
+        status: r.status,
+        registration_number: r.registration_number,
+        expected: r.expected_summary,
+        actual: r.actual_summary,
+        diffs: r.diffs,
+        source_url: r.citation.source_url,
+      },
+    });
+  }
+
+  return {
+    $schema: SARIF_SCHEMA_URL,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'Takumi Loop',
+            semanticVersion: ENGINE_VERSION,
+            informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+        invocations: [
+          {
+            executionSuccessful: report.overall_status !== 'ERROR',
+            exitCode: report.exit_code,
+          },
+        ],
+        properties: {
+          overall_status: report.overall_status,
+          rule_set_version: RULE_SET_VERSION,
           llm_calls: 0,
           unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
         },

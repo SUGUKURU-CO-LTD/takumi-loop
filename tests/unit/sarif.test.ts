@@ -4,12 +4,15 @@ import { describe, expect, it } from 'vitest';
 import {
   SARIF_SCHEMA_URL,
   formatBatchXmlReportAsSarif,
+  formatIssuerReportAsSarif,
   formatVerificationReportAsSarif,
   formatXmlReportAsSarif,
   runSyntheticVerification,
+  type IssuerVerificationReport,
   type JpPintXmlBatchReport,
 } from '../../core/engine/index.js';
 import { verifyJpPintInvoiceXml } from '../../core/adapters/jp-pint-xml.js';
+import { requireRuleById, toRuleCitation } from '../../core/rules/index.js';
 
 const XML_DIR = join(process.cwd(), 'examples', 'jp-invoice', 'xml');
 
@@ -140,5 +143,132 @@ describe('SARIF 2.1.0 formatter', () => {
     const batchRuleIds = batchSarif.runs[0]?.tool.driver.rules.map((r) => r.id) ?? [];
     expect(batchRuleIds.filter((id) => id === 'JP-INV-01-GECS')).toHaveLength(1);
     expect(batchRuleIds).toContain('XML_XXE_FORBIDDEN');
+  });
+
+  it('formats jp-issuer reports with PASS/NOT_APPLICABLE omitted, rule deduplication, levels, and artifactUri normalization', () => {
+    const rule07 = requireRuleById('JP-ISSUER-07-FUTURE-REG');
+    const rule01 = requireRuleById('JP-ISSUER-01-BOUNDARY');
+    const citation07 = toRuleCitation(rule07);
+    const citation01 = toRuleCitation(rule01);
+
+    const report: IssuerVerificationReport = {
+      profile: 'jp-issuer',
+      overall_status: 'ERROR',
+      exit_code: 3,
+      counts: { pass: 1, fail: 2, review: 1, error: 1, not_applicable: 1 },
+      results: [
+        {
+          registration_number: 'T9990000000001',
+          status: 'PASS',
+          rule_id: rule01.rule_id,
+          expected_summary: 'ok',
+          actual_summary: 'ok',
+          reason: 'boundary matched',
+          diffs: [],
+          citation: citation01,
+          unverified_scope: [],
+        },
+        {
+          registration_number: 'T9990000000001',
+          status: 'NOT_APPLICABLE',
+          rule_id: rule07.rule_id,
+          expected_summary: 'n/a',
+          actual_summary: 'n/a',
+          reason: 'no future registration date',
+          diffs: [],
+          citation: citation07,
+          unverified_scope: [],
+        },
+        {
+          registration_number: 'T9990000000002',
+          status: 'FAIL',
+          rule_id: rule07.rule_id,
+          expected_summary: 'strict_as_of',
+          actual_summary: 'registered',
+          reason: 'future registration exposed',
+          diffs: [
+            {
+              field: 'status',
+              label: '登録ステータス',
+              expected: 'not_found',
+              actual: 'registered',
+              reason: 'future registration exposed',
+              severity: 'critical',
+            },
+          ],
+          citation: citation07,
+          unverified_scope: [],
+        },
+        {
+          registration_number: 'T9990000000003',
+          status: 'REVIEW',
+          rule_id: rule07.rule_id,
+          expected_summary: 'policy undecided',
+          actual_summary: 'registered',
+          reason: 'future registration policy undecided',
+          diffs: [],
+          citation: citation07,
+          unverified_scope: [],
+        },
+        {
+          registration_number: 'T9990000000004',
+          status: 'FAIL',
+          rule_id: rule01.rule_id,
+          expected_summary: 'false',
+          actual_summary: 'true',
+          reason: 'off-by-one cancel date',
+          diffs: [
+            {
+              field: 'was_registered_on_reference_date',
+              label: '基準日登録判定',
+              expected: 'false',
+              actual: 'true',
+              reason: 'off-by-one cancel date',
+              severity: 'critical',
+            },
+          ],
+          citation: citation01,
+          unverified_scope: [],
+        },
+        {
+          registration_number: 'T9990000000005',
+          status: 'ERROR',
+          rule_id: rule01.rule_id,
+          expected_summary: 'valid output',
+          actual_summary: 'missing field',
+          reason: 'unexpected lookup failure',
+          diffs: [],
+          citation: citation01,
+          unverified_scope: [],
+        },
+      ],
+      llm_calls: 0,
+    };
+
+    const withWinUri = formatIssuerReportAsSarif(report, 'examples\\jp-issuer\\observed.ndjson');
+    expect(withWinUri.$schema).toBe(SARIF_SCHEMA_URL);
+    expect(withWinUri.version).toBe('2.1.0');
+    const run = withWinUri.runs[0]!;
+    expect(run.invocations[0]).toEqual({ executionSuccessful: false, exitCode: 3 });
+    expect(run.properties['llm_calls']).toBe(0);
+    expect(run.properties['overall_status']).toBe('ERROR');
+    expect(run.tool.driver.rules.map((r) => r.id)).toEqual([rule01.rule_id, rule07.rule_id]);
+    expect(run.results).toHaveLength(4);
+    expect(run.results.map((r) => r.level)).toEqual(['error', 'warning', 'error', 'error']);
+    expect(run.results.map((r) => r.properties['registration_number'])).toEqual([
+      'T9990000000002',
+      'T9990000000003',
+      'T9990000000004',
+      'T9990000000005',
+    ]);
+    for (const res of run.results) {
+      expect(res.locations?.[0]?.physicalLocation.artifactLocation.uri).toBe(
+        'examples/jp-issuer/observed.ndjson',
+      );
+    }
+
+    const withoutUri = formatIssuerReportAsSarif({ ...report, overall_status: 'FAIL', exit_code: 1 });
+    expect(withoutUri.runs[0]?.invocations[0]).toEqual({ executionSuccessful: true, exitCode: 1 });
+    expect(withoutUri.runs[0]?.results[0]?.locations).toBeUndefined();
   });
 });
