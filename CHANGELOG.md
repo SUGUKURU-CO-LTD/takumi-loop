@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-24
+
+Initial release candidate for internal pilot use by SUGUKURU Co., Ltd. (`RULE_SET_VERSION = 1.3.0`).
+
+### Added
+- **Antigravity Native Plugin & Local MCP Server**:
+  - `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg`, `rules/AGENTS.md`, `agents/builder.md`, `agents/sentinel.md`, `skills/takumi-check/SKILL.md`, `skills/jp-invoice/SKILL.md`.
+  - Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) with 4 allowlist-only tools (`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`).
+  - Self-contained MCP Apps inline UI (`ui://takumi-loop/result.html`) with light/dark themes, accessibility, 380px narrow-viewport support, `ResizeObserver`, and plain-text / `structuredContent` CLI fallbacks.
+- **Host-Independent Deterministic Engine (`core/`)**:
+  - 4-state fail-closed verdict model (`PASS=0`, `FAIL=1`, `REVIEW=2`, `ERROR=3`), integrity guards against 0 executed / missing / duplicate / stale SHA / version mismatch / timeout / interruption.
+  - 13 rules (`RULE_SET_VERSION = 1.3.0`) with recursive SHA-256 provenance and strict source separation (`statute` / `public_spec` / `recipient_condition` / `company_setting`), plus 22 interactive synthetic demo cases:
+    - `INV-01` (`JP-INV-01-GEPS`, `JP-INV-01-GECS`, `JP-INV-01-PINT`)
+    - `INV-02` (`JP-INV-02-ROUNDING`)
+    - `INV-03` (`JP-INV-03-PINT-120` — JP PINT 1.1.3 / 1.2.0 parallel)
+    - `JP-INV-04` (`JP-INV-04-TEMP-1PCT` — temporary 1% tax rate return rule)
+    - `JP-ISSUER-01..07` (including confirmed `JP-ISSUER-03-FUTURE-EXPIRE` v1.1.0 & `JP-ISSUER-07-FUTURE-REG` v1.0.0)
+- **Multi-Host Hooks & Cross-Host Subprocess Verification**:
+  - `PreToolUse` / `PostToolUse` / `Stop` hooks supporting both Antigravity native contract and Claude Code mode (`TAKUMI_HOOK_HOST=claude` / `--host=claude`).
+  - Symlink-preserved MCP & CLI regression suite (`tests/integration/cli-cross-host.test.ts`), `nodeLinker: hoisted` compatibility (`pnpm-workspace.yaml`).
+- **Primary-Source Empirical Evidence (`mcp-houjin-bangou`)**:
+  - NTA `2026-11-30` monthly `zenken` CSV anonymous counts (ADR-0003 / ADR-0005): confirmed 1,030 future-expiration rows and 309 future-registration rows (zero entity PII stored).
+  - Upstream fixes merged: `mcp-houjin-bangou` PR #188 (`214c7e5`, real defect fix) and PR #189 (`9aec104`, Option C non-breaking future registration / expiration / cancellation notices).
+- **Independent Evaluation, Mutation Testing & 3-OS CI**:
+  - Separated `evaluator/` suite (28×3 = 84 comparisons, 6 fault tests, 0 repro diffs, 0 fault false-PASS) and structural effort baseline (`pnpm benchmark:effort`).
+  - Domain mutation suite (`7/7 killed` + `1 equivalent`) and StrykerJS (`1,704` mutants, `59.86%`, `logicNoCov = 0`).
+  - GitHub Actions 3-OS CI matrix (`ubuntu-latest`, `macos-latest`, `windows-latest`) with `dist/evaluator` exclusion check.
+- **Release Packaging**:
+  - Added Apache-2.0 `LICENSE`, `CHANGELOG.md`, and explicit `package.json` `"files"` allowlist excluding `evaluator/`, `.isolated/`, `tests/`, and `reports/`.
+
+### Known Unverified / Deferred Items
+- Live Antigravity App agent-session firing of native Hooks (`U3`: awaiting external session report).
+- Human working-time trial (`U4`: `T_B` / `T_C` in `docs/time-trial-protocol.md`).
+- Native macOS `agy` GUI & non-Antigravity host GUI (Claude Code / Codex / Cursor) live connection tests (`U5`).
+- External Marketplace publication & commercial features (deferred per Section 16; repository remains `PRIVATE`).

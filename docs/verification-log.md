@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 80テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 81テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -26,11 +26,11 @@
 | `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
 | ADR-0004 実装（`RULE_SET_VERSION = 1.2.0`）& 境界テスト補強 | `pnpm typecheck` / `lint` / `build` / `test` / `mutate:domain` / `benchmark` | 静的・結合 | PASS | `JP-INV-03-PINT-120`（`public_spec` / `approved`）・`JP-INV-04-TEMP-1PCT`（`statute` / `pending_review`）を追加し、Stryker 境界補強5テスト＋ADR-0004テスト3件を追加（計62テスト全件合格） |
 | PR #1 マージ（`main` = `26b505a`） | `gh pr view 1` | GitHub | **MERGED** | `JP-ISSUER-07-FUTURE-REG` (v1.3.0 / ADR-0005) 反映済 |
-| PR #2 / PR #3 / PR #4 マージ（`main` = `a87b30e`） | `gh pr view 2` / `3` / `4` | GitHub | **MERGED** | クロスホスト Hooks / CLI 回帰テスト・`v1.3.0` 同期・StrykerJS 境界補強（59.86%） |
-| GitHub Actions CI（PR #3 / `main` / PR #4） | Run `51524152267` / `51524314973` / `51525896695` | GitHub Actions | **PASS** | `ubuntu-latest` 全ステップ合格（46s / 43s / 39s）。3-OS マトリクスは PR #5 で検証 |
+| PR #2 / PR #3 / PR #4 / PR #5 マージ（`main` = `ff94cd9`） | `gh pr view 2..5` | GitHub | **MERGED** | クロスホスト Hooks・`v1.3.0` 同期・StrykerJS 境界補強（59.86%）・3-OS CI マトリクス・構造工数比較 |
+| GitHub Actions 3-OS CI（PR #5 & `main` push） | Run `51526989771` / `51527326033` | GitHub Actions | **PASS** | `macos-latest`（24s）/ `ubuntu-latest`（41s）/ `windows-latest`（1m38s）全3 OS 合格 |
 | 構造工数比較スクリプト | `pnpm benchmark:effort` | 自動実行 | **PASS** | 反映面数 0 vs 4、欠陥 10/12 vs 12/12、`REVIEW` 0/4 vs 4/4（人間実作業時間は `UNVERIFIED`） |
 | Cursor CLI 検出確認 | `cursor --version` | 実CLI（Windows） | **PASS** | Cursor `3.34.8`（x64）存在確認（※実MCP接続UI試験は `UNVERIFIED`） |
-| `mcp-houjin-bangou` Option C PR 起票 | `gh pr create` | GitHub | **OPEN** | https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （将来登録・失効・取消予定日の非破壊注記、ローカル 617 PASS・人間レビュー待ち） |
+| `mcp-houjin-bangou` Option C PR #189 マージ | `gh pr view 189` | GitHub | **MERGED** | https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （`9aec104`、4/4 CI `SUCCESS`：`test` / `analyze` / `CodeQL` / `dependency-review`） |
 | Windows プラグイン無効化・再有効化・厳格検証 | `agy plugin disable` → `enable` → `validate --strict` | 実CLI（Windows） | **PASS** | `disabled` → `enabled` 復元確認、`Validation passed`（exit 0） |
 | クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（4ツール・13規則）、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |

@@ -62,5 +62,5 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 | ホスト | 状態 | 備考 |
 |---|---|---|
 | Google Antigravity（CLI + Electron チャットUI） | **PASS**（Hooks実発火のみ `UNVERIFIED`） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK |
-| Node.js CLI / GitHub Actions 3-OS マトリクス | CLI **PASS** / CI **`ubuntu`・`macos`・`windows` 検証対象** | `.github/workflows/ci.yml` で 3-OS 自動検証構成済 |
+| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #5 `51526989771` & `main` `51527326033`） | `macos-latest`（24s）/ `ubuntu-latest`（41s）/ `windows-latest`（1m38s）全3 OS 合格 |
 | Claude Code / Codex / Cursor | **`UNVERIFIED`**（Cursor `3.34.8` CLI 存在確認済） | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |

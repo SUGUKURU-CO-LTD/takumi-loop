@@ -17,8 +17,9 @@
 
 ## デモと実測の区別
 
-- **合成デモ（`synthetic_demo`）**: `inv01-*`, `inv02-*`, `issuer-*` の許可済み合成ケース。実際の請求書送信や本番DB照会は行いません。
-- **隔離参照プローブ & 一次資料実証**: `.isolated/mcp-houjin-bangou`（`fd5775f77b81e796ca03457aa634472670284bd3`・無変更）に対する静的・合成検証に加え、国税庁 `2026-11-30` 月末全件CSV（`j_all_20261130.csv`: 32/7,975件、`h_all_20261130_001.csv`: 998/496,431件）で将来失効予定日（`latest='1'`, `expireDate > 2026-11-30`）の実在を一次確認し、`JP-ISSUER-03-FUTURE-EXPIRE` v1.1.0 を `approved` へ昇格（ADR-0003）。個別事業者情報・登録番号は一切非保持。
+- **合成デモ（`synthetic_demo` / `RULE_SET_VERSION = 1.3.0`・13規則 / 22ケース）**: `inv01-*`, `inv02-*`, `inv03-*`, `inv04-*`, `issuer-*` の許可済み合成ケース。実際の請求書送信や本番DB照会は行いません。
+- **隔離参照プローブ & 一次資料実証**: `.isolated/mcp-houjin-bangou`（`fd5775f77b81e796ca03457aa634472670284bd3`・無変更）に対する静的・合成検証に加え、国税庁 `2026-11-30` 月末全件CSV（`j_all_20261130.csv`: 32/7,975件、`h_all_20261130_001.csv`: 998/496,431件）で将来失効予定日（`latest='1'`, `expireDate > 2026-11-30`）計1,030件および将来登録予定日計309件（`j_all`: 5 / `h_all_001`: 304）の実在を一次確認し、`JP-ISSUER-03-FUTURE-EXPIRE` v1.1.0 を `approved` へ昇格（ADR-0003 / ADR-0005）。個別事業者情報・登録番号は一切非保持。
+- **上流反映実績（`SUGUKURU-CO-LTD/mcp-houjin-bangou`）**: [PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188)（実不具合修正・`MERGED` `214c7e5`）および [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)（Option C 非破壊将来日付注記・`MERGED` `9aec104`、ともに 4/4 CI `SUCCESS`）。
 
 ## コマンド一覧
 
@@ -32,6 +33,9 @@ pnpm validate:plugin      # agy plugin validate --strict .
 pnpm mutate:domain        # ドメイン固有7変異テスト（+等価変異1件）
 pnpm mutate:stryker       # StrykerJS ミューテーションテスト（status.ts / jp-invoice.ts / jp-issuer.ts）
 pnpm benchmark            # 28件×3方式（84比較）+ 故障試験6件
+pnpm benchmark:effort     # B群 vs C群の構造工数比較ベースライン（人間時間とは分離）
+pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証
+npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 ```
 
 ## インストール・無効化・再検証手順
@@ -46,10 +50,10 @@ agy plugin validate --strict .
 # 3. テスト専用プロファイルへのインストール（承認後）
 agy plugin install .
 
-# 4. Antigravity App での確認（GUI操作は本CLIセッションでは UNVERIFIED）
+# 4. Antigravity App での確認（GUI インラインカード目視確認済 / ネイティブ Hooks 実セッション発火のみ UNVERIFIED）
 #    Plugins → Installed → Takumi Loop（匠）から起動例を実行
 
-# 5. 無効化
+# 5. 無効化（Windows 実機で disable → enable → validate --strict 確認済）
 agy plugin disable takumi-loop
 ```
 
@@ -57,10 +61,12 @@ agy plugin disable takumi-loop
 
 - MCPツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は許可リストIDのみ受け付け、任意のコマンド・ファイルパス・URL・期待値注入を拒否します。
 - ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
-- Antigravity App GUI 上のインラインカード描画・動作は人間目視確認済（2026-12-24）。実エージェントセッションでのネイティブ Hooks 実発火のみ `UNVERIFIED` です。
+- GitHub Actions 3-OS マトリクス CI（`macos-latest` / `ubuntu-latest` / `windows-latest`）全件合格。Antigravity App GUI 上のインラインカード描画・動作は人間目視確認済（2026-12-24）。実エージェントセッションでのネイティブ Hooks 実発火のみ `UNVERIFIED` です。
 
 ## ドキュメント
 
+- [CHANGELOG.md](./CHANGELOG.md) — 変更履歴
+- [LICENSE](./LICENSE) — Apache-2.0 ライセンス
 - [docs/discovery.md](./docs/discovery.md) — 環境調査・公式仕様照合・自社MCP調査記録
 - [docs/architecture.md](./docs/architecture.md) — アーキテクチャ設計
 - [docs/threat-model.md](./docs/threat-model.md) — 脅威モデルとガバナンス
