@@ -2,13 +2,14 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "takumi-loop",
   "displayName": "Takumi Loop（匠）",
-  "version": "0.4.0",
-  "description": "日本の法令・公的仕様・商習慣の境界条件を決定論的に独立検証するAntigravityネイティブプラグイン。公式根拠・適用期間・期待値と実測値の差分をインラインカードで確認できます。",
+  "version": "0.5.0",
+  "description": "日本の法令・公的仕様（JP PINT・GEPS・GECS・国税庁）の境界条件をゼロLLM・決定論的に検証するAntigravityプラグイン。Deterministic Japanese e-invoice (JP PINT / GEPS / GECS) & NTA tax-issuer verifier with inline MCP Apps UI and official citations.",
   "logo": "assets/logo.svg",
+  "homepage": "https://github.com/SUGUKURU-CO-LTD/takumi-loop#readme",
   "suggestedPrompts": [
     "Takumi Loopの合成デモを起動して、GECS向け請求書にGEPSが出力される不具合を検証して",
-    "INV-01の検証規則と公式根拠（GEPS・GECS・JP PINT）を表示して",
-    "GECS不具合ケースと修正済みケースを比較して、変化した項目と未検証範囲を確認して"
+    "Verify a pasted JP PINT UBL 2.1 Invoice XML with takumi_verify_xml (independent buyer_designated_destination)",
+    "Compare the failing GECS case with its fixed example and show official citations & unverified scope"
   ],
   "author": {
     "name": "SUGUKURU Co., Ltd.",

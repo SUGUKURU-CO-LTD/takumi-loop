@@ -27688,7 +27688,7 @@ var require_dist = __commonJS({
 });
 
 // server/index.ts
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40815,7 +40815,14 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
-var isDirectExecution = process.argv[1] !== void 0 && resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
+function normalizeRealPath(p2) {
+  try {
+    return realpathSync(p2).toLowerCase();
+  } catch {
+    return resolve(p2).toLowerCase();
+  }
+}
+var isDirectExecution = process.argv[1] !== void 0 && normalizeRealPath(fileURLToPath(import.meta.url)) === normalizeRealPath(process.argv[1]);
 if (isDirectExecution) {
   main().catch((err) => {
     process.stderr.write(

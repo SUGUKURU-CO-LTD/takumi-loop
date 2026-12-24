@@ -64,9 +64,34 @@ agy plugin disable takumi-loop
 - **Marketplace-safe workspace-scoped hooks**: Blocking `PreToolUse` guards and `Stop` advisories only activate in `takumi-loop` itself or opted-in projects (`.takumi-loop.json`, `takumi.config.json`, `@sugukuru/takumi-loop` dependency, or `TAKUMI_HOOKS_SCOPE=all`). Unrelated repositories remain unaffected (silent no-op; `PostToolUse` skips generic syntax checks and only emits read-only invoice/issuer rule advisories for matching filenames).
 - 3-OS GitHub Actions CI matrix (`macos-latest`, `ubuntu-latest`, `windows-latest`) green; Windows `agy plugin disable` → `enable` → `validate --strict` verified; live Antigravity CLI 1.5.9 native Hooks (`PreToolUse` deny, `PostToolUse` 6-rule advisory, `Stop` single-shot) verified (PR #7 / [ADR-0006](./docs/adr/0006-antigravity-native-hooks-payload-contract.md)); `RULE_SET_VERSION = 1.3.0` (13 rules / 22 synthetic demo cases: `inv01-*`, `inv02-*`, `inv03-*`, `inv04-*`, `issuer-*`).
 
+## For Marketplace Reviewers (3-Minute Verification)
+
+No API keys, no network calls, no file paths, and no build step are required — `bundle/server.mjs` runs strictly over local `stdio` with zero `node_modules`.
+
+1. **Reproduce a defect (synthetic demo)**: call `takumi_verify_case` with `{ "case_id": "inv01-gecs-with-geps-fail" }` → expect **`FAIL`** with official MLIT GECS manual citation and unverified scope in the inline card.
+2. **Compare with fix**: call `takumi_compare_results` with `{ "baseline_case_id": "inv01-gecs-with-geps-fail", "candidate_case_id": "inv01-gecs-fixed-pass" }` → expect **`FAIL → PASS`**.
+3. **Verify raw JP PINT UBL 2.1 XML directly** via `takumi_verify_xml` using this minimal sample:
+   ```xml
+   <Invoice>
+     <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1</cbc:CustomizationID>
+     <cbc:BuyerReference>GEPS</cbc:BuyerReference>
+     <cac:ProjectReference><cbc:ID>2026-00012345</cbc:ID></cac:ProjectReference>
+   </Invoice>
+   ```
+   - `buyer_designated_destination: "GEPS"`, `expected_id: "2026-00012345"` → **`PASS`** (`exit_code: 0`)
+   - `buyer_designated_destination: "GECS"`, `expected_id: "123456789"` → **`FAIL`** (`exit_code: 1`)
+   - `buyer_designated_destination` omitted → **`REVIEW`** (`exit_code: 2`, never infers from XML)
+   - Prefix `<!DOCTYPE x>` → **`ERROR`** (`exit_code: 3`, `XML_XXE_FORBIDDEN`)
+4. **Inspect rules & provenance**: call `takumi_list_rules` or `takumi_get_evidence` (`rule_id: "JP-INV-01-GECS"`).
+
+> **Disclaimer**: Pre-submission field/structure verification only — not legal/tax advice and not a guarantee of transmission or acceptance by GEPS/GECS/NTA. See [PRIVACY.md](./PRIVACY.md) and [SECURITY.md](./SECURITY.md).
+
 ## Documentation
 
-- Overview Guide (`v0.4.0`, Japanese): [docs/overview.md](./docs/overview.md)
+- Marketplace Submission Kit: [docs/marketplace-submission.md](./docs/marketplace-submission.md)
+- Privacy Policy & Disclaimer: [PRIVACY.md](./PRIVACY.md)
+- Security Policy: [SECURITY.md](./SECURITY.md)
+- Overview Guide (`v0.5.0`, Japanese): [docs/overview.md](./docs/overview.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)
 - Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)

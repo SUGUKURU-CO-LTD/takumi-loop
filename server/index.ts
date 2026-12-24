@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -298,9 +298,17 @@ async function main(): Promise<void> {
   await server.connect(transport);
 }
 
+function normalizeRealPath(p: string): string {
+  try {
+    return realpathSync(p).toLowerCase();
+  } catch {
+    return resolve(p).toLowerCase();
+  }
+}
+
 const isDirectExecution =
   process.argv[1] !== undefined &&
-  resolve(fileURLToPath(import.meta.url)).toLowerCase() === resolve(process.argv[1]).toLowerCase();
+  normalizeRealPath(fileURLToPath(import.meta.url)) === normalizeRealPath(process.argv[1]);
 
 if (isDirectExecution) {
   main().catch((err) => {

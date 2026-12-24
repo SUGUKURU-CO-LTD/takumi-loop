@@ -77,7 +77,9 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
-- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.4.0`・構成図・実証結果・残作業）**
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.5.0`・構成図・実証結果・残作業）**
+- [docs/marketplace-submission.md](./docs/marketplace-submission.md) — **Google Marketplace 申請キット（英語審査手順・申告文）**
+- [PRIVACY.md](./PRIVACY.md) / [SECURITY.md](./SECURITY.md) — プライバシーポリシー・免責事項・セキュリティ方針
 - [CHANGELOG.md](./CHANGELOG.md) — 変更履歴
 - [LICENSE](./LICENSE) — Apache-2.0 ライセンス
 - [docs/discovery.md](./docs/discovery.md) — 環境調査・公式仕様照合・自社MCP調査記録

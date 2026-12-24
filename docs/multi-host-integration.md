@@ -55,7 +55,7 @@ pnpm check:sources
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
   id: takumi
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.4.0
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.0
   with:
     profile: jp-invoice
     # input と batch はどちらか一方のみ指定（両方指定は ERROR / exit 3）
