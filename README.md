@@ -62,6 +62,7 @@ agy plugin disable takumi-loop
 
 ## Documentation
 
+- Overview Guide (`v0.2.1`, Japanese): [docs/overview.md](./docs/overview.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)
 - Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)

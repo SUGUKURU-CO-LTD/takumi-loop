@@ -72,6 +72,7 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.2.1`・構成図・実証結果・残作業）**
 - [CHANGELOG.md](./CHANGELOG.md) — 変更履歴
 - [LICENSE](./LICENSE) — Apache-2.0 ライセンス
 - [docs/discovery.md](./docs/discovery.md) — 環境調査・公式仕様照合・自社MCP調査記録

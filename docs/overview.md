@@ -1,0 +1,149 @@
+# Takumi Loop（匠）解説ガイド（`v0.2.1`）
+
+**最終更新**: 2026-12-24 / **現行版**: `v0.2.1`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
+
+---
+
+## 1. エグゼクティブサマリー
+
+**Takumi Loop（匠 / `takumi-loop`）** は、日本の法令・公的仕様（JP PINT・国税庁）・送信先固有条件（GEPS・GECS）・会社設定を根拠種別ごとに分離し、AI生成コードや連携出力を **決定論的コード（採点時の LLM 呼出 0回）** で独立検証する Antigravity ネイティブプラグイン兼ホスト非依存検証エンジンです。
+
+### ここまでで証明できたこと
+1. **Antigravity 実機での一気通貫体験**: プラグイン発見 → インラインカード表示（Light / Dark / 380px狭幅） → 根拠確認 → 修正例再検証（`FAIL → PASS`） → ネイティブ Hooks 3種（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回終了）まで実機確認済み。
+2. **自社プロダクトでの実不具合発見と上流反映**: 国税庁 `2026-11-30` 月末全件CSV（匿名集計のみ）で将来失効予定 **1,030件**・将来登録予定 **309件** を一次確認し、`SUGUKURU-CO-LTD/mcp-houjin-bangou` の実不具合を再現・修正（[PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) / [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)、ともに `MERGED` / 4/4 CI `SUCCESS`）。
+3. **検証エンジン自体の信頼性**: 28ケース×3方式（84評価）で **重大不具合見逃し 0・正常誤失敗 0・不足時誤合格 0・再現性差分 0**、故障試験 **6/6 で誤合格 0**、StrykerJS 4ファイル **2,106変異で全4ファイル `logicNoCov = 0`**（かつパーサー実バグ2件を発見・修正）。
+4. **マルチホスト対応とゼロ外部支出**: Node.js CLI（実 XML 検証・`takumi init`）、再利用可能 GitHub Action（既定 `mode: advisory`）、3-OS GitHub Actions CI（`macos` / `ubuntu` / `windows`）まで動作済み。初回外部支出 **0円**。
+
+> [!WARNING]
+> **まだ証明していないこと（誠実な境界）**
+> - **人間の実作業時間30%削減（`U4`: `T_B` / `T_C`）** は未計測（`UNVERIFIED`）であり、営業資料等で達成済みと主張しません。
+> - 実際の GEPS / GECS ネットワーク配送・受付結果、適法性・税務判断は **対象外（送信前の値・構造のみ検証）** です。
+> - **社外連絡（S10）・有償実証契約（S13）・Marketplace 公開** は未実施です。
+
+---
+
+## 2. 解決する課題と全体アーキテクチャ
+
+同じ請求書出力コードでも、**送信先（GEPS / GECS）・仕様版（JP PINT 1.1.3 / 1.2.0）・税率や端数設定・データ基準日** が変わるだけで数円〜受付不可の差し戻しが発生します。Takumi Loop は「コードを書いた AI / 実装者」と「決定論的に採点する検証器」を分離し、**根拠の追跡可能性** と **偽の合格（False PASS）防止** を両立します。
+
+```mermaid
+flowchart LR
+  subgraph Entry["利用入口（ホスト層）"]
+    AGY["Antigravity App / CLI\n(Plugin + MCP Apps UI)"]
+    CLI["Node.js CLI\n(takumi verify / init)"]
+    GHA["GitHub Action\n(mode: advisory / strict)"]
+  end
+
+  subgraph Server["MCP / Hooks 層"]
+    MCP["stdio MCP Server\n(4ツール許可リスト限定)"]
+    HOOK["Native Hooks\n(PreToolUse / PostToolUse / Stop)"]
+  end
+
+  subgraph Core["ホスト非依存エンジン（core/・LLM呼出0回）"]
+    RULES["規則レジストリ\n(13規則・SHA-256固定・4分類)"]
+    INV["jp-invoice.ts &\njp-pint-xml.ts"]
+    ISS["jp-issuer.ts"]
+    STAT["status.ts\n(4状態 Fail-Closed)"]
+  end
+
+  subgraph Eval["独立評価層（dist除外・参照ゼロ）"]
+    BEN["evaluator/\n(28×3=84比較・故障6件)"]
+  end
+
+  AGY --> MCP
+  AGY --> HOOK
+  CLI --> INV
+  CLI --> ISS
+  GHA --> CLI
+  MCP --> RULES
+  MCP --> INV
+  MCP --> ISS
+  INV --> STAT
+  ISS --> STAT
+  STAT --> OUT["PASS(0) / FAIL(1) /\nREVIEW(2) / ERROR(3)\n＋期待/実測差分＋公式根拠＋未検証範囲"]
+  Eval -.独立採点.-> Core
+```
+
+### 4状態・Fail-Closed 判定契約
+| 終了コード | 状態 | 意味 |
+|---:|---|---|
+| `0` | `PASS` | 確認済み条件をすべて満たす（0件実行・欠落・重複・旧SHA・版不一致・タイムアウト・中断時は絶対に返さない） |
+| `1` | `FAIL` | 再現可能な仕様違反が存在する |
+| `2` | `REVIEW` | 根拠・適用条件・判断材料が不足している（または全件対象外） |
+| `3` | `ERROR` | 検証処理自体が成立していない（XXE拒否・XML破損・不正JSON含む） |
+
+---
+
+## 3. 実装済みの機能一覧（`v0.2.1`）
+
+| 機能 | 主なファイル | 内容 |
+|---|---|---|
+| **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.2.1)`。`agy plugin validate --strict` PASS |
+| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 許可リスト限定4ツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）、単一HTMLカード（`ui://takumi-loop/result.html`）、プレーンテキスト＋`structuredContent` 併記 |
+| **規則レジストリ（13規則 / 22デモ）** | `core/rules/registry.ts` | `INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-ISSUER-01..07` |
+| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（`<!DOCTYPE`/`<!ENTITY`・>1 MiB・タグ不整合を即 `ERROR(3)` 拒否）。合成フィクスチャ6種 |
+| **CLI & 導入雛形生成** | `core/cli.ts` | `verify`（合成・XML・NDJSON、`--report` 親ディレクトリ自動作成）、`verify-all`、`list-rules`、`get-evidence`、`compare`、`init --host cursor|claude|github-actions`（クロスプラットフォーム `--host=claude`・上書き拒否） |
+| **再利用可能 GitHub Action** | `.github/actions/takumi-verify/action.yml` | 既定 `mode: advisory`（非ブロッキング・`$GITHUB_STEP_SUMMARY` 出力）、外部利用時自動ビルド、`mktemp` 一意レポートパス |
+| **マルチホスト Hooks** | `scripts/pre-tool-guard.mjs`, `post-edit-check.mjs`, `stop-gate.mjs` | Antigravity ネイティブ camelCase（ADR-0006）および Claude Code モード（`--host=claude` / `TAKUMI_HOOK_HOST=claude`）両対応 |
+| **S8/D10 判定・S9 台本** | `docs/technical-decision.md`, `docs/demo-draft.md` | 「限定継続」技術判定書、5分ライブデモ台本、公式根拠 公1〜公9、顧客面談質問4項目（PIIゼロ） |
+
+---
+
+## 4. 実証された定量結果
+
+### 4-1. 独立評価ベンチマーク（28ケース × 3方式 = 84評価 / 故障試験6件）
+| 方式 | 欠陥検出 | 重大検出率 | 正常誤失敗 | 見逃し | 不具合誤合格 | 保留正当 | 不足時誤合格 | LLM呼出 / 費用 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: 既存ユニットテスト相当 | 6 / 12 | 45.45% | 0 | 6 | 0 | 0 / 4 | 0 | 0回 / 0円 |
+| B: 通常の表形式業務テスト | 10 / 12 | 81.82% | 0 | 2 | **1** (`D04`) | 0 / 4 | 0 | 0回 / 0円 |
+| C: **`takumi-loop`** | **12 / 12** | **100.00%** | **0** | **0** | **0** | **4 / 4** | **0** | **0回 / 0円** |
+
+- 再現性差分: **0件** / 検証エンジン故障試験（6件）誤合格: **0件**（全件 `ERROR` / exit `3`）
+- ドメイン固有変異（`pnpm mutate:domain`）: **7/7 killed** ＋ 等価変異 **1件** 分離記録
+
+### 4-2. StrykerJS 4ファイル最新実測（`v0.2.1` / `0f6715d`）
+| ファイル | total | covered | killed | timeout | survived | no cov | `logicNoCov` | errors |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 0 | 3 | 0 | **0** | 0 |
+| `core/adapters/jp-invoice.ts` | **61.36%** | 62.31% | 405 | 0 | 245 | 10 | **0** | 0 |
+| `core/adapters/jp-pint-xml.ts` | **66.67%** | 67.68% | 266 | 2 | 128 | 6 | **0** | 0 |
+| `core/adapters/jp-issuer.ts` | **55.43%** | 56.26% | 526 | 0 | 409 | 14 | **0** | 0 |
+| **All files** | **61.30%** | **62.19%** | **1,289** | **2** | **785** | **30** | **0** | **0** |
+
+※`timeout` 2件は `extractAllBlocks`（142–143行）の正規表現空文字化による無害ループ（検出扱い）。拡張・監査の過程で **XML パーサーのネスト `<ID>` 誤取得バグ2件**（`<InvoiceLine>` の `S` 誤取得、`<TaxCategory>` の `VAT` 漏洩）を実発見・修正・回帰テスト済み。
+
+### 4-3. 自社プロダクト一次資料実証（人工不具合とは厳格分離）
+- 国税庁 `2026-11-30` 全件CSV（2ファイル）: `latest='1'` かつ `expireDate > 2026-11-30` **1,030件**、`registrationDate > 2026-11-30` **309件**（PII非保持・[ADR-0003](./adr/0003-nta-zenken-future-expiration-evidence.md) / [ADR-0005](./adr/0005-future-registration-date-rule.md)）。
+- `mcp-houjin-bangou` [PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188)（実不具合修正）および [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)（Option C 非破壊将来日付注記）ともに **4/4 CI `SUCCESS` で `MERGED`**。
+
+---
+
+## 5. ガバナンス・セキュリティ設計と非目標
+
+- **根拠の4分類**: `statute`（法令）/ `public_spec`（公的仕様）/ `recipient_condition`（送信先固有）/ `company_setting`（会社設定）を分離。
+- **独立入力の強制**: 発注者指定の送信先を検査対象出力値から推定しない。
+- **厳格隔離**: `core/`・`server/` は `evaluator/` を参照せず、`npm pack` 許可リストで `evaluator/`, `.isolated/`, `tests/`, `reports/` を配布物から除外（`forbidden_count: 0`）。
+- **Hooks の限界認識**: `PreToolUse` は `core/rules/registry.ts` / `rules/AGENTS.md` / `evaluator/` / `.github/workflows/` を保護するが、通常フックは異常時 fail-open となり得るため CI の決定論的 CLI を併用する。
+- **非目標（初期範囲外）**: Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace公開申請、外販課金機能。
+
+---
+
+## 6. 開発の歩み（PR #1〜#12）
+
+| 節目 | 内容 |
+|---|---|
+| `v0.1.0`（PR #1〜#8） | `JP-ISSUER-07`（v1.3.0 / 13規則）、クロスホスト Hooks、StrykerJS 3ファイル 59.86%、3-OS CI、Apache-2.0 `LICENSE`、CLI 1.5.9 Round-1 バグ発見→ADR-0006 修正→Round-2 Hooks 実発火 `PASS`、`v0.1.0` Release |
+| `v0.2.0`（PR #9〜#10） | JP PINT UBL 2.1 XML パーサー＋合成6種、`takumi init` CLI、再利用可能 `advisory` Action、S8/D10 判定書・S9 台本、StrykerJS 4ファイル化＋ネスト `<InvoiceLine><cbc:ID>` バグ修正、`v0.2.0` Release |
+| `v0.2.1`（PR #11〜#12） | リリース後監査5件是正（Action 自動ビルド＆`mktemp`、`--host=claude`、`--report` 親ディレクトリ自動作成、`<TaxScheme>` 漏洩修正、ドキュメント整合）、古いリモートブランチ4本削除、`v0.2.1` Release、プラグイン差分0同期 |
+
+---
+
+## 7. 残作業（人間確認・壁承認が必要な項目のみ）
+
+| 区分 | 項目 | 参照 | 必要な対応 |
+|---|---|---|---|
+| **S9 → S10（壁承認）** | 社外デモ照合・候補先打診 | [demo-draft.md](./demo-draft.md) | 別担当照合・代表決裁後に人間が打診（`S11`〜`S13` は面談後判断） |
+| **`U4`（人間計測）** | 保守工数30%削減タイムトライアル | [time-trial-protocol.md](./time-trial-protocol.md) | `T_B` / `T_C` / `I_C_total` の実作業分数を人間が計測 |
+| **`U5`（他ホスト実機）** | macOS `agy` GUI・他ホスト GUI 接続 | [multi-host-integration.md](./multi-host-integration.md) | Cursor（`3.34.8` 検出済）/ Claude Code / Codex / macOS GUI での実機接続確認 |
+| **任意 CI 改善** | `.github/workflows/ci.yml` Action ドッグフーディング | [.github/actions/takumi-verify/action.yml](../.github/actions/takumi-verify/action.yml) | `PreToolUse` 保護対象のため人間適用 PR として追加 |
+| **任意機能** | `PostToolUse` `overwriteResult` 注入確認 | [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) | CLI v1.5.22+ / App v2.38.0+ 環境で確認 |
