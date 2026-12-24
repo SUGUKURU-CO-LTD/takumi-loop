@@ -45,7 +45,7 @@
 |---|---|---|
 | U1 | Antigravity Electron チャットUI上のインラインカード描画（Light / Dark 視認性、バッジ折返し） | ☑ PASS（2026-12-24 人間目視確認済） |
 | U2 | カード上の「修正例を比較」ボタン操作による `FAIL → PASS` 遷移確認 | ☑ PASS（2026-12-24 人間目視確認済） |
-| U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | 🔄 修正済・Round-2再実測待ち（Round-1 CLI 1.5.9 で `toolCall` スキーマ不一致を検出し PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で修正済） |
+| U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | ☑ PASS（2026-12-24 Antigravity CLI 1.5.9 Round-2 実機確認済：`PreToolUse` `deny` ブロック / `PostToolUse` 関連6規則通知 / `Stop` 1回正常終了。PR #7・[ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） |
 | U4 | 人間による工数タイムトライアル（[time-trial-protocol.md](./time-trial-protocol.md)）実施と D10 判定記録 | ⏳ 未実施 |
 | U5 | 公開先 OS（Windows / macOS）での導入・無効化・CI検証 | 3-OS CI（`macos` / `ubuntu` / `windows`）PASS、Windows `disable` → `enable` → `validate --strict` PASS（macOS native `agy` GUI・他ホスト GUI は `UNVERIFIED`） |
 

@@ -23,7 +23,7 @@ Initial release candidate for internal pilot use by SUGUKURU Co., Ltd. (`RULE_SE
     - `JP-INV-04` (`JP-INV-04-TEMP-1PCT` — temporary 1% tax rate return rule)
     - `JP-ISSUER-01..07` (including confirmed `JP-ISSUER-03-FUTURE-EXPIRE` v1.1.0 & `JP-ISSUER-07-FUTURE-REG` v1.0.0)
 - **Multi-Host Hooks & Cross-Host Subprocess Verification**:
-  - `PreToolUse` / `PostToolUse` / `Stop` hooks supporting both Antigravity native contract and Claude Code mode (`TAKUMI_HOOK_HOST=claude` / `--host=claude`).
+  - `PreToolUse` / `PostToolUse` / `Stop` hooks supporting both official Antigravity native camelCase `toolCall` / `overwriteResult` / `Stop` contract (verified live on Antigravity CLI 1.5.9 Round-2, PR #7 / ADR-0006) and Claude Code mode (`TAKUMI_HOOK_HOST=claude` / `--host=claude`).
   - Symlink-preserved MCP & CLI regression suite (`tests/integration/cli-cross-host.test.ts`), `nodeLinker: hoisted` compatibility (`pnpm-workspace.yaml`).
 - **Primary-Source Empirical Evidence (`mcp-houjin-bangou`)**:
   - NTA `2026-11-30` monthly `zenken` CSV anonymous counts (ADR-0003 / ADR-0005): confirmed 1,030 future-expiration rows and 309 future-registration rows (zero entity PII stored).
@@ -36,7 +36,7 @@ Initial release candidate for internal pilot use by SUGUKURU Co., Ltd. (`RULE_SE
   - Added Apache-2.0 `LICENSE`, `CHANGELOG.md`, and explicit `package.json` `"files"` allowlist excluding `evaluator/`, `.isolated/`, `tests/`, and `reports/`.
 
 ### Known Unverified / Deferred Items
-- Live Antigravity App agent-session firing of native Hooks (`U3`: awaiting external session report).
+- `overwriteResult` visual injection into `PostToolUse` tool output (supported on Antigravity CLI v1.5.22+ / App v2.38.0+; CLI 1.5.9 confirmed stdout `systemMessage`).
 - Human working-time trial (`U4`: `T_B` / `T_C` in `docs/time-trial-protocol.md`).
 - Native macOS `agy` GUI & non-Antigravity host GUI (Claude Code / Codex / Cursor) live connection tests (`U5`).
 - External Marketplace publication & commercial features (deferred per Section 16; repository remains `PRIVATE`).

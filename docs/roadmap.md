@@ -13,12 +13,12 @@
 - **GitHub Actions 3-OS CI 実機 PASS**: PR #5 Run `51526989771`（`macos-latest` 24s / `ubuntu-latest` 41s / `windows-latest` 1m38s）および `main` `51527326033` 全3 OS 合格
 - **`mcp-houjin-bangou` 上流反映完了**: PR #188（`214c7e5` 実不具合修正）および Option C PR #189（`9aec104` 非破壊将来日付注記）がともに **4/4 CI 合格の上 `MERGED`**
 - **配布パッケージング整備**: Apache-2.0 `LICENSE`、`CHANGELOG.md`、`package.json` `"files"` 許可リスト（`npm pack --dry-run` 隔離確認）
+- **ネイティブ Hooks 実発火確認（U3）PASS**: Round-1（CLI 1.5.9）で検出した `toolCall` スキーマ不一致を PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で修正し、Round-2 実セッションで `PreToolUse` `deny` ブロック・`PostToolUse` 関連6規則通知・`Stop` 1回正常終了を確認
 
 ## 次フェーズ（人間確認・判断待ち）
-1. **ネイティブ Hooks 実発火確認（U3）**: 別エージェントセッションで `PreToolUse` / `PostToolUse` / `Stop` の実発火ログを確認（[verification-log.md](./verification-log.md)）。
-2. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
-3. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI は合格済。macOS native `agy` GUI および Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
-4. **`v0.1.0` タグ／GitHub Release 発行判断**: 内部パイロット公開準備完了（外部公開・Marketplace は引き続き見送り）。
+1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
+2. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI は合格済。macOS native `agy` GUI および Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
+3. **`v0.1.0` タグ／GitHub Release 発行判断**: 内部パイロット公開準備完了（外部公開・Marketplace は引き続き見送り）。
 
 ## 見送り項目（初期範囲外）
 Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace申請、課金機能。

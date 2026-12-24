@@ -50,7 +50,7 @@ agy plugin validate --strict .
 # 3. テスト専用プロファイルへのインストール（承認後）
 agy plugin install .
 
-# 4. Antigravity App での確認（GUI インラインカード目視確認済 / ネイティブ Hooks 実セッション発火のみ UNVERIFIED）
+# 4. Antigravity App / CLI での確認（GUI インラインカード目視・CLI 1.5.9 ネイティブ Hooks 実発火とも確認済）
 #    Plugins → Installed → Takumi Loop（匠）から起動例を実行
 
 # 5. 無効化（Windows 実機で disable → enable → validate --strict 確認済）
@@ -61,7 +61,7 @@ agy plugin disable takumi-loop
 
 - MCPツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は許可リストIDのみ受け付け、任意のコマンド・ファイルパス・URL・期待値注入を拒否します。
 - ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
-- GitHub Actions 3-OS マトリクス CI（`macos-latest` / `ubuntu-latest` / `windows-latest`）全件合格。Antigravity App GUI 上のインラインカード描画・動作は人間目視確認済（2026-12-24）。実エージェントセッションでのネイティブ Hooks 実発火のみ `UNVERIFIED` です。
+- GitHub Actions 3-OS マトリクス CI（`macos-latest` / `ubuntu-latest` / `windows-latest`）全件合格。Antigravity App GUI 上のインラインカード描画・動作、および Antigravity CLI 1.5.9 実セッションでのネイティブ Hooks 3種発火（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回正常終了、PR #7 / [ADR-0006](./docs/adr/0006-antigravity-native-hooks-payload-contract.md)）を確認済（2026-12-24）。`overwriteResult` ツール出力直接注入は CLI v1.5.22+ / App v2.38.0+ で有効。
 
 ## ドキュメント
 

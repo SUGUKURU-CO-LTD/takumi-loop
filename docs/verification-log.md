@@ -70,7 +70,7 @@
 | 項目 | 状態 | 理由 | 再開・確認条件 |
 |---|---|---|---|
 | Antigravity App GUI 上のプラグイン発見・カード実描画・クリック操作 | **PASS（2026-12-24 人間目視確認済）** | `agy plugin install .` 登録、実 Chrome + 実 stdio MCP ホストブリッジ全6項目操作、Antigravity Electron チャットUIでの `takumi_verify_case` 5ケース実実行（全期待ステータス一致・一意実行ID）、およびチャットUI上のインラインカード描画・動作の人間目視OKまで完了（ネイティブ Hooks 実発火は下段で別管理） | 完了（Hooks 実発火は別行で確認） |
-| Antigravity App / CLI によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | **修正済・Round-2再実測待ち** | Round-1（CLI 1.5.9）で3フックすべて発火確認したが、stdin スキーマ不一致（`toolCall` vs `tool_name`）により `PreToolUse` 未ブロック・`PostToolUse` 通知なしの実不具合を検出（`Stop` は1回で正常終了）。PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で公式ネイティブ契約（camelCase）へ修正・回帰テスト追加済 | 導入済みプラグイン再同期後に CLI 1.5.9 で Round-2 再実測して確定 |
+| Antigravity App / CLI によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | **PASS（2026-12-24 CLI 1.5.9 Round-2 実測確認済）** | Round-1 で検出した stdin スキーマ不一致（`toolCall` vs `tool_name`）を PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で是正後、Round-2（CLI 1.5.9）で3項目すべて確認：`PreToolUse` で `core/rules/registry.ts` 編集を `deny` ブロック、`PostToolUse` で関連6規則 `systemMessage` 出力（CLI 1.5.9 入力に `result` 非含有）、`Stop` は `executionNum=0`/`continuationActive=false` で1回のみ `approve` 終了 | 完了（`overwriteResult` ツール出力直接注入は CLI v1.5.22+ / App v2.38.0+ 対象、異常時 fail-open 制約は不変） |
 | 国税庁月末全件CSVにおける将来失効日／取消日の実収録有無 | **PASS（一次確認済）** | 2026-11-30時点2ファイル実測（ADR-0003）: `j_all_20261130.csv` 32/7,975件・`h_all_20261130_001.csv` 998/496,431件が `latest='1'` かつ `expireDate > 2026-11-30`（`cancelDate > 2026-11-30` は両ファイル0件、副次発見として `registrationDate > 2026-11-30` 計309件）。一時展開後即削除・個別PII非保持 | 残り4分割法人CSV・個人CSVの件数集計は未実施（任意） |
 | 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |
 | 人間の実作業時間（導入工数・規則更新工数・2経路目適用30%削減実証） | `UNVERIFIED` | 自動ベンチマークでは人間工数を計測不可 | 同一公開仕様・同等担当条件での手動タイムトライアル実施 |
@@ -80,7 +80,6 @@
 
 ## 4. 未解決事項・次ステップ
 
-1. 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認。
-2. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
-3. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（`takumi-loop` 側は ADR-0005 / `v1.3.0` で実装済・既定 `REVIEW`）。
-4. Claude Code / Codex / Cursor 実機接続試験（[multi-host-integration.md](./multi-host-integration.md)）。
+1. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
+2. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（Option C 非破壊注記は PR #189 でマージ済、破壊的新ステータス案Aの要否のみ任意判断）。
+3. macOS native `agy` GUI および Claude Code / Codex / Cursor 実機GUI接続試験（[multi-host-integration.md](./multi-host-integration.md)）。
