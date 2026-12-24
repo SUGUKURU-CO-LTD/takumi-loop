@@ -57,18 +57,18 @@
 
 ### 3-2. StrykerJS 実測（`pnpm mutate:stryker` / v10.2.0）
 
-対象3ファイル（合計 **1,704 mutants**、実行時間 2分24秒、timeout 0 / runtime errors 0 — `JP-ISSUER-07` 追加・論理変異補強後）:
+対象3ファイル（合計 **1,704 mutants**、実行時間 2分32秒、timeout 0 / runtime errors 0 — `JP-ISSUER-07` 追加＋高シグナル論理境界8テスト補強後）:
 
 | ファイル | total score | covered score | killed | survived | no cov | timeout | errors | 備考 |
 |---|---|---|---|---|---|---|---|---|
 | `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 3 | 0 | 0 | 0 | 生存3件は構造上の等価変異（`logicNoCov` = 0） |
-| `core/adapters/jp-invoice.ts` | **55.00%** | 55.85% | 363 | 287 | 10 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体196件 + 論理91件） |
-| `core/adapters/jp-issuer.ts` | **49.32%** | 50.16% | 468 | 465 | 16 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体308件 + 論理157件） |
-| **All files** | **54.17%** | **55.01%** | **923** | **755** | **26** | **0** | **0** | 前回（1,553件: 813 killed / 52.35%）から **+1.82pt**（初回 48.24% から **+5.93pt**） |
+| `core/adapters/jp-invoice.ts` | **60.91%** | 61.85% | 402 | 248 | 10 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体188件 + 論理60件） |
+| `core/adapters/jp-issuer.ts` | **55.43%** | 56.26% | 526 | 409 | 14 | 0 | 0 | `logicNoCov` = 0（表示文字列/構造体293件 + 論理116件） |
+| **All files** | **59.86%** | **60.71%** | **1,020** | **660** | **24** | **0** | **0** | 前回（54.17% / 923 killed）から **+5.69pt**（初回 48.24% から **+11.62pt**） |
 
 - 注意: ミューテーションスコア単独で製品の正しさを判断しない。`jp-invoice.ts`・`jp-issuer.ts` の生存変異内訳（表示用日本語メッセージ等の `StringLiteral` / `ObjectLiteral` / `ArrayDeclaration`）は `reports/stryker-mutation-report.json` に全件保存済み。
-  - `jp-invoice.ts` 生存287件 = 論理系91件（前回105件、**-14件**） + 表示文字列/構造体196件（`no cov` 10件はすべて表示文字列/構造体、`logicNoCov = 0`）
-  - `jp-issuer.ts` 生存465件 = 論理系157件（`JP-ISSUER-07` 追加分を含む） + 表示文字列/構造体308件（`no cov` 16件はすべて表示文字列/構造体、`logicNoCov = 0`）
+  - `jp-invoice.ts` 生存248件 = 論理系60件（前回91件、**-31件**） + 表示文字列/構造体188件（`no cov` 10件はすべて表示文字列/構造体、`logicNoCov = 0`）
+  - `jp-issuer.ts` 生存409件 = 論理系116件（前回157件、**-41件**） + 表示文字列/構造体293件（`no cov` 14件はすべて表示文字列/構造体、`logicNoCov = 0`）
   - `status.ts` 生存3件 = すべて構造上の等価変異（`counts.error` 符号反転、および `counts.not_applicable > 0` 簡約）
 
 ## 4. 自社プロダクト実不具合の一次資料確定（人工不具合との厳格分離）

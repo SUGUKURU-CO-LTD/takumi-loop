@@ -1980,3 +1980,440 @@ describe('Targeted StrykerJS logic-mutant boundary reinforcement', () => {
     expect(countryLeak.diffs.map((d) => d.field)).toEqual(['country']);
   });
 });
+
+describe('Stryker high-signal domain boundary hardening', () => {
+  it('distinguishes IBT-010/011 count violations (>1) from count=0 value contradictions', () => {
+    const base = {
+      case_id: 'cnt-test',
+      label: 'cnt-test',
+      buyer_designated_destination: 'GECS' as const,
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456789',
+      data_as_of: '2026-12-24',
+    };
+
+    const c010Over = evaluateInvoiceDestination({
+      ...base,
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_010_count: 2,
+      },
+    });
+    expect(c010Over.status).toBe('FAIL');
+    expect(c010Over.diffs[0]?.field).toContain('IBT-010');
+    expect(c010Over.diffs[0]?.expected).toContain('0 または 1');
+    expect(c010Over.diffs[0]?.actual).toBe('2');
+
+    const c010ZeroWithVal = evaluateInvoiceDestination({
+      ...base,
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_010_count: 0,
+      },
+    });
+    expect(c010ZeroWithVal.status).toBe('FAIL');
+    expect(c010ZeroWithVal.diffs[0]?.expected).toContain('出現数と値の整合');
+    expect(c010ZeroWithVal.diffs[0]?.actual).toContain('count=0');
+
+    const c011Over = evaluateInvoiceDestination({
+      ...base,
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_011_count: 2,
+      },
+    });
+    expect(c011Over.status).toBe('FAIL');
+    expect(c011Over.diffs[0]?.field).toContain('IBT-011');
+    expect(c011Over.diffs[0]?.expected).toContain('0 または 1');
+    expect(c011Over.diffs[0]?.actual).toBe('2');
+
+    const c011ZeroWithVal = evaluateInvoiceDestination({
+      ...base,
+      observed: {
+        ibt_010_buyer_reference: 'GECS',
+        ibt_011_project_reference: '123456789',
+        ibt_011_count: 0,
+      },
+    });
+    expect(c011ZeroWithVal.status).toBe('FAIL');
+    expect(c011ZeroWithVal.diffs[0]?.expected).toContain('出現数と値の整合');
+    expect(c011ZeroWithVal.diffs[0]?.actual).toContain('count=0');
+  });
+
+  it('handles zero-yen rounding line and distinguishes line-level vs arbitrary mismatch', () => {
+    const zeroLinePass = evaluateInvoiceTaxRounding({
+      case_id: 'rd-zero',
+      label: 'rd-zero',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'round_half_up',
+      line_amounts_excl_tax: [0, 1000],
+      observed_tax_amount_yen: 100,
+      data_as_of: '2026-12-24',
+    });
+    expect(zeroLinePass.status).toBe('PASS');
+
+    const lineLevelFail = evaluateInvoiceTaxRounding({
+      case_id: 'rd-line',
+      label: 'rd-line',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'round_half_up',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 20,
+      data_as_of: '2026-12-24',
+    });
+    expect(lineLevelFail.status).toBe('FAIL');
+    expect(lineLevelFail.reason).toContain('明細別');
+
+    const arbitraryFail = evaluateInvoiceTaxRounding({
+      case_id: 'rd-arb',
+      label: 'rd-arb',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'round_half_up',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 99,
+      data_as_of: '2026-12-24',
+    });
+    expect(arbitraryFail.status).toBe('FAIL');
+    expect(arbitraryFail.reason).not.toContain('明細別');
+  });
+
+  it('allows non-negative 0% tax rate in evaluatePintLineTaxRule', () => {
+    const zeroRate = evaluatePintLineTaxRule({
+      case_id: 'pint-zero',
+      label: 'pint-zero',
+      spec_version: '1.2.0',
+      tax_category_code: 'Z',
+      tax_rate_percent: 0,
+      data_as_of: '2027-03-08',
+    });
+    expect(zeroRate.status).not.toBe('ERROR');
+    expect(zeroRate.status).toBe('PASS');
+  });
+
+  it('handles error responses in issuer boundary and gap-period violations in reregistration', () => {
+    const boundaryErr = evaluateIssuerBoundary({
+      registration_number: 'T9990000000020',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'error',
+        error_code: 'DATA_UNAVAILABLE',
+        error_message: 'timeout',
+      },
+    });
+    expect(boundaryErr.status).toBe('FAIL');
+    expect(boundaryErr.actual_summary).toContain('DATA_UNAVAILABLE');
+    expect(boundaryErr.diffs[0]?.actual).toBe('DATA_UNAVAILABLE');
+    expect(boundaryErr.diffs[0]?.reason).toBe('timeout');
+
+    const reregGapFail = evaluateIssuerReregistration({
+      registration_number: 'T9990000000021',
+      reference_date: '2025-02-01',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '03',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: '2024-12-31',
+          latest: '0',
+        },
+        {
+          sequence_number: 2,
+          process: '01',
+          kind: '2',
+          registration_date: '2025-04-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        periods: [
+          { registration_date: '2023-10-01', cancellation_date: null, expiration_date: '2024-12-31' },
+          { registration_date: '2025-04-01', cancellation_date: null, expiration_date: null },
+        ],
+      },
+    });
+    expect(reregGapFail.status).toBe('FAIL');
+    expect(reregGapFail.diffs.map((d) => d.field)).toContain('was_registered_on_reference_date');
+  });
+
+  it('distinguishes cancelled contradiction vs non-contradictory registered under unconfirmed future expiration REVIEW', () => {
+    const base = {
+      registration_number: 'T9990000000022',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: false,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '04',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: '2026-12-15',
+          expire_date: null,
+          latest: '1' as const,
+        },
+      ],
+    };
+
+    const cancelledContradiction = evaluateFutureExpiration({
+      ...base,
+      observed_lookup: { kind: 'ok', status: 'cancelled', was_registered_on_reference_date: true },
+    });
+    expect(cancelledContradiction.status).toBe('REVIEW');
+    expect(cancelledContradiction.diffs.length).toBe(1);
+    expect(cancelledContradiction.reason).toContain('矛盾');
+
+    const registeredConsistent = evaluateFutureExpiration({
+      ...base,
+      observed_lookup: { kind: 'ok', status: 'registered', was_registered_on_reference_date: true },
+    });
+    expect(registeredConsistent.status).toBe('REVIEW');
+    expect(registeredConsistent.diffs.length).toBe(0);
+    expect(registeredConsistent.reason).not.toContain('矛盾');
+  });
+
+  it('catches registered status on empty source rows and allows empty summary_text at reference_date === data_as_of', () => {
+    const emptyRowsRegistered = evaluateNotFoundVsUnavailable({
+      registration_number: 'T9990000000023',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+      },
+    });
+    expect(emptyRowsRegistered.status).toBe('FAIL');
+
+    const exactBoundaryNotApplicable = evaluateNotFoundVsUnavailable({
+      registration_number: 'T9990000000024',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        summary_text: '',
+      },
+    });
+    expect(exactBoundaryNotApplicable.status).toBe('NOT_APPLICABLE');
+  });
+
+  it('detects independent cross-tool mismatches for status, was_registered, data_as_of, and periods', () => {
+    const basePeriods = [
+      { registration_date: '2023-10-01', cancellation_date: null, expiration_date: null },
+    ];
+    const base = {
+      registration_number: 'T9990000000025',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1' as const,
+        },
+      ],
+    };
+
+    const baseVerify = {
+      lookup_source: 'explicit' as const,
+      corporate_name: '合成株式会社',
+      location: '東京都千代田区',
+      country: 'domestic' as const,
+    };
+
+    const statusMismatch = evaluateCrossToolConsistency({
+      ...base,
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+      observed_verify_counterparty: {
+        ...baseVerify,
+        status: 'expired',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+    });
+    expect(statusMismatch.status).toBe('FAIL');
+    expect(statusMismatch.diffs.map((d) => d.field)).toEqual(['status']);
+
+    const wasRegMismatch = evaluateCrossToolConsistency({
+      ...base,
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+      observed_verify_counterparty: {
+        ...baseVerify,
+        status: 'registered',
+        was_registered_on_reference_date: false,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+    });
+    expect(wasRegMismatch.status).toBe('FAIL');
+    expect(wasRegMismatch.diffs.map((d) => d.field)).toEqual(['was_registered_on_reference_date']);
+
+    const dataAsOfMismatch = evaluateCrossToolConsistency({
+      ...base,
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+      observed_verify_counterparty: {
+        ...baseVerify,
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-10-31',
+        periods: basePeriods,
+      },
+    });
+    expect(dataAsOfMismatch.status).toBe('FAIL');
+    expect(dataAsOfMismatch.diffs.map((d) => d.field)).toEqual(['data_as_of']);
+
+    const periodsLengthMismatch = evaluateCrossToolConsistency({
+      ...base,
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+      observed_verify_counterparty: {
+        ...baseVerify,
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: [],
+      },
+    });
+    expect(periodsLengthMismatch.status).toBe('FAIL');
+    expect(periodsLengthMismatch.diffs.map((d) => d.field)).toEqual(['periods']);
+
+    const periodsDateMismatch = evaluateCrossToolConsistency({
+      ...base,
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: basePeriods,
+      },
+      observed_verify_counterparty: {
+        ...baseVerify,
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        data_as_of: '2026-11-30',
+        periods: [
+          { registration_date: '2024-01-01', cancellation_date: null, expiration_date: null },
+        ],
+      },
+    });
+    expect(periodsDateMismatch.status).toBe('FAIL');
+    expect(periodsDateMismatch.diffs.map((d) => d.field)).toEqual(['periods']);
+  });
+
+  it('treats same-day registration_date === data_as_of and error responses as NOT_APPLICABLE in JP-ISSUER-07', () => {
+    const sameDay = evaluateFutureRegistration({
+      registration_number: 'T9990000000026',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'strict_as_of',
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2026-11-30',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+      },
+    });
+    expect(sameDay.status).toBe('NOT_APPLICABLE');
+
+    const errorLookup = evaluateFutureRegistration({
+      registration_number: 'T9990000000027',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'strict_as_of',
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2026-12-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'error',
+        error_code: 'DATA_UNAVAILABLE',
+        error_message: 'unavailable',
+      },
+    });
+    expect(errorLookup.status).toBe('NOT_APPLICABLE');
+  });
+});
