@@ -62,5 +62,5 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 | ホスト | 状態 | 備考 |
 |---|---|---|
 | Google Antigravity（CLI + Electron チャットUI） | **PASS**（Hooks実発火のみ `UNVERIFIED`） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK |
-| Node.js CLI / GitHub Actions ワークフロー定義 | CLI **PASS** / Actions実ランナー実行 **`UNVERIFIED`** | リモートリポジトリ作成後に初回CI実行を確認 |
-| Claude Code / Codex / Cursor | **`UNVERIFIED`** | stdio MCP・テキストフォールバックは標準契約準拠だが、各ホスト実機での接続試験は未実施 |
+| Node.js CLI / GitHub Actions 3-OS マトリクス | CLI **PASS** / CI **`ubuntu`・`macos`・`windows` 検証対象** | `.github/workflows/ci.yml` で 3-OS 自動検証構成済 |
+| Claude Code / Codex / Cursor | **`UNVERIFIED`**（Cursor `3.34.8` CLI 存在確認済） | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |

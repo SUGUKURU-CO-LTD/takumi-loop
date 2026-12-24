@@ -1,8 +1,11 @@
 # `mcp-houjin-bangou` 修正PR設計案 & `JP-ISSUER-07` 仕様検討書
 
-- **ステータス**: ドラフト（設計案のみ・対象リポジトリ未変更）
+- **ステータス**: 対応完了（PR #188 **`MERGED`** / Option C PR #189 **起票済・レビュー待ち**）
 - **作成日**: 2026-12-24
 - **対象リポジトリ**: `SUGUKURU-CO-LTD/mcp-houjin-bangou`
+- **関連PR**:
+  - `JP-ISSUER-03-FUTURE-EXPIRE` 修正: https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188 （**`MERGED`** `214c7e5`、4/4 CI `SUCCESS`）
+  - Option C 非破壊の将来登録日・失効予定日・取消予定日注記: https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （**`OPEN`・人間レビュー待ち**、`a847138`、ローカル 617/617 PASS・lint 0エラー/0警告）
 - **対象コミット**: `fd5775f77b81e796ca03457aa634472670284bd3`
 - **隔離参照コピー**: `.isolated/mcp-houjin-bangou`（読み取り専用・無変更）
 - **一次根拠**: [ADR-0003: 国税庁 2026-11-30 全件CSV実測に基づく `JP-ISSUER-03-FUTURE-EXPIRE` v1.1.0 昇格と実不具合の確定](./adr/0003-nta-zenken-future-expiration-evidence.md)

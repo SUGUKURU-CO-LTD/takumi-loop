@@ -15,10 +15,10 @@
 - **28×3独立ベンチマーク・6故障試験・ドメイン変異7種・3ファイル StrykerJS 境界補強**: 1,704変異 / **59.86%**（1,020 killed / 論理生存計-72件 / `logicNoCov = 0`）
 
 ## 次フェーズ（人間確認・判断待ち）
-1. **ネイティブ Hooks 実発火確認**: 実エージェントセッションでの `PreToolUse` / `PostToolUse` / `Stop` 発火ログを確認（[verification-log.md](./verification-log.md)）。
-2. **人間による工数タイムトライアル**: 手順書・記録表は [time-trial-protocol.md](./time-trial-protocol.md) に作成済み。B（通常表形式テスト）とC（`takumi-loop`）で「2経路目適用」と「規則1件更新」の実作業時間を計測し、30%削減基準（選択基準2）を定量確認（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
-3. **`JP-ISSUER-07`（将来登録日309件）の仕様判断**: 別PR化の要否を判断（[pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) §4）。
-4. **他ホスト / macOS 実機試験**: Claude Code / Codex / Cursor 実機接続試験、および macOS での導入・無効化確認（[multi-host-integration.md](./multi-host-integration.md)）。
+1. **ネイティブ Hooks 実発火確認（U3）**: 別エージェントセッションで `PreToolUse` / `PostToolUse` / `Stop` の実発火ログを確認（[verification-log.md](./verification-log.md)）。
+2. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
+3. **`mcp-houjin-bangou` PR #189 レビュー・マージ**: Option C（非破壊の将来登録・失効・取消予定日注記）PR https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 を人間レビュー後にマージ（案A破壊的新ステータスへの移行要否は別途判断）。
+4. **他ホスト UI 実機接続試験（U5）**: 3-OS CI マトリクス（`ubuntu-latest` / `macos-latest` / `windows-latest`）に加え、Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
 
 ## 見送り項目（初期範囲外）
 Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace申請、課金機能。

@@ -36,6 +36,7 @@
     "mutate:domain": "tsx core/mutation/run-domain-mutation.ts",
     "mutate:stryker": "stryker run",
     "benchmark": "tsx evaluator/run-benchmark.ts",
+    "benchmark:effort": "tsx evaluator/run-effort-comparison.ts",
     "verify:all": "pnpm typecheck && pnpm lint && pnpm build && pnpm test && pnpm benchmark && pnpm mutate:domain",
     "server": "node dist/server/index.js",
     "cli": "node dist/core/cli.js",

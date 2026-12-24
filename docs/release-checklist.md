@@ -20,7 +20,8 @@
 | T8 | MCP 5ケース実機実行（S1b） | `takumi_verify_case` 5ケース（`FAIL` / `PASS` / `REVIEW` / `ERROR` / `FAIL`） | ☑ PASS | 全期待ステータス一致・一意実行ID（`verification-log.md`） |
 | T9 | 隔離リポジトリ無変更 | `git -C .isolated/mcp-houjin-bangou status --short` が空 | ☑ PASS | 差分0確認済（2026-12-24） |
 | T10 | 統合ゲート一括検証 | `pnpm verify:all`（typecheck / lint / build / test / benchmark / mutate:domain） | ☑ PASS | `benchmark` 84件・再現差0・故障誤合格0 / `mutate:domain` 7/7 killed + 1 equivalent（2026-12-24 確認済） |
-| T11 | GitHub Actions CI（実ランナー） | `.github/workflows/ci.yml`（`pull_request` / `main` `push`） | ☑ PASS | Run `51524152267`（46s）/ `51524314973`（43s）全ステップ合格（2026-12-24 確認済） |
+| T11 | GitHub Actions CI（3-OS 実ランナー） | `.github/workflows/ci.yml`（`ubuntu-latest` / `macos-latest` / `windows-latest`） | ☑ `ubuntu` PASS（3-OS 検証中） | Run `51524152267` / `51524314973` / `51525896695` 合格。3-OS マトリクスを PR #5 で検証 |
+| T12 | 構造工数比較ベンチマーク | `pnpm benchmark:effort` | ☑ PASS | `evaluator/run-effort-comparison.ts`（反映面 0 vs 4 / 欠陥 10 vs 12 / `REVIEW` 0 vs 4。人間時間は `UNVERIFIED`） |
 
 ---
 
@@ -33,7 +34,7 @@
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
 | G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop で PR #1 / PR #2 マージ済、`main` 直接 push 禁止） |
 | G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
-| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ **`MERGED`**（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188 — `test` / `CodeQL` / `analyze` / `dependency-review` 全4チェック合格） |
+| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`** / PR #189（Option C 非破壊注記）**`OPEN`・人間レビュー待ち**（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189） |
 
 ---
 
