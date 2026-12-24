@@ -126,13 +126,19 @@ describe('CLI JP PINT XML verification & takumi init', () => {
 
     const claudeRes = runCli(['init', '--host', 'claude', '--dry-run']);
     expect(claudeRes.status).toBe(0);
-    expect(claudeRes.stdout).toContain('TAKUMI_HOOK_HOST=claude');
+    expect(claudeRes.stdout).toContain('--host=claude');
+    expect(claudeRes.stdout).not.toContain('TAKUMI_HOOK_HOST=claude');
     expect(() => JSON.parse(claudeRes.stdout)).not.toThrow();
 
     const ghaRes = runCli(['init', '--host', 'github-actions', '--dry-run']);
     expect(ghaRes.status).toBe(0);
     expect(ghaRes.stdout).toContain('mode: advisory');
     expect(ghaRes.stdout).toContain('takumi-verify');
+
+    const actionYml = readFileSync(join(ROOT, '.github', 'actions', 'takumi-verify', 'action.yml'), 'utf8');
+    expect(actionYml).toContain('mktemp');
+    expect(actionYml).toContain('dist/core/cli.js');
+    expect(actionYml).toContain('build');
 
     const tmp = mkdtempSync(join(tmpdir(), 'takumi-init-'));
     try {
@@ -142,6 +148,25 @@ describe('CLI JP PINT XML verification & takumi init', () => {
       expect(blocked.status).toBe(3);
       expect(blocked.stderr).toContain('Refusing to overwrite');
       expect(readFileSync(existing, 'utf8')).toBe('{"keep":true}\n');
+
+      const nestedReport = join(tmp, 'nested', 'dir', 'report.json');
+      const reportRes = runCli([
+        'verify',
+        '--profile',
+        'jp-invoice',
+        '--input',
+        'examples/jp-invoice/xml/geps-valid.xml',
+        '--destination',
+        'GEPS',
+        '--expected-id',
+        '2026-00012345',
+        '--report',
+        nestedReport,
+        '--format',
+        'json',
+      ]);
+      expect(reportRes.status).toBe(0);
+      expect(JSON.parse(readFileSync(nestedReport, 'utf8')).overall_status).toBe('PASS');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

@@ -31,7 +31,7 @@ pnpm build                # ビルド（dist/）
 pnpm test                 # 全自動テスト（unit/integration/contract/acceptance/regression）
 pnpm validate:plugin      # agy plugin validate --strict .
 pnpm mutate:domain        # ドメイン固有7変異テスト（+等価変異1件）
-pnpm mutate:stryker       # StrykerJS ミューテーションテスト（status.ts / jp-invoice.ts / jp-issuer.ts）
+pnpm mutate:stryker       # StrykerJS ミューテーションテスト（status.ts / jp-invoice.ts / jp-pint-xml.ts / jp-issuer.ts）
 pnpm benchmark            # 28件×3方式（84比較）+ 故障試験6件
 pnpm benchmark:effort     # B群 vs C群の構造工数比較ベースライン（人間時間とは分離）
 pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証

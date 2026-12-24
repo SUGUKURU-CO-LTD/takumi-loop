@@ -239,7 +239,11 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
     const lineExtAmount = parseFiniteNumber(extractFirstText(block, 'LineExtensionAmount'));
     const catBlocks = extractAllBlocks(block, 'ClassifiedTaxCategory');
     const catBlock = catBlocks[0] ?? '';
-    const taxCategoryCode = catBlock ? extractFirstText(catBlock, 'ID') : null;
+    const catHeader = catBlock.replace(
+      /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
+      '',
+    );
+    const taxCategoryCode = catHeader ? extractFirstText(catHeader, 'ID') : null;
     const taxRatePercent = catBlock ? parseFiniteNumber(extractFirstText(catBlock, 'Percent')) : null;
     return {
       id,
@@ -256,10 +260,14 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
     for (const subBlock of subtotalBlocks) {
       const catBlocks = extractAllBlocks(subBlock, 'TaxCategory');
       const catBlock = catBlocks[0] ?? '';
+      const catHeader = catBlock.replace(
+        /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
+        '',
+      );
       taxSubtotals.push({
         taxable_amount: parseFiniteNumber(extractFirstText(subBlock, 'TaxableAmount')),
         tax_amount: parseFiniteNumber(extractFirstText(subBlock, 'TaxAmount')),
-        tax_category_code: catBlock ? extractFirstText(catBlock, 'ID') : null,
+        tax_category_code: catHeader ? extractFirstText(catHeader, 'ID') : null,
         tax_rate_percent: catBlock ? parseFiniteNumber(extractFirstText(catBlock, 'Percent')) : null,
       });
     }
