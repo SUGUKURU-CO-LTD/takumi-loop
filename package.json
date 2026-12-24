@@ -55,6 +55,8 @@
     "benchmark": "tsx evaluator/run-benchmark.ts",
     "benchmark:effort": "tsx evaluator/run-effort-comparison.ts",
     "check:sources": "node scripts/check-sources.mjs",
+    "demo:s9": "node scripts/run-s9-demo.mjs",
+    "trial:calc": "node scripts/calc-time-trial.mjs",
     "verify:all": "pnpm typecheck && pnpm lint && pnpm build && pnpm test && pnpm benchmark && pnpm mutate:domain",
     "server": "node dist/server/index.js",
     "cli": "node dist/core/cli.js",

@@ -280,6 +280,152 @@ describe('CLI JP PINT XML verification & takumi init', () => {
       expect(sourceSummary.mode).toBe('offline-dry-run');
       expect(sourceSummary.network_requests).toBe(0);
       expect(sourceSummary.unique_url_count).toBeGreaterThanOrEqual(7);
+
+      // S9 live demo runner
+      const demoRun = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'run-s9-demo.mjs'), '--json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 30000 },
+      );
+      expect(demoRun.status, demoRun.stderr).toBe(0);
+      const demoJson = JSON.parse(demoRun.stdout) as {
+        all_matched: boolean;
+        notice: string;
+        steps: Array<{ actual_status: string }>;
+      };
+      expect(demoJson.all_matched).toBe(true);
+      expect(demoJson.steps).toHaveLength(5);
+      expect(demoJson.steps.map((s) => s.actual_status)).toEqual([
+        'FAIL',
+        'REVIEW',
+        'ERROR',
+        'PASS',
+        'PASS',
+      ]);
+      expect(demoJson.notice).toContain('UNVERIFIED');
+
+      // U4 time-trial calculator: template, valid 50% reduction, zero T_B, and defect regression guard
+      const tplRun = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'calc-time-trial.mjs'), '--template'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10000 },
+      );
+      expect(tplRun.status).toBe(0);
+      expect(JSON.parse(tplRun.stdout)).toHaveProperty('b_scenario1_min');
+
+      const validTrialPath = join(tmp, 'u4-valid.json');
+      writeFileSync(
+        validTrialPath,
+        JSON.stringify({
+          operator: 'TEST-SYN',
+          b_scenario1_min: 60,
+          b_scenario2_min: 40,
+          c_scenario1_min: 30,
+          c_scenario2_min: 20,
+          i_c_engine_min: 120,
+          i_c_plugin_min: 60,
+          i_b_init_min: 30,
+          machine_wait_b_min: 2,
+          machine_wait_c_min: 2,
+          defects_b: 10,
+          defects_c: 12,
+          false_warnings_b: 0,
+          false_warnings_c: 0,
+        }),
+        'utf8',
+      );
+      const calcValid = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'calc-time-trial.mjs'), '--input', validTrialPath, '--format', 'json'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10000 },
+      );
+      expect(calcValid.status).toBe(0);
+      const calcValidJson = JSON.parse(calcValid.stdout) as {
+        t_b_min: number;
+        t_c_min: number;
+        delta_t_min: number;
+        reduction_percent: number;
+        i_c_total_min: number;
+        break_even_changes: number;
+        prerequisite_passed: boolean;
+        meets_30pct_target: boolean;
+      };
+      expect(calcValidJson.t_b_min).toBe(100);
+      expect(calcValidJson.t_c_min).toBe(50);
+      expect(calcValidJson.delta_t_min).toBe(50);
+      expect(calcValidJson.reduction_percent).toBe(50);
+      expect(calcValidJson.i_c_total_min).toBe(150);
+      expect(calcValidJson.break_even_changes).toBe(3);
+      expect(calcValidJson.prerequisite_passed).toBe(true);
+      expect(calcValidJson.meets_30pct_target).toBe(true);
+
+      const zeroTbPath = join(tmp, 'u4-zero-tb.json');
+      writeFileSync(
+        zeroTbPath,
+        JSON.stringify({
+          operator: 'TEST-ZERO',
+          b_scenario1_min: 0,
+          b_scenario2_min: 0,
+          c_scenario1_min: 10,
+          c_scenario2_min: 5,
+          i_c_engine_min: 10,
+          i_c_plugin_min: 0,
+          i_b_init_min: 0,
+          machine_wait_b_min: 0,
+          machine_wait_c_min: 0,
+          defects_b: 0,
+          defects_c: 0,
+          false_warnings_b: 0,
+          false_warnings_c: 0,
+        }),
+        'utf8',
+      );
+      const calcZero = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'calc-time-trial.mjs'), '--input', zeroTbPath],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10000 },
+      );
+      expect(calcZero.status).toBe(0);
+      const calcZeroJson = JSON.parse(calcZero.stdout) as {
+        reduction_percent: number | null;
+        break_even_changes: number | null;
+      };
+      expect(calcZeroJson.reduction_percent).toBeNull();
+      expect(calcZeroJson.break_even_changes).toBeNull();
+
+      const regPath = join(tmp, 'u4-reg.json');
+      writeFileSync(
+        regPath,
+        JSON.stringify({
+          operator: 'TEST-REG',
+          b_scenario1_min: 60,
+          b_scenario2_min: 40,
+          c_scenario1_min: 20,
+          c_scenario2_min: 10,
+          i_c_engine_min: 60,
+          i_c_plugin_min: 0,
+          i_b_init_min: 0,
+          machine_wait_b_min: 0,
+          machine_wait_c_min: 0,
+          defects_b: 12,
+          defects_c: 10,
+          false_warnings_b: 0,
+          false_warnings_c: 0,
+        }),
+        'utf8',
+      );
+      const calcReg = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'calc-time-trial.mjs'), '--input', regPath],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10000 },
+      );
+      expect(calcReg.status).toBe(0);
+      const calcRegJson = JSON.parse(calcReg.stdout) as {
+        prerequisite_passed: boolean;
+        meets_30pct_target: boolean;
+      };
+      expect(calcRegJson.prerequisite_passed).toBe(false);
+      expect(calcRegJson.meets_30pct_target).toBe(false);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
