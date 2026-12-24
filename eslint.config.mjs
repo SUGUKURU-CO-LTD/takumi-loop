@@ -2,7 +2,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', '.isolated/**', '.stryker-tmp/**', 'coverage/**', 'reports/**'],
+    ignores: ['dist/**', 'bundle/**', 'node_modules/**', '.isolated/**', '.stryker-tmp/**', 'coverage/**', 'reports/**'],
   },
   ...tseslint.configs.recommended,
   {

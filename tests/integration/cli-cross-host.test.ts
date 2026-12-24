@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -145,6 +145,82 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
         'utf8',
       );
       expect(runCli(['verify', '--profile', 'jp-issuer', '--input', warnPath]).status).toBe(0);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('boots bundled MCP server (bundle/server.mjs) in an isolated temp dir with ZERO node_modules and ZERO dist/', async () => {
+    const bundleServer = join(process.cwd(), 'bundle', 'server.mjs');
+    const bundleUi = join(process.cwd(), 'bundle', 'ui', 'result.html');
+    const srcUi = join(process.cwd(), 'server', 'ui', 'result.html');
+
+    expect(readFileSync(bundleUi, 'utf8')).toBe(readFileSync(srcUi, 'utf8'));
+    expect(readFileSync(bundleServer, 'utf8')).not.toContain('evaluator/unseen');
+
+    const tmp = mkdtempSync(join(tmpdir(), 'takumi-zero-deps-'));
+    try {
+      mkdirSync(join(tmp, 'ui'), { recursive: true });
+      copyFileSync(bundleServer, join(tmp, 'server.mjs'));
+      copyFileSync(bundleUi, join(tmp, 'ui', 'result.html'));
+
+      const transport = new StdioClientTransport({
+        command: process.execPath,
+        args: ['--preserve-symlinks', join(tmp, 'server.mjs')],
+        cwd: tmp,
+      });
+      const client = new Client({ name: 'takumi-zero-deps-test', version: '0.1.0' });
+      await client.connect(transport);
+      try {
+        const list = await client.listTools();
+        expect(list.tools.map((t) => t.name).sort()).toEqual([
+          'takumi_compare_results',
+          'takumi_get_evidence',
+          'takumi_list_rules',
+          'takumi_verify_case',
+          'takumi_verify_xml',
+        ]);
+
+        const ui = await client.readResource({ uri: 'ui://takumi-loop/result.html' });
+        expect(ui.contents[0]?.mimeType).toBe('text/html;profile=mcp-app');
+        const html = 'text' in (ui.contents[0] ?? {}) ? String((ui.contents[0] as { text: string }).text) : '';
+        expect(html).toContain('Takumi Loop（匠）');
+
+        const failRes = await client.callTool({
+          name: 'takumi_verify_case',
+          arguments: { case_id: 'inv01-gecs-with-geps-fail' },
+        });
+        expect(failRes.isError).toBeFalsy();
+        const failObj = failRes.structuredContent as {
+          overall_status: string;
+          exit_code: number;
+          llm_calls: number;
+        };
+        expect(failObj.overall_status).toBe('FAIL');
+        expect(failObj.exit_code).toBe(1);
+        expect(failObj.llm_calls).toBe(0);
+
+        const xmlPass = await client.callTool({
+          name: 'takumi_verify_xml',
+          arguments: {
+            xml: readFileSync(join(process.cwd(), 'examples', 'jp-invoice', 'xml', 'geps-valid.xml'), 'utf8'),
+            buyer_designated_destination: 'GEPS',
+            expected_id: '2026-00012345',
+            rounding_mode: 'round_half_up',
+          },
+        });
+        expect(xmlPass.isError).toBeFalsy();
+        const xmlObj = xmlPass.structuredContent as {
+          overall_status: string;
+          exit_code: number;
+          llm_calls: number;
+        };
+        expect(xmlObj.overall_status).toBe('PASS');
+        expect(xmlObj.exit_code).toBe(0);
+        expect(xmlObj.llm_calls).toBe(0);
+      } finally {
+        await client.close();
+      }
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
