@@ -35,6 +35,8 @@ pnpm mutate:stryker       # StrykerJS ミューテーションテスト（5フ�
 pnpm benchmark            # 28件×3方式（84比較）+ 故障試験6件
 pnpm benchmark:effort     # B群 vs C群の構造工数比較ベースライン（人間時間とは分離）
 pnpm check:sources        # 全13規則の根拠URL鮮度・到達性監視（--offline-dry-run 対応）
+pnpm demo:s9              # S9 ライブデモ5ステップ自動実行（合成データのみ）
+pnpm trial:calc --template # U4 人間実作業時間計測の入力テンプレート出力
 pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証
 npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 
@@ -84,4 +86,5 @@ agy plugin disable takumi-loop
 - [docs/verification-log.md](./docs/verification-log.md) — 実行ログ・静的/実機検証マトリクス・未確認項目
 - [docs/multi-host-integration.md](./docs/multi-host-integration.md) — GitHub Actions / Claude Code / Codex / Cursor 連携ガイド
 - [docs/roadmap.md](./docs/roadmap.md) — 次フェーズ計画
+- [docs/human-handoff-prompts.md](./docs/human-handoff-prompts.md) — 残タスク4件（`DRP-330`〜`DRP-333`）向け補助エージェント指示書
 - [docs/adr/](./docs/adr/) — 設計判断記録（ADR）
