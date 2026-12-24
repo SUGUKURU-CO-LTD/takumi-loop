@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.2.0</cbc:CustomizationID>
+  <cbc:ID>SYN-PINT120-XML-001</cbc:ID>
+  <cbc:IssueDate>2027-03-08</cbc:IssueDate>
+  <cbc:BuyerReference>INTERNAL</cbc:BuyerReference>
+  <cac:InvoiceLine>
+    <cbc:ID>1</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">1000</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成検証サービス（JP PINT 1.2.0 課税明細税率欠落）</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+</Invoice>

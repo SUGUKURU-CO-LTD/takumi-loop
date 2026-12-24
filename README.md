@@ -24,6 +24,8 @@ agy plugin validate --strict .
 # Run CLI verification (exit codes: 0=PASS, 1=FAIL, 2=REVIEW, 3=ERROR)
 pnpm cli verify --case inv01-gecs-with-geps-fail
 pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
+node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
+node dist/core/cli.js init --host cursor --dry-run
 
 # Run domain-specific mutation tests, StrykerJS, benchmarks, and full gate
 pnpm mutate:domain

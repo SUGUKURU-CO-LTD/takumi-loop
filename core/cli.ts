@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
   AllowedCaseIdSchema,
@@ -13,6 +15,8 @@ import {
   compareTwoCases,
   formatReportAsText,
 } from './engine/index.js';
+import type { JpPintSpecVersion, ProcurementDestination } from './adapters/jp-invoice.js';
+import { verifyJpPintInvoiceXml, type JpPintXmlVerificationReport } from './adapters/jp-pint-xml.js';
 import {
   evaluateIssuerBoundary,
   evaluateIssuerReregistration,
@@ -36,11 +40,13 @@ function printUsage(): void {
 
 使い方:
   takumi verify --case <case_id> [--compare <case_id>] [--format text|json]
+  takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json]
   takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>]
   takumi verify-all [--format text|json]
   takumi list-rules [--profile all|jp-invoice|jp-issuer] [--format text|json]
   takumi get-evidence --rule <rule_id> [--format text|json]
   takumi compare --baseline <case_id> --candidate <case_id> [--format text|json]
+  takumi init --host cursor|claude|github-actions [--out <path>] [--dry-run]
 
 終了コード:
   0 = PASS
@@ -117,6 +123,141 @@ const IssuerHistoryInputSchema = z.object({
     .optional(),
 });
 
+const DestinationSchema = z.enum(['GEPS', 'GECS', 'PRIVATE_COMPANY', 'UNSPECIFIED']);
+const SpecVersionSchema = z.enum(['1.1.3', '1.2.0']);
+const RoundingModeSchema = z.enum(['round_half_up', 'floor', 'ceil', 'unspecified']);
+
+function formatXmlReportAsText(report: JpPintXmlVerificationReport): string {
+  const lines: string[] = [
+    `Verification Status: ${report.overall_status} (exit=${report.exit_code})`,
+    `Profile: ${report.profile} | Format: ${report.input_format} | Rules: v${report.rule_set_version}`,
+  ];
+  if (report.error_code) {
+    lines.push(`Error: [${report.error_code}] ${report.error_message ?? ''}`);
+    return lines.join('\n');
+  }
+  if (report.parsed_summary) {
+    const p = report.parsed_summary;
+    lines.push(
+      `XML Spec: ${p.detected_spec_version} | IBT-010: ${p.ibt_010_buyer_reference ?? '(なし)'} (count=${p.ibt_010_count}) | IBT-011: ${p.ibt_011_project_reference ?? '(なし)'} (count=${p.ibt_011_count})`,
+    );
+  }
+  lines.push(
+    `Counts: PASS=${report.counts.pass} FAIL=${report.counts.fail} REVIEW=${report.counts.review} ERROR=${report.counts.error} N/A=${report.counts.not_applicable}`,
+  );
+  for (const r of report.results) {
+    lines.push(`- [${r.status}] ${r.rule_id}: ${r.reason}`);
+    for (const d of r.diffs) {
+      lines.push(`    ${d.field}: expected=${d.expected} actual=${d.actual}`);
+    }
+    lines.push(`    根拠: ${r.citation.source_reference} (${r.citation.source_url})`);
+  }
+  lines.push('未検証の範囲: 実際のGEPS/GECS配送・受付結果、適法性・税務判断は対象外です。');
+  return lines.join('\n');
+}
+
+function buildInitSnippet(host: 'cursor' | 'claude' | 'github-actions'): string {
+  const thisDir = dirname(fileURLToPath(import.meta.url));
+  const repoRoot = resolve(thisDir, '..', '..');
+  const serverEntry = resolve(repoRoot, 'dist', 'server', 'index.js');
+  const hooksDir = resolve(repoRoot, 'scripts');
+
+  if (host === 'cursor') {
+    return (
+      JSON.stringify(
+        {
+          mcpServers: {
+            'takumi-loop': {
+              command: 'node',
+              args: [serverEntry],
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n'
+    );
+  }
+
+  if (host === 'claude') {
+    return (
+      JSON.stringify(
+        {
+          mcpServers: {
+            'takumi-loop': {
+              command: 'node',
+              args: [serverEntry],
+            },
+          },
+          hooks: {
+            PreToolUse: [
+              {
+                matcher: '*',
+                hooks: [
+                  {
+                    type: 'command',
+                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'pre-tool-guard.mjs')}"`,
+                    timeout: 10,
+                  },
+                ],
+              },
+            ],
+            PostToolUse: [
+              {
+                matcher: '*',
+                hooks: [
+                  {
+                    type: 'command',
+                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'post-edit-check.mjs')}"`,
+                    timeout: 10,
+                  },
+                ],
+              },
+            ],
+            Stop: [
+              {
+                hooks: [
+                  {
+                    type: 'command',
+                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'stop-gate.mjs')}"`,
+                    timeout: 10,
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        null,
+        2,
+      ) + '\n'
+    );
+  }
+
+  return `name: Takumi Loop Verification (Advisory)
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  takumi-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Takumi Loop (advisory mode — does not block merge)
+        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.0
+        with:
+          profile: jp-invoice
+          input: examples/jp-invoice/xml/geps-valid.xml
+          destination: GEPS
+          expected-id: "2026-00012345"
+          rounding: round_half_up
+          mode: advisory
+`;
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0];
@@ -179,6 +320,83 @@ function main(): void {
   if (cmd === 'verify') {
     const inputPath = getArg(args, '--input');
     const profile = getArg(args, '--profile');
+    if (inputPath && profile === 'jp-invoice') {
+      const reportPath = getArg(args, '--report');
+      const destRaw = getArg(args, '--destination') ?? 'UNSPECIFIED';
+      const parsedDest = DestinationSchema.safeParse(destRaw);
+      if (!parsedDest.success) {
+        console.error(
+          JSON.stringify({
+            profile: 'jp-invoice',
+            overall_status: 'ERROR',
+            exit_code: 3,
+            error: `Invalid --destination: ${destRaw} (allowed: GEPS, GECS, PRIVATE_COMPANY, UNSPECIFIED)`,
+          }),
+        );
+        process.exit(3);
+      }
+      const specRaw = getArg(args, '--spec');
+      let specVersion: JpPintSpecVersion | undefined;
+      if (specRaw !== undefined) {
+        const parsedSpec = SpecVersionSchema.safeParse(specRaw);
+        if (!parsedSpec.success) {
+          console.error(
+            JSON.stringify({
+              profile: 'jp-invoice',
+              overall_status: 'ERROR',
+              exit_code: 3,
+              error: `Invalid --spec: ${specRaw} (allowed: 1.1.3, 1.2.0)`,
+            }),
+          );
+          process.exit(3);
+        }
+        specVersion = parsedSpec.data;
+      }
+      const roundingRaw = getArg(args, '--rounding');
+      let roundingMode: 'round_half_up' | 'floor' | 'ceil' | 'unspecified' | undefined;
+      if (roundingRaw !== undefined) {
+        const parsedRounding = RoundingModeSchema.safeParse(roundingRaw);
+        if (!parsedRounding.success) {
+          console.error(
+            JSON.stringify({
+              profile: 'jp-invoice',
+              overall_status: 'ERROR',
+              exit_code: 3,
+              error: `Invalid --rounding: ${roundingRaw} (allowed: round_half_up, floor, ceil, unspecified)`,
+            }),
+          );
+          process.exit(3);
+        }
+        roundingMode = parsedRounding.data;
+      }
+      let xmlRaw: string;
+      try {
+        xmlRaw = readFileSync(inputPath, 'utf8');
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            profile: 'jp-invoice',
+            overall_status: 'ERROR',
+            exit_code: 3,
+            error: `Failed to read input XML file: ${err instanceof Error ? err.message : String(err)}`,
+          }),
+        );
+        process.exit(3);
+      }
+      const expectedId = getArg(args, '--expected-id') ?? null;
+      const report = verifyJpPintInvoiceXml(xmlRaw, {
+        buyer_designated_destination: parsedDest.data as ProcurementDestination,
+        expected_id: expectedId,
+        ...(specVersion !== undefined ? { spec_version: specVersion } : {}),
+        ...(roundingMode !== undefined ? { rounding_mode: roundingMode } : {}),
+      });
+      if (reportPath) {
+        writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
+      }
+      console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatXmlReportAsText(report));
+      process.exit(report.exit_code);
+    }
+
     if (inputPath && profile === 'jp-issuer') {
       const reportPath = getArg(args, '--report');
       let lines: string[];
@@ -306,6 +524,36 @@ function main(): void {
     const report = compareTwoCases(pb.data, pc.data);
     console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatReportAsText(report));
     process.exit(report.exit_code);
+  }
+
+  if (cmd === 'init') {
+    const hostRaw = getArg(args, '--host');
+    if (hostRaw !== 'cursor' && hostRaw !== 'claude' && hostRaw !== 'github-actions') {
+      console.error(
+        `Invalid or missing --host: ${hostRaw ?? '(none)'} (allowed: cursor, claude, github-actions)`,
+      );
+      process.exit(3);
+    }
+    const outPath = getArg(args, '--out');
+    const dryRun = args.includes('--dry-run');
+    const snippet = buildInitSnippet(hostRaw);
+
+    if (!outPath || dryRun) {
+      console.log(snippet.trimEnd());
+      process.exit(0);
+    }
+
+    const resolvedOut = resolve(outPath);
+    if (existsSync(resolvedOut)) {
+      console.error(
+        `Refusing to overwrite existing file: ${resolvedOut}. Use --dry-run to inspect the snippet safely.`,
+      );
+      process.exit(3);
+    }
+    mkdirSync(dirname(resolvedOut), { recursive: true });
+    writeFileSync(resolvedOut, snippet, 'utf8');
+    console.log(`Generated ${hostRaw} config: ${resolvedOut}`);
+    process.exit(0);
   }
 
   console.error(`Unknown command: ${cmd}`);

@@ -24,7 +24,36 @@ node dist/core/cli.js verify --case inv01-gecs-with-geps-fail --compare inv01-ge
 
 # 自社インボイスMCPの合成/匿名NDJSON検証
 node dist/core/cli.js verify --profile jp-issuer --input observed.ndjson --report report.json
+
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定）
+node dist/core/cli.js verify --profile jp-invoice \
+  --input examples/jp-invoice/xml/geps-valid.xml \
+  --destination GEPS \
+  --expected-id 2026-00012345 \
+  --rounding round_half_up
+
+# 他ホスト・GitHub Actions 設定スニペット生成（既存ファイル無断上書き禁止）
+node dist/core/cli.js init --host cursor --dry-run
+node dist/core/cli.js init --host claude --dry-run
+node dist/core/cli.js init --host github-actions --dry-run
 ```
+
+### 再利用可能 Composite Action（既定: 参考表示 `mode: advisory`）
+同梱アクション: [.github/actions/takumi-verify/action.yml](../.github/actions/takumi-verify/action.yml)
+
+```yaml
+- name: Run Takumi Loop (advisory mode — does not block merge)
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.0
+  with:
+    profile: jp-invoice
+    input: examples/jp-invoice/xml/geps-valid.xml
+    destination: GEPS
+    expected-id: "2026-00012345"
+    rounding: round_half_up
+    mode: advisory
+```
+
+- `mode: advisory`（既定）はマージを止めず、`$GITHUB_STEP_SUMMARY` に判定・根拠・未検証範囲を出力します。`mode: strict` 指定時のみ終了コード `0/1/2/3` を伝播させます。
 
 - 採点時の LLM API 呼び出しは **0回**、外部ネットワーク接続なし。
 - 欠落・重複・タイムアウト・不正入力では絶対に `0`（`PASS`）を返さない fail-closed 設計。

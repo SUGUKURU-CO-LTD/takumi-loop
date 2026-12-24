@@ -1,0 +1,118 @@
+name: "Takumi Loop Verify"
+description: "Deterministic Japanese business-logic verification (JP PINT XML / JP-ISSUER / synthetic suite). Defaults to non-blocking advisory mode."
+
+inputs:
+  profile:
+    description: "Verification profile: verify-all | jp-invoice | jp-issuer"
+    required: false
+    default: "verify-all"
+  input:
+    description: "Path to JP PINT UBL XML (jp-invoice) or NDJSON (jp-issuer)"
+    required: false
+    default: ""
+  destination:
+    description: "Independent buyer-designated destination: GEPS | GECS | PRIVATE_COMPANY | UNSPECIFIED"
+    required: false
+    default: "UNSPECIFIED"
+  spec:
+    description: "Optional JP PINT spec version override: 1.1.3 | 1.2.0"
+    required: false
+    default: ""
+  rounding:
+    description: "Optional rounding mode: round_half_up | floor | ceil | unspecified"
+    required: false
+    default: ""
+  expected-id:
+    description: "Optional expected fulfillment number (GEPS) or invoice ID (GECS)"
+    required: false
+    default: ""
+  mode:
+    description: "advisory (default, never blocks merge) or strict (propagates exit code 0/1/2/3)"
+    required: false
+    default: "advisory"
+  working-directory:
+    description: "Working directory where input paths are resolved"
+    required: false
+    default: "."
+
+outputs:
+  status:
+    description: "Verification status: PASS | FAIL | REVIEW | ERROR"
+    value: ${{ steps.run.outputs.status }}
+  exit-code:
+    description: "Underlying CLI exit code (0/1/2/3)"
+    value: ${{ steps.run.outputs.exit-code }}
+  report-path:
+    description: "Path to JSON report artifact"
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run Takumi Loop deterministic CLI
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TAKUMI_ACTION_PATH: ${{ github.action_path }}
+        TAKUMI_PROFILE: ${{ inputs.profile }}
+        TAKUMI_INPUT: ${{ inputs.input }}
+        TAKUMI_DESTINATION: ${{ inputs.destination }}
+        TAKUMI_SPEC: ${{ inputs.spec }}
+        TAKUMI_ROUNDING: ${{ inputs.rounding }}
+        TAKUMI_EXPECTED_ID: ${{ inputs.expected-id }}
+        TAKUMI_MODE: ${{ inputs.mode }}
+      run: |
+        set +e
+        CLI_JS="${TAKUMI_ACTION_PATH}/../../../dist/core/cli.js"
+        REPORT_FILE="${RUNNER_TEMP}/takumi-report.json"
+
+        ARGS=()
+        if [ "${TAKUMI_PROFILE}" = "verify-all" ]; then
+          ARGS=("verify-all" "--format" "json")
+        else
+          ARGS=("verify" "--profile" "${TAKUMI_PROFILE}" "--input" "${TAKUMI_INPUT}" "--report" "${REPORT_FILE}" "--format" "json")
+          if [ "${TAKUMI_PROFILE}" = "jp-invoice" ]; then
+            ARGS+=("--destination" "${TAKUMI_DESTINATION}")
+            if [ -n "${TAKUMI_SPEC}" ]; then ARGS+=("--spec" "${TAKUMI_SPEC}"); fi
+            if [ -n "${TAKUMI_ROUNDING}" ]; then ARGS+=("--rounding" "${TAKUMI_ROUNDING}"); fi
+            if [ -n "${TAKUMI_EXPECTED_ID}" ]; then ARGS+=("--expected-id" "${TAKUMI_EXPECTED_ID}"); fi
+          fi
+        fi
+
+        node "${CLI_JS}" "${ARGS[@]}" > "${REPORT_FILE}.stdout"
+        EXIT_CODE=$?
+        if [ ! -f "${REPORT_FILE}" ]; then
+          cp "${REPORT_FILE}.stdout" "${REPORT_FILE}"
+        fi
+
+        STATUS="$(node -e "
+          const fs = require('node:fs');
+          try {
+            const j = JSON.parse(fs.readFileSync(process.argv[1], 'utf8'));
+            process.stdout.write(String(j.overall_status || 'ERROR'));
+          } catch {
+            process.stdout.write('ERROR');
+          }
+        " "${REPORT_FILE}")"
+
+        echo "status=${STATUS}" >> "${GITHUB_OUTPUT}"
+        echo "exit-code=${EXIT_CODE}" >> "${GITHUB_OUTPUT}"
+        echo "report-path=${REPORT_FILE}" >> "${GITHUB_OUTPUT}"
+
+        {
+          echo "### Takumi Loop（匠）検証サマリー"
+          echo ""
+          echo "| 項目 | 値 |"
+          echo "|---|---|"
+          echo "| Mode | \`${TAKUMI_MODE}\` |"
+          echo "| Profile | \`${TAKUMI_PROFILE}\` |"
+          echo "| Status | **\`${STATUS}\`** (exit=\`${EXIT_CODE}\`) |"
+          echo ""
+          echo "> ※送信前値・構造の決定論的検証結果です。実際の GEPS/GECS 配送・受付結果、適法性・税務判断は対象外です。"
+        } >> "${GITHUB_STEP_SUMMARY}"
+
+        if [ "${TAKUMI_MODE}" = "strict" ]; then
+          exit "${EXIT_CODE}"
+        fi
+        exit 0
