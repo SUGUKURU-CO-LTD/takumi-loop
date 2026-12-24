@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
+import { hasUnrelatedProjectMarker } from './hook-scope.mjs';
 
 const isClaudeHost =
   process.env.TAKUMI_HOOK_HOST === 'claude' ||
@@ -107,8 +108,9 @@ try {
       : targetRaw;
 
   const messages = [];
+  const skipGenericSyntaxChecks = hasUnrelatedProjectMarker(agentCwd);
 
-  if (resolvedTarget.endsWith('.json') && existsSync(resolvedTarget)) {
+  if (!skipGenericSyntaxChecks && resolvedTarget.endsWith('.json') && existsSync(resolvedTarget)) {
     try {
       JSON.parse(readFileSync(resolvedTarget, 'utf8'));
     } catch (err) {
@@ -118,7 +120,7 @@ try {
     }
   }
 
-  if (/\.(m|c)?js$/i.test(resolvedTarget) && existsSync(resolvedTarget)) {
+  if (!skipGenericSyntaxChecks && /\.(m|c)?js$/i.test(resolvedTarget) && existsSync(resolvedTarget)) {
     const check = spawnSync(process.execPath, ['--check', resolvedTarget], {
       encoding: 'utf8',
       timeout: 3000,

@@ -101,8 +101,14 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 - UI レンダリング非対応の CLI / ホストでも同じ検証結果・根拠・未検証範囲を確認できます。
 - 許可リストID以外の引数（任意コマンド・ファイルパス・URL・期待値注入）は Zod `.strict()` スキーマで拒否されます。
 
-### Hooks の互換注意点（ADR-0002）
-- 同梱の3スクリプト（`scripts/pre-tool-guard.mjs`, `scripts/post-edit-check.mjs`, `scripts/stop-gate.mjs`）は既定で Antigravity ネイティブ契約（exit code `0` + `{ decision: 'allow' | 'deny' | 'ask' }` 等）で応答します。
+### Hooks の互換注意点（ADR-0002 / Marketplace スコープ制御）
+- 同梱の3スクリプト（`scripts/pre-tool-guard.mjs`, `scripts/post-edit-check.mjs`, `scripts/stop-gate.mjs` + 共通ヘルパー `scripts/hook-scope.mjs`）は既定で Antigravity ネイティブ契約（exit code `0` + `{ decision: 'allow' | 'deny' | 'ask' }` 等）で応答します。
+- **ワークスペース・スコープ制限（他プロジェクト干渉防止）**: グローバル導入時に無関係なユーザーリポジトリをブロックしないよう、`PreToolUse` の保護・弱体化拒否と `Stop` のアドバイザリは以下でのみ有効になります（無関係なリポジトリではサイレント no-op）。
+  1. `takumi-loop` リポジトリ自身（`core/rules/registry.ts` または `plugin.json` `name: "takumi-loop"`）
+  2. オプトイン設定ファイル（`.takumi-loop.json` または `takumi.config.json`）を配置したプロジェクト
+  3. `package.json` の `dependencies` / `devDependencies` に `@sugukuru/takumi-loop` を含むプロジェクト
+  4. 環境変数 `TAKUMI_HOOKS_SCOPE=all` を明示指定したセッション
+- 無関係なプロジェクトでの `PostToolUse` は汎用 JS/JSON 構文チェックをスキップし、請求書・インボイス関連ファイル名編集時の読み取り専用ルール通知のみ行います。
 - Claude Code 等へ接続する場合は環境変数 `TAKUMI_HOOK_HOST=claude` または引数 `--host=claude` を指定すると、`hookSpecificOutput.permissionDecision` / `hookSpecificOutput.additionalContext` / `Stop` 用 `{ continue: true, systemMessage }` 形式へ自動変換されます（`tests/integration/hooks.test.ts` で契約検証済）。
 - いずれのホストでも通常フックは実行異常時に fail-open となり得るため、**フック単独を安全性の保証にせず**、CI の決定論的 CLI 検証を最終ゲートとして併用してください。
 

@@ -9,6 +9,7 @@
  * - 非0終了やタイムアウトは通常フックでは fail-open として無視されるため、安全保証をフック単独に依存させない。
  */
 import { readFileSync } from 'node:fs';
+import { isTakumiManagedWorkspace } from './hook-scope.mjs';
 
 const PROTECTED_PATTERNS = [
   /(^|[\\/])evaluator[\\/]/i,
@@ -63,6 +64,11 @@ try {
       decision: 'ask',
       reason: '[Takumi Loop] PreToolUse hook received invalid JSON on stdin. Confirm tool execution manually.',
     });
+  }
+
+  const agentCwd = String(event?.cwd ?? '');
+  if (!isTakumiManagedWorkspace(agentCwd)) {
+    respond({ decision: 'allow' });
   }
 
   const toolCall = event?.toolCall ?? event?.tool_call ?? null;

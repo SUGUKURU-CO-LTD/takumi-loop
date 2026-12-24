@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -461,5 +461,163 @@ describe('Antigravity Hooks contract (exit code 0 + JSON response)', () => {
     );
     expect(stopCapped.exitCode).toBe(0);
     expect(stopCapped.json.decision).toBe('approve');
+  });
+
+  it('scopes blocking PreToolUse and Stop advisories to Takumi-managed or opt-in workspaces only', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'takumi-scope-'));
+    const skipSample = ['it', '.skip("x", () => {})'].join('');
+    const onlySample = ['it', '.only("x", () => {})'].join('');
+    try {
+      // 1. Unrelated real project dir (package.json without @sugukuru/takumi-loop)
+      const unrelated = join(tmp, 'unrelated-app');
+      mkdirSync(join(unrelated, 'src'), { recursive: true });
+      writeFileSync(join(unrelated, 'package.json'), JSON.stringify({ name: 'unrelated-app' }), 'utf8');
+      writeFileSync(join(unrelated, 'broken.json'), '{invalid', 'utf8');
+
+      for (const payload of [
+        {
+          cwd: unrelated,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(unrelated, '.github', 'workflows', 'deploy.yml'), Replacement: 'x' },
+        },
+        {
+          cwd: unrelated,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(unrelated, 'tests', 'app.test.ts'), Replacement: skipSample },
+        },
+        {
+          cwd: unrelated,
+          tool_name: 'run_command',
+          tool_input: { CommandLine: 'rm tests/app.test.ts' },
+        },
+      ]) {
+        const res = runHook('pre-tool-guard.mjs', JSON.stringify(payload));
+        expect(res.exitCode).toBe(0);
+        expect(res.json.decision).toBe('allow');
+      }
+
+      const unrelatedStop = runHook('stop-gate.mjs', JSON.stringify({ cwd: unrelated }));
+      expect(unrelatedStop.exitCode).toBe(0);
+      expect(unrelatedStop.json.decision).toBe('approve');
+      expect(unrelatedStop.json.reason).toBeUndefined();
+
+      const unrelatedBrokenJson = runHook(
+        'post-edit-check.mjs',
+        JSON.stringify({ cwd: unrelated, tool_name: 'edit_file', tool_input: { Path: 'broken.json' } }),
+      );
+      expect(unrelatedBrokenJson.exitCode).toBe(0);
+      expect(unrelatedBrokenJson.json.systemMessage).toBeUndefined();
+
+      const unrelatedAppTsx = runHook(
+        'post-edit-check.mjs',
+        JSON.stringify({ cwd: unrelated, tool_name: 'edit_file', tool_input: { Path: 'src/App.tsx' } }),
+      );
+      expect(unrelatedAppTsx.exitCode).toBe(0);
+      expect(unrelatedAppTsx.json.systemMessage).toBeUndefined();
+
+      const unrelatedInvoice = runHook(
+        'post-edit-check.mjs',
+        JSON.stringify({
+          cwd: unrelated,
+          tool_name: 'edit_file',
+          tool_input: { Path: 'src/jp-pint-invoice.ts' },
+        }),
+      );
+      expect(unrelatedInvoice.exitCode).toBe(0);
+      expect(unrelatedInvoice.json.systemMessage).toContain('JP-INV-01-GEPS');
+
+      // 2. Opt-in project dir (.takumi-loop.json) + nested subdirectory parent walk
+      const optIn = join(tmp, 'opt-in-app');
+      const nested = join(optIn, 'packages', 'api');
+      mkdirSync(nested, { recursive: true });
+      writeFileSync(join(optIn, '.takumi-loop.json'), '{}', 'utf8');
+
+      const optInCi = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: nested,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(optIn, '.github', 'workflows', 'ci.yml'), Replacement: 'x' },
+        }),
+      );
+      expect(optInCi.exitCode).toBe(0);
+      expect(optInCi.json.decision).toBe('deny');
+
+      const optInSkip = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: nested,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(nested, 'tests', 'a.test.ts'), Replacement: skipSample },
+        }),
+      );
+      expect(optInSkip.exitCode).toBe(0);
+      expect(optInSkip.json.decision).toBe('deny');
+
+      const optInStop = runHook('stop-gate.mjs', JSON.stringify({ cwd: nested }));
+      expect(optInStop.exitCode).toBe(0);
+      expect(optInStop.json.decision).toBe('approve');
+      expect(optInStop.json.reason).toContain('Takumi Loop');
+
+      // 3. Dependency opt-in project dir (@sugukuru/takumi-loop in devDependencies)
+      const depOptIn = join(tmp, 'dep-opt-in');
+      mkdirSync(depOptIn, { recursive: true });
+      writeFileSync(
+        join(depOptIn, 'package.json'),
+        JSON.stringify({
+          name: 'consumer-app',
+          devDependencies: { '@sugukuru/takumi-loop': '^0.4.0' },
+        }),
+        'utf8',
+      );
+      const depOnly = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: depOptIn,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(depOptIn, 'tests', 'a.test.ts'), Replacement: onlySample },
+        }),
+      );
+      expect(depOnly.exitCode).toBe(0);
+      expect(depOnly.json.decision).toBe('deny');
+
+      // 4. takumi-loop repository itself
+      const selfReg = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: ROOT,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(ROOT, 'core', 'rules', 'registry.ts'), Replacement: 'x' },
+        }),
+      );
+      expect(selfReg.exitCode).toBe(0);
+      expect(selfReg.json.decision).toBe('deny');
+
+      const selfCi = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: ROOT,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(ROOT, '.github', 'workflows', 'ci.yml'), Replacement: 'x' },
+        }),
+      );
+      expect(selfCi.exitCode).toBe(0);
+      expect(selfCi.json.decision).toBe('deny');
+
+      // 5. Explicit override TAKUMI_HOOKS_SCOPE=all on unrelated project dir
+      const overrideRes = runHook(
+        'pre-tool-guard.mjs',
+        JSON.stringify({
+          cwd: unrelated,
+          tool_name: 'edit_file',
+          tool_input: { Path: join(unrelated, '.github', 'workflows', 'ci.yml'), Replacement: 'x' },
+        }),
+        { TAKUMI_HOOKS_SCOPE: 'all' },
+      );
+      expect(overrideRes.exitCode).toBe(0);
+      expect(overrideRes.json.decision).toBe('deny');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
