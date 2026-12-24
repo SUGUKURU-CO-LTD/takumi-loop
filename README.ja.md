@@ -31,14 +31,15 @@ pnpm build                # ビルド（dist/）
 pnpm test                 # 全自動テスト（unit/integration/contract/acceptance/regression）
 pnpm validate:plugin      # agy plugin validate --strict .
 pnpm mutate:domain        # ドメイン固有7変異テスト（+等価変異1件）
-pnpm mutate:stryker       # StrykerJS ミューテーションテスト（status.ts / jp-invoice.ts / jp-pint-xml.ts / jp-issuer.ts）
+pnpm mutate:stryker       # StrykerJS ミューテーションテスト（5ファイル: status / sarif / jp-invoice / jp-pint-xml / jp-issuer）
 pnpm benchmark            # 28件×3方式（84比較）+ 故障試験6件
 pnpm benchmark:effort     # B群 vs C群の構造工数比較ベースライン（人間時間とは分離）
 pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証
 npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 
-# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定）
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch 対応）
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
+node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
 
 # 他ホスト・GitHub Actions 雛形生成（既存ファイル無断上書き禁止）
 node dist/core/cli.js init --host cursor --dry-run

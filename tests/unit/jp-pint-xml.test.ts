@@ -309,4 +309,39 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
     expect(fail8.overall_status).toBe('FAIL');
     expect(fail8.exit_code).toBe(1);
   });
+
+  it('verifies pint120-valid-pass.xml (S+O), temp1pct-aaa-category-pass.xml (AAA 1%), unnamespaced XML, unknown spec, and mismatched tags', () => {
+    const pint120 = verifyJpPintInvoiceXml(loadFixture('pint120-valid-pass.xml'), {
+      buyer_designated_destination: 'GECS',
+      expected_id: '987654321',
+      rounding_mode: 'round_half_up',
+    });
+    expect(pint120.overall_status).toBe('PASS');
+    expect(pint120.exit_code).toBe(0);
+    expect(pint120.parsed_summary?.detected_spec_version).toBe('1.2.0');
+    expect(pint120.parsed_summary?.invoice_lines[1]?.tax_category_code).toBe('O');
+    expect(pint120.parsed_summary?.invoice_lines[1]?.tax_rate_percent).toBeNull();
+
+    const temp1pct = verifyJpPintInvoiceXml(loadFixture('temp1pct-aaa-category-pass.xml'), {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+    });
+    expect(temp1pct.overall_status).toBe('PASS');
+    expect(temp1pct.exit_code).toBe(0);
+    expect(temp1pct.parsed_summary?.invoice_lines[0]?.tax_category_code).toBe('AAA');
+    expect(temp1pct.parsed_summary?.invoice_lines[0]?.tax_rate_percent).toBe(1);
+
+    const unns = parseJpPintInvoiceXml(
+      '<Invoice><CustomizationID>urn:example:custom</CustomizationID><InvoiceLine><ID>L9</ID><LineExtensionAmount>50</LineExtensionAmount></InvoiceLine></Invoice>',
+    );
+    expect(unns.ok).toBe(true);
+    if (unns.ok) {
+      expect(unns.data.detected_spec_version).toBe('unknown');
+      expect(unns.data.invoice_lines[0]?.id).toBe('L9');
+      expect(unns.data.invoice_lines[0]?.line_extension_amount).toBe(50);
+    }
+
+    const mismatch = parseJpPintInvoiceXml('<Invoice><InvoiceLine></TaxTotal></Invoice>');
+    expect(mismatch.ok).toBe(false);
+    if (!mismatch.ok) expect(mismatch.error_code).toBe('XML_MALFORMED');
+  });
 });

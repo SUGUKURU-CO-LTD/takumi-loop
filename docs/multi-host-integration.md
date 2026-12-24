@@ -25,12 +25,20 @@ node dist/core/cli.js verify --case inv01-gecs-with-geps-fail --compare inv01-ge
 # 自社インボイスMCPの合成/匿名NDJSON検証
 node dist/core/cli.js verify --profile jp-issuer --input observed.ndjson --report report.json
 
-# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定）
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0対応）
 node dist/core/cli.js verify --profile jp-invoice \
   --input examples/jp-invoice/xml/geps-valid.xml \
   --destination GEPS \
   --expected-id 2026-00012345 \
-  --rounding round_half_up
+  --rounding round_half_up \
+  --format sarif
+
+# 複数 XML 一括検証（--batch <xml_dir>・空/不存在は ERROR(3)）
+node dist/core/cli.js verify --profile jp-invoice \
+  --batch examples/jp-invoice/xml \
+  --destination GEPS \
+  --format sarif \
+  --report reports/batch.json
 
 # 他ホスト・GitHub Actions 設定スニペット生成（既存ファイル無断上書き禁止）
 node dist/core/cli.js init --host cursor --dry-run
@@ -43,7 +51,7 @@ node dist/core/cli.js init --host github-actions --dry-run
 
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.1
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.3.0
   with:
     profile: jp-invoice
     input: examples/jp-invoice/xml/geps-valid.xml

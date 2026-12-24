@@ -24,7 +24,8 @@ agy plugin validate --strict .
 # Run CLI verification (exit codes: 0=PASS, 1=FAIL, 2=REVIEW, 3=ERROR)
 pnpm cli verify --case inv01-gecs-with-geps-fail
 pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
-node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
+node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up --format sarif
+node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
 node dist/core/cli.js init --host cursor --dry-run
 
 # Run domain-specific mutation tests, StrykerJS, benchmarks, and full gate
@@ -52,7 +53,7 @@ agy plugin disable takumi-loop
 ## Components
 
 - `plugin.json`, `mcp_config.json`, `hooks.json` — Antigravity native plugin manifest, stdio MCP config, and lifecycle hooks
-- `core/` — Host-independent verification engine, frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml`, `jp-issuer`), CLI, domain mutation runner (zero references to `evaluator/`)
+- `core/` — Host-independent verification engine (`sarif.ts`, `status.ts`), frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml`, `jp-issuer`), CLI (`--batch`, `--format text|json|sarif`), domain mutation runner (zero references to `evaluator/`)
 - `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
 - `skills/` — `/takumi-check`, `/jp-invoice`
 - `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)

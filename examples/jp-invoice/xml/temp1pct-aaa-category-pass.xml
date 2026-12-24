@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Synthetic fixture for JP PINT 1.2.0 tax category code AAA with temporary 1% tax rate (effective 2027-04-01 scheduled).
+  Note: XML schema verification confirms line-level rate presence (JP-INV-03-PINT-120); statutory eligibility / return original sale date rules remain in JP-INV-04-TEMP-1PCT (pending_review).
+-->
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.2.0</cbc:CustomizationID>
+  <cbc:ID>SYN-TEMP1PCT-AAA-001</cbc:ID>
+  <cbc:IssueDate>2027-04-01</cbc:IssueDate>
+  <cbc:BuyerReference>INTERNAL</cbc:BuyerReference>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="JPY">10</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="JPY">1000</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="JPY">10</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>AAA</cbc:ID>
+        <cbc:Percent>1</cbc:Percent>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:InvoiceLine>
+    <cbc:ID>1</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">1000</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成対象飲食料品（臨時1%・区分AAA・2027-04-01以降）</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>AAA</cbc:ID>
+        <cbc:Percent>1</cbc:Percent>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+</Invoice>

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -189,6 +189,81 @@ describe('CLI JP PINT XML verification & takumi init', () => {
       ]);
       expect(reportRes.status).toBe(0);
       expect(JSON.parse(readFileSync(nestedReport, 'utf8')).overall_status).toBe('PASS');
+
+      // Batch XML verification: PASS dir, FAIL dir (+SARIF +report), empty dir (ERROR), missing dir (ERROR)
+      const passDir = join(tmp, 'batch-pass');
+      const failDir = join(tmp, 'batch-fail');
+      const emptyDir = join(tmp, 'batch-empty');
+      mkdirSync(passDir, { recursive: true });
+      mkdirSync(failDir, { recursive: true });
+      mkdirSync(emptyDir, { recursive: true });
+      copyFileSync(join(ROOT, 'examples/jp-invoice/xml/geps-valid.xml'), join(passDir, '01-geps.xml'));
+      copyFileSync(join(ROOT, 'examples/jp-invoice/xml/geps-valid.xml'), join(passDir, '02-geps-copy.xml'));
+
+      const batchPass = runCli([
+        'verify',
+        '--profile',
+        'jp-invoice',
+        '--batch',
+        passDir,
+        '--destination',
+        'GEPS',
+        '--expected-id',
+        '2026-00012345',
+        '--rounding',
+        'round_half_up',
+        '--format',
+        'json',
+      ]);
+      expect(batchPass.status).toBe(0);
+      const batchPassJson = JSON.parse(batchPass.stdout);
+      expect(batchPassJson.overall_status).toBe('PASS');
+      expect(batchPassJson.file_count).toBe(2);
+
+      // Missing --expected-id under GEPS must fail-closed to REVIEW (exit 2)
+      const batchReview = runCli([
+        'verify',
+        '--profile',
+        'jp-invoice',
+        '--batch',
+        passDir,
+        '--destination',
+        'GEPS',
+        '--format',
+        'json',
+      ]);
+      expect(batchReview.status).toBe(2);
+      expect(JSON.parse(batchReview.stdout).overall_status).toBe('REVIEW');
+
+      copyFileSync(join(ROOT, 'examples/jp-invoice/xml/geps-valid.xml'), join(failDir, '01-pass.xml'));
+      copyFileSync(join(ROOT, 'examples/jp-invoice/xml/gecs-with-geps-fail.xml'), join(failDir, '02-fail.xml'));
+      const batchReportPath = join(tmp, 'reports', 'batch.json');
+      const batchFailSarif = runCli([
+        'verify',
+        '--profile',
+        'jp-invoice',
+        '--batch',
+        failDir,
+        '--destination',
+        'GECS',
+        '--expected-id',
+        '123456789',
+        '--report',
+        batchReportPath,
+        '--format',
+        'sarif',
+      ]);
+      expect(batchFailSarif.status).toBe(1);
+      const batchSarifJson = JSON.parse(batchFailSarif.stdout);
+      expect(batchSarifJson.version).toBe('2.1.0');
+      expect(batchSarifJson.runs[0]?.results.length).toBeGreaterThanOrEqual(2);
+      expect(JSON.parse(readFileSync(batchReportPath, 'utf8')).overall_status).toBe('FAIL');
+
+      const batchEmpty = runCli(['verify', '--profile', 'jp-invoice', '--batch', emptyDir]);
+      expect(batchEmpty.status).toBe(3);
+
+      const batchMissing = runCli(['verify', '--profile', 'jp-invoice', '--batch', join(tmp, 'nope')]);
+      expect(batchMissing.status).toBe(3);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

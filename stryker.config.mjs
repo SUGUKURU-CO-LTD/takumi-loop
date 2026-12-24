@@ -4,6 +4,7 @@ export default {
   testRunner: 'vitest',
   mutate: [
     'core/engine/status.ts',
+    'core/engine/sarif.ts',
     'core/adapters/jp-invoice.ts',
     'core/adapters/jp-pint-xml.ts',
     'core/adapters/jp-issuer.ts',
