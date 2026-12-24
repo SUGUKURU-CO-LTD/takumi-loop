@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 7ファイル / 54テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 80テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -18,14 +18,17 @@
 | Antigravity プラグイン厳格検証 | `agy plugin validate --strict .` | 実CLI | PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
 | 独立ベンチマーク（28×3 + 故障6） | `pnpm benchmark` | 自動実行 | PASS | 84評価完了、再現性差分0件、故障6件で誤合格0件（詳細: [benchmark.md](./benchmark.md)） |
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
-| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,704変異（923 killed / 755 survived / 26 no cov / 0 timeout / 0 error、**54.17%**、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
+| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,704変異（1,020 killed / 660 survived / 24 no cov / 0 timeout / 0 error、**59.86%**、論理変異計-72件、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
 | Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.1.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
 | Antigravity Electron チャットUI 実機実行（S1b 5ケース） | `takumi_verify_case`（MCPツール実呼出） | 実機MCP | PASS | 全5ケースで期待ステータスおよび一意な実行IDを確認：`inv01-gecs-with-geps-fail` (`FAIL`, `run-1798054304907-cfee21eb`, 比較 `FAIL→PASS`) / `inv01-gecs-fixed-pass` (`PASS`, `run-1798054305016-e2987ea6`) / `inv01-destination-unspecified-review` (`REVIEW`, `run-1798054305124-20ab4691`) / `inv01-missing-result-error` (`ERROR`, `run-1798054305231-404a8f0c`) / `issuer-future-expire-confirmed-fail` (`FAIL`, `run-1798054305350-b6006f9e`) |
 | `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
 | ADR-0004 実装（`RULE_SET_VERSION = 1.2.0`）& 境界テスト補強 | `pnpm typecheck` / `lint` / `build` / `test` / `mutate:domain` / `benchmark` | 静的・結合 | PASS | `JP-INV-03-PINT-120`（`public_spec` / `approved`）・`JP-INV-04-TEMP-1PCT`（`statute` / `pending_review`）を追加し、Stryker 境界補強5テスト＋ADR-0004テスト3件を追加（計62テスト全件合格） |
-| PR #1 マージ（`main` = `26b505a`） | `gh pr view 1` | GitHub | **MERGED** | `JP-ISSUER-07-FUTURE-REG` (v1.3.0 / ADR-0005) 反映済。`workflow_dispatch` Run `51519808579` は `queued` のまま（実ランナー実行結果 `UNVERIFIED`） |
+| PR #1 マージ（`main` = `26b505a`） | `gh pr view 1` | GitHub | **MERGED** | `JP-ISSUER-07-FUTURE-REG` (v1.3.0 / ADR-0005) 反映済 |
+| PR #2 / PR #3 マージ（`main` = `4f1e8ae` / `096af6f`） | `gh pr view 2` / `3` | GitHub | **MERGED** | クロスホスト Hooks / CLI 回帰テスト・`v1.3.0` スキル説明書/チェックリスト同期 |
+| GitHub Actions CI（PR #3 & `main` push） | Run `51524152267` / `51524314973` | GitHub Actions | **PASS** | `pull_request`（46s）/ `main` `push`（43s）全ステップ合格（`verify:all` 相当） |
+| Windows プラグイン無効化・再有効化・厳格検証 | `agy plugin disable` → `enable` → `validate --strict` | 実CLI（Windows） | **PASS** | `disabled` → `enabled` 復元確認、`Validation passed`（exit 0） |
 | クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（4ツール・13規則）、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |
 | 秘密情報スキャン | PowerShell regex scan | 静的 | PASS | 既知シークレット形式一致0件 |
