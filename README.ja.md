@@ -84,7 +84,7 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
-- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.5.0`・構成図・実証結果・残作業）**
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.5.1`・構成図・実証結果・残作業）**
 - [docs/marketplace-submission.md](./docs/marketplace-submission.md) — **Google Marketplace 申請キット（英語審査手順・申告文）**
 - [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md) — **品質強化・UX改善・2段階マーケットプレイス展開提案（Antigravity → GCP）**
 - [PRIVACY.md](./PRIVACY.md) / [SECURITY.md](./SECURITY.md) — プライバシーポリシー・免責事項・セキュリティ方針

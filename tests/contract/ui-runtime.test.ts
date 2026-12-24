@@ -273,7 +273,7 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
     };
     expect(initParams.protocolVersion).toBe('2026-01-26');
     expect(initParams.appCapabilities).toEqual({});
-    expect(initParams.appInfo.version).toBe('0.5.0');
+    expect(initParams.appInfo.version).toBe('0.5.1');
 
     h.postFromHost({
       jsonrpc: '2.0',

@@ -5,6 +5,24 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-24
+
+### Added
+- **`jp-issuer` SARIF 2.1.0 & `--format text|json|sarif` parity** (`core/engine/sarif.ts`, `core/engine/index.ts`, `core/cli.ts`, `.github/actions/takumi-verify/action.yml`): added `IssuerVerificationReport` & `formatIssuerReportAsSarif` (default CLI `--format` remains `json` for backwards compatibility), plus Composite Action `jp-issuer` SARIF support.
+- **SEP-1865 MCP Apps lifecycle & context attachment** (`server/ui/result.html`): added `ping`, `ui/resource-teardown`, `ui/notifications/tool-input`, nested `hostContext.theme`, and capability-gated `"結果をチャットに添付"` (`ui/update-model-context`) button.
+- **Quality & 2-stage Marketplace strategy doc**: added `docs/quality-and-gcp-marketplace-proposal.md` (quality roadmap & Antigravity → GCP Marketplace strategy).
+
+### Fixed
+- **XML parser whitespace self-closing tag & foreign `TaxCurrencyCode` guards** (`core/adapters/jp-pint-xml.ts`): fixed `extractAllBlocks` so `<tag />` does not swallow subsequent elements (preserving attribute slashes like `xmlns="http://..."`), and skipped JPY integer rounding when `TaxCurrencyCode` is non-JPY.
+- **Inline XML card `"再検証"` (`btn-rerun`) button error** (`server/ui/result.html`): reruns `takumi_verify_xml` from captured `ui/notifications/tool-input` (or shows safe guidance when absent) and adds an `inline-xml` option to `#case-select` instead of calling `takumi_verify_case('inline-xml')`.
+
+### Changed
+- Set `author.url` in `plugin.json` and `package.json` to `https://sugu-kuru.co.jp`.
+- Added `info@sugu-kuru.co.jp` contact and bilingual 4-point legal disclaimer & limitation of liability to `PRIVACY.md`, `SECURITY.md`, `README.md`, and `README.ja.md`.
+- Scoped `rules/AGENTS.md` to Takumi Loop tools and opted-in workspaces so unrelated user repositories are not over-restricted.
+- Aligned `McpServer` initialization version (`PLUGIN_VERSION`), UI `appInfo.version`, `scripts/check-sources.mjs` User-Agent, and Composite Action default ref to `v0.5.1`; rebuilt `bundle/server.mjs` + `bundle/ui/result.html`.
+- Suite now **12 files / 117 tests PASS**.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
