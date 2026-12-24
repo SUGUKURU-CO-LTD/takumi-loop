@@ -1,0 +1,27 @@
+{
+  "name": "takumi-loop",
+  "displayName": "Takumi Loop（匠）",
+  "version": "0.5.1",
+  "description": "Deterministic Japanese e-invoice (JP PINT / GEPS / GECS) & NTA tax-issuer verifier with official citations and zero LLM calls in verdict execution.",
+  "author": {
+    "name": "SUGUKURU Co., Ltd.",
+    "url": "https://sugu-kuru.co.jp"
+  },
+  "homepage": "https://github.com/SUGUKURU-CO-LTD/takumi-loop#readme",
+  "repository": "https://github.com/SUGUKURU-CO-LTD/takumi-loop",
+  "license": "Apache-2.0",
+  "logo": "assets/logo.svg",
+  "keywords": [
+    "takumi-loop",
+    "verification",
+    "japan",
+    "invoice",
+    "jp-pint",
+    "geps",
+    "gecs",
+    "nta",
+    "mcp"
+  ],
+  "skills": "skills/",
+  "mcpServers": "./.cursor-plugin/mcp.json"
+}
