@@ -403,10 +403,13 @@
 
       var currentReport = null;
       var currentCaseId = null;
+      var lastInlineXmlArgs = null;
+      var hostCapabilities = null;
       var rpcSeq = 1;
       var initRequestId = null;
       var pendingToolCallIds = {};
       var pendingForwardComparisons = {};
+      var pendingContextIds = {};
       var hostConnected = false;
 
       function el(tag, attrs, children) {
@@ -516,6 +519,85 @@
         }
       }
 
+      function extractInlineXmlArgs(rawArgs) {
+        if (!rawArgs || typeof rawArgs !== 'object' || typeof rawArgs.xml !== 'string') return null;
+        var keys = [
+          'xml',
+          'buyer_designated_destination',
+          'expected_id',
+          'spec_version',
+          'rounding_mode',
+          'data_as_of',
+        ];
+        var copy = {};
+        keys.forEach(function (k) {
+          if (rawArgs[k] !== undefined) copy[k] = rawArgs[k];
+        });
+        return copy;
+      }
+
+      function buildContextSummary(report) {
+        var first = Array.isArray(report.results) && report.results.length > 0 ? report.results[0] : null;
+        var lines = [
+          'Takumi Loop 検証結果サマリー',
+          'ステータス: ' + (report.overall_status || 'ERROR'),
+        ];
+        if (first) {
+          lines.push('規則ID: ' + (first.rule_id || '-'));
+          lines.push('期待値: ' + (first.expected_summary || '-'));
+          lines.push('実際の値: ' + (first.actual_summary || '-'));
+          if (
+            first.citation &&
+            typeof first.citation.source_url === 'string' &&
+            /^https:\/\//i.test(first.citation.source_url)
+          ) {
+            lines.push('公式根拠: ' + first.citation.source_url);
+          }
+        }
+        var unverified = Array.isArray(report.unverified_scope) ? report.unverified_scope : [];
+        if (unverified.length > 0) {
+          lines.push('未検証の範囲: ' + unverified.join(' / '));
+        } else {
+          lines.push('未検証の範囲: 未記載');
+        }
+        return lines.join('\n');
+      }
+
+      function attachReportToContext(report) {
+        if (!report || !hostCapabilities || !hostCapabilities.updateModelContext) return;
+        if (!window.parent || window.parent === window) return;
+        var first = Array.isArray(report.results) && report.results.length > 0 ? report.results[0] : null;
+        var label =
+          'Takumi Loop: ' +
+          (first && first.rule_id ? first.rule_id : 'report') +
+          ' [' +
+          (report.overall_status || 'ERROR') +
+          ']';
+        var reqId = rpcSeq++;
+        pendingContextIds[reqId] = true;
+        window.parent.postMessage(
+          {
+            jsonrpc: '2.0',
+            id: reqId,
+            method: 'ui/update-model-context',
+            params: {
+              content: [
+                {
+                  type: 'text',
+                  text: buildContextSummary(report),
+                  _meta: {
+                    'com.google.antigravity/ui': {
+                      label: label,
+                    },
+                  },
+                },
+              ],
+            },
+          },
+          '*',
+        );
+      }
+
       function renderReport(report) {
         if (!report || typeof report !== 'object') return;
         currentReport = report;
@@ -534,14 +616,32 @@
         document.getElementById('meta-llm-exit').textContent =
           String(report.llm_calls ?? 0) + '回 / exit ' + String(report.exit_code ?? '-');
 
+        var first = Array.isArray(report.results) ? report.results[0] : null;
+        var isInlineXml = Boolean(
+          (first && first.case_id === 'inline-xml') ||
+          report.target_commit_sha === 'inline-xml',
+        );
+
         var select = document.getElementById('case-select');
         var available = Array.isArray(report.available_cases) ? report.available_cases : [];
-        if (available.length > 0) {
-          var optionsMatch = select.options.length === available.length;
+        var hasInlineOption = available.some(function (c) {
+          return c.case_id === 'inline-xml';
+        });
+        var desiredOptions =
+          isInlineXml && !hasInlineOption
+            ? [{ case_id: 'inline-xml', label: 'インラインXML検証結果（ケース選択で合成デモへ切替）' }].concat(available)
+            : available;
+
+        if (desiredOptions.length > 0) {
+          var optionsMatch = select.options.length === desiredOptions.length;
           if (optionsMatch) {
-            for (var oi = 0; oi < available.length; oi++) {
+            for (var oi = 0; oi < desiredOptions.length; oi++) {
               var optEl = select.options[oi];
-              if (!optEl || optEl.value !== available[oi].case_id || optEl.textContent !== available[oi].label) {
+              if (
+                !optEl ||
+                optEl.value !== desiredOptions[oi].case_id ||
+                optEl.textContent !== desiredOptions[oi].label
+              ) {
                 optionsMatch = false;
                 break;
               }
@@ -549,15 +649,17 @@
           }
           if (!optionsMatch) {
             select.innerHTML = '';
-            available.forEach(function (c) {
+            desiredOptions.forEach(function (c) {
               var opt = el('option', { value: c.case_id, textContent: c.label });
               select.appendChild(opt);
             });
           }
         }
 
-        var first = Array.isArray(report.results) ? report.results[0] : null;
-        if (first && first.case_id) {
+        if (isInlineXml) {
+          currentCaseId = 'inline-xml';
+          select.value = 'inline-xml';
+        } else if (first && first.case_id) {
           currentCaseId = first.case_id;
           select.value = first.case_id;
         }
@@ -743,11 +845,50 @@
         });
         uSec.appendChild(ul);
         root.appendChild(uSec);
+
+        if (hostCapabilities && hostCapabilities.updateModelContext) {
+          var ctxBar = el('div', { style: 'display:flex;justify-content:flex-end;' });
+          var attachBtn = el('button', {
+            id: 'btn-attach-context',
+            type: 'button',
+            textContent: '結果をチャットに添付',
+          });
+          attachBtn.addEventListener('click', function () {
+            attachReportToContext(report);
+          });
+          ctxBar.appendChild(attachBtn);
+          root.appendChild(ctxBar);
+        }
+
         notifySizeChanged();
       }
 
+      function callVerifyInlineXml() {
+        if (lastInlineXmlArgs && window.parent && window.parent !== window) {
+          var reqId = rpcSeq++;
+          pendingToolCallIds[reqId] = true;
+          setControlsBusy(true);
+          window.parent.postMessage(
+            {
+              jsonrpc: '2.0',
+              id: reqId,
+              method: 'tools/call',
+              params: {
+                name: 'takumi_verify_xml',
+                arguments: Object.assign({}, lastInlineXmlArgs),
+              },
+            },
+            '*',
+          );
+        } else {
+          showNotice(
+            'インラインXMLの再検証に必要な入力XMLが保持されていません。チャットから takumi_verify_xml を再実行するか、ドロップダウンから合成デモケースを選択してください。',
+          );
+        }
+      }
+
       function callVerify(caseId, compareWith, forwardComparison) {
-        if (!caseId) return;
+        if (!caseId || caseId === 'inline-xml') return;
         var args = { case_id: caseId };
         if (compareWith) args.compare_with_case_id = compareWith;
 
@@ -779,7 +920,12 @@
 
       document.getElementById('btn-rerun').addEventListener('click', function () {
         var select = document.getElementById('case-select');
-        callVerify(select.value || currentCaseId);
+        var targetCase = select.value || currentCaseId;
+        if (targetCase === 'inline-xml') {
+          callVerifyInlineXml();
+          return;
+        }
+        callVerify(targetCase);
       });
 
       document.getElementById('btn-fix').addEventListener('click', function () {
@@ -795,7 +941,9 @@
       });
 
       document.getElementById('case-select').addEventListener('change', function () {
-        if (hostConnected && this.value) callVerify(this.value);
+        if (!this.value || this.value === 'inline-xml') return;
+        lastInlineXmlArgs = null;
+        if (hostConnected) callVerify(this.value);
       });
 
       document.getElementById('theme-toggle').addEventListener('click', function () {
@@ -812,10 +960,11 @@
         var msg = event.data;
         if (!msg || typeof msg !== 'object') return;
 
-        // ui/initialize 応答を受信したらテーマ反映のうえ ui/notifications/initialized を送信（MCP Apps 2026-01-26）
+        // ui/initialize 応答を受信したらテーマ・機能反映のうえ ui/notifications/initialized を送信（MCP Apps 2026-01-26）
         if (initRequestId !== null && msg.id === initRequestId) {
           initRequestId = null;
           hostConnected = true;
+          hostCapabilities = (msg.result && msg.result.hostCapabilities) || null;
           if (msg.result && msg.result.hostContext && msg.result.hostContext.theme) {
             setTheme(msg.result.hostContext.theme);
           }
@@ -828,6 +977,51 @@
               },
               '*',
             );
+          }
+          if (currentReport && hostCapabilities && hostCapabilities.updateModelContext) {
+            renderReport(currentReport);
+          }
+          return;
+        }
+
+        if (msg.method === 'ping') {
+          if (msg.id !== undefined && window.parent && window.parent !== window) {
+            window.parent.postMessage(
+              {
+                jsonrpc: '2.0',
+                id: msg.id,
+                result: {},
+              },
+              '*',
+            );
+          }
+          return;
+        }
+
+        if (msg.method === 'ui/resource-teardown') {
+          pendingToolCallIds = {};
+          pendingForwardComparisons = {};
+          pendingContextIds = {};
+          if (msg.id !== undefined && window.parent && window.parent !== window) {
+            window.parent.postMessage(
+              {
+                jsonrpc: '2.0',
+                id: msg.id,
+                result: {},
+              },
+              '*',
+            );
+          }
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-input' && msg.params) {
+          hostConnected = true;
+          var tiArgs = msg.params.arguments;
+          if (tiArgs && typeof tiArgs.xml === 'string') {
+            lastInlineXmlArgs = extractInlineXmlArgs(tiArgs);
+          } else if (tiArgs && typeof tiArgs.case_id === 'string') {
+            lastInlineXmlArgs = null;
           }
           return;
         }
@@ -857,8 +1051,19 @@
           return;
         }
 
-        if (msg.method === 'ui/notifications/host-context-changed' && msg.params && msg.params.theme) {
-          setTheme(msg.params.theme);
+        if (msg.method === 'ui/notifications/host-context-changed' && msg.params) {
+          var nextTheme = msg.params.theme || (msg.params.hostContext && msg.params.hostContext.theme);
+          if (nextTheme) setTheme(nextTheme);
+          return;
+        }
+
+        if (msg.id !== undefined && pendingContextIds[msg.id]) {
+          delete pendingContextIds[msg.id];
+          if (msg.error) {
+            showNotice('チャットへの結果添付に失敗しました: ' + (msg.error.message || '不明なエラー'));
+          } else {
+            showNotice('検証結果をチャットコンテキストに添付しました。次のメッセージで参照できます。');
+          }
           return;
         }
 
@@ -919,7 +1124,7 @@
             params: {
               protocolVersion: '2026-01-26',
               appCapabilities: {},
-              appInfo: { name: 'takumi-loop-result-card', version: '0.1.0' },
+              appInfo: { name: 'takumi-loop-result-card', version: '0.5.0' },
             },
           },
           '*',
