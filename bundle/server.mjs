@@ -39907,7 +39907,7 @@ function hasBalancedKeyTags(xml) {
 }
 function extractAllBlocks(xml, elementName) {
   const re = new RegExp(
-    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s[^<>]*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
+    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
     "g"
   );
   const out = [];
@@ -40143,7 +40143,7 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
       })
     );
   }
-  if (options.rounding_mode !== void 0 && (data.document_currency_code === null || data.document_currency_code === "JPY")) {
+  if (options.rounding_mode !== void 0 && (data.document_currency_code === null || data.document_currency_code === "JPY") && (data.tax_currency_code === null || data.tax_currency_code === "JPY")) {
     for (const sub of data.tax_subtotals) {
       if (sub.tax_rate_percent !== 10 && sub.tax_rate_percent !== 8) continue;
       if (sub.tax_amount === null) continue;
