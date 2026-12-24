@@ -65,17 +65,39 @@ try {
     });
   }
 
-  const toolName = String(event?.tool_name ?? event?.toolName ?? '');
-  const toolInput = event?.tool_input ?? event?.toolInput ?? {};
-  const targetPath = String(toolInput?.Path ?? toolInput?.path ?? toolInput?.file_path ?? '');
-  const editChunks = Array.isArray(toolInput?.Edits)
-    ? toolInput.Edits.map((e) => String(e?.Replacement ?? e?.replacement ?? ''))
-    : [];
+  const toolCall = event?.toolCall ?? event?.tool_call ?? null;
+  const toolName = String(toolCall?.name ?? event?.tool_name ?? event?.toolName ?? '');
+  const toolInput =
+    toolCall?.args ?? toolCall?.arguments ?? event?.tool_input ?? event?.toolInput ?? {};
+  const targetPath = String(
+    toolInput?.Path ??
+      toolInput?.path ??
+      toolInput?.file_path ??
+      toolInput?.TargetFile ??
+      toolInput?.AbsolutePath ??
+      toolInput?.FilePath ??
+      '',
+  );
+  const editChunks = [
+    ...(Array.isArray(toolInput?.Edits)
+      ? toolInput.Edits.map((e) => String(e?.Replacement ?? e?.replacement ?? ''))
+      : []),
+    ...(Array.isArray(toolInput?.ReplacementChunks)
+      ? toolInput.ReplacementChunks.map((e) => String(e?.ReplacementContent ?? ''))
+      : []),
+  ];
   const content = [
-    String(toolInput?.Replacement ?? toolInput?.Content ?? toolInput?.content ?? ''),
+    String(
+      toolInput?.Replacement ??
+        toolInput?.ReplacementContent ??
+        toolInput?.Content ??
+        toolInput?.CodeContent ??
+        toolInput?.content ??
+        '',
+    ),
     ...editChunks,
   ].join('\n');
-  const commandLine = String(toolInput?.CommandLine ?? toolInput?.command ?? '');
+  const commandLine = String(toolInput?.CommandLine ?? toolInput?.command ?? toolInput?.cmd ?? '');
 
   // 1. 保護対象への直接書込・変更検知
   const isWriteTool = /write|edit|replace|delete|remove|patch|move|rename/i.test(toolName);

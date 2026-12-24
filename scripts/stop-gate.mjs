@@ -53,8 +53,10 @@ try {
     });
   }
 
-  const retryCount = Number(event?.retry_count ?? event?.stop_retry_count ?? 0);
-  const stopHookActive = Boolean(event?.stop_hook_active);
+  const retryCount = Number(
+    event?.executionNum ?? event?.retry_count ?? event?.stop_retry_count ?? 0,
+  );
+  const stopHookActive = Boolean(event?.continuationActive ?? event?.stop_hook_active);
 
   // 無限ループ禁止（不正な retry_count / NaN も上限到達扱いで停止）
   if (stopHookActive || !Number.isFinite(retryCount) || retryCount >= MAX_STOP_RETRIES) {
@@ -67,8 +69,9 @@ try {
   // 独立実行証拠が渡されていない場合は「未検証の自己申告を合格扱いしない」旨を案内
   const hasIndependentFailures = Boolean(event?.unresolved_critical_failures);
   if (hasIndependentFailures) {
+    const decision = !isClaudeHost && event?.hookEventName === 'Stop' ? 'continue' : 'block';
     respond({
-      decision: 'block',
+      decision,
       reason:
         '[Takumi Loop] 未解決の重大な検証失敗が報告されています。takumi_verify_case または CLI (`pnpm cli verify-all`) で独立再検証を実施してください（自己申告ファイルは合格証拠になりません）。',
     });
