@@ -231,7 +231,11 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
 
   const lineBlocks = extractAllBlocks(cleaned, 'InvoiceLine');
   const invoiceLines: ParsedJpPintInvoiceLine[] = lineBlocks.map((block, idx) => {
-    const id = extractFirstText(block, 'ID') ?? `line-${idx + 1}`;
+    const lineHeader = block.replace(
+      /<(?:[a-zA-Z_][\w.-]*:)?(Item|ClassifiedTaxCategory|TaxScheme)\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?\1\s*>/g,
+      '',
+    );
+    const id = extractFirstText(lineHeader, 'ID') ?? `line-${idx + 1}`;
     const lineExtAmount = parseFiniteNumber(extractFirstText(block, 'LineExtensionAmount'));
     const catBlocks = extractAllBlocks(block, 'ClassifiedTaxCategory');
     const catBlock = catBlocks[0] ?? '';

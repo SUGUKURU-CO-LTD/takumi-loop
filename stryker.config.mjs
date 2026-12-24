@@ -5,6 +5,7 @@ export default {
   mutate: [
     'core/engine/status.ts',
     'core/adapters/jp-invoice.ts',
+    'core/adapters/jp-pint-xml.ts',
     'core/adapters/jp-issuer.ts',
   ],
   ignorePatterns: ['.isolated', 'reports', 'dist', 'coverage'],
