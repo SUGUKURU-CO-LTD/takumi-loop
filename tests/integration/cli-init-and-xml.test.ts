@@ -264,6 +264,22 @@ describe('CLI JP PINT XML verification & takumi init', () => {
 
       const batchMissing = runCli(['verify', '--profile', 'jp-invoice', '--batch', join(tmp, 'nope')]);
       expect(batchMissing.status).toBe(3);
+
+      // Source freshness monitor offline dry-run
+      const sourceCheck = spawnSync(
+        process.execPath,
+        [join(ROOT, 'scripts', 'check-sources.mjs'), '--offline-dry-run'],
+        { cwd: ROOT, encoding: 'utf8', timeout: 10000 },
+      );
+      expect(sourceCheck.status).toBe(0);
+      const sourceSummary = JSON.parse(sourceCheck.stdout) as {
+        mode: string;
+        unique_url_count: number;
+        network_requests: number;
+      };
+      expect(sourceSummary.mode).toBe('offline-dry-run');
+      expect(sourceSummary.network_requests).toBe(0);
+      expect(sourceSummary.unique_url_count).toBeGreaterThanOrEqual(7);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

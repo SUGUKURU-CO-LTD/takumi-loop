@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 12ファイル / 103テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 12ファイル / 106テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -18,7 +18,9 @@
 | Antigravity プラグイン厳格検証 | `agy plugin validate --strict .` | 実CLI | PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
 | 独立ベンチマーク（28×3 + 故障6） | `pnpm benchmark` | 自動実行 | PASS | 84評価完了、再現性差分0件、故障6件で誤合格0件（詳細: [benchmark.md](./benchmark.md)） |
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
-| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 5ファイル 2,297変異（1,436 killed / 2 timeout / 829 survived / 30 no cov / 0 error、**62.60%**、全5ファイル `logicNoCov = 0`、`sarif.ts` 追加済、詳細: [benchmark.md](./benchmark.md)） |
+| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 5ファイル 2,447変異（1,519 killed / 2 timeout / 894 survived / 32 no cov / 0 error、**62.16%**、全5ファイル `logicNoCov = 0`、UBL 2.1 互換拡張後、詳細: [benchmark.md](./benchmark.md)） |
+| OpenPeppol 公式 JP PINT サンプル XML ライブ検証 | 一時展開 (`resources.zip`) → `verifyJpPintInvoiceXml` | 実データ一時検証 | PASS | **9 / 9 件 `PASS`（exit `0`、`recognized_pint_jp_profile: true`、誤FAIL/誤ERROR 0件）**。一時展開ディレクトリ即削除・非同梱 |
+| 根拠URL鮮度監視（`scripts/check-sources.mjs`） | `pnpm check:sources` | オンライン監視 | PASS | 全13規則のユニークURL **17 / 17 件 HTTP `200`（`all_ok: true`、`failed_count: 0`）** |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
 | Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.3.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入・再同期（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |

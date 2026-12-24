@@ -30,9 +30,17 @@ export interface ParsedJpPintInvoiceLine {
   tax_rate_percent: number | null;
 }
 
+export interface ParsedJpPintAllowanceCharge {
+  charge_indicator: boolean;
+  amount: number | null;
+  tax_category_code: string | null;
+  tax_rate_percent: number | null;
+}
+
 export interface ParsedJpPintTaxSubtotal {
   taxable_amount: number | null;
   tax_amount: number | null;
+  currency_id: string | null;
   tax_category_code: string | null;
   tax_rate_percent: number | null;
 }
@@ -40,12 +48,16 @@ export interface ParsedJpPintTaxSubtotal {
 export interface ParsedJpPintXml {
   customization_id: string | null;
   detected_spec_version: JpPintSpecVersion | 'unknown';
+  recognized_pint_jp_profile: boolean;
+  document_currency_code: string | null;
+  tax_currency_code: string | null;
   issue_date: string | null;
   ibt_010_buyer_reference: string | null;
   ibt_010_count: number;
   ibt_011_project_reference: string | null;
   ibt_011_count: number;
   invoice_lines: ParsedJpPintInvoiceLine[];
+  document_allowance_charges: ParsedJpPintAllowanceCharge[];
   tax_subtotals: ParsedJpPintTaxSubtotal[];
 }
 
@@ -172,6 +184,17 @@ function extractFirstText(xml: string, elementName: string): string | null {
   return decodeXmlEntities(blocks[0]!.trim());
 }
 
+function extractFirstAttr(xml: string, elementName: string, attrName: string): string | null {
+  const re = new RegExp(`<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b([^<>]*?)>`);
+  const m = re.exec(xml);
+  if (!m) return null;
+  const attrs = m[1] ?? '';
+  const attrRe = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
+  const am = attrRe.exec(attrs);
+  if (!am) return null;
+  return decodeXmlEntities((am[1] ?? am[2] ?? '').trim());
+}
+
 function parseFiniteNumber(raw: string | null): number | null {
   if (raw === null || raw.trim() === '') return null;
   const n = Number(raw.trim());
@@ -183,6 +206,15 @@ function detectSpecVersion(customizationId: string | null): JpPintSpecVersion | 
   if (/1\.2(?:\.0)?\b|pint-jp.*1\.2/i.test(customizationId)) return '1.2.0';
   if (/1\.1(?:\.3)?\b|pint-jp.*1\.1/i.test(customizationId)) return '1.1.3';
   return 'unknown';
+}
+
+function isRecognizedPintJpProfile(
+  customizationId: string | null,
+  detectedSpecVersion: JpPintSpecVersion | 'unknown',
+): boolean {
+  if (detectedSpecVersion !== 'unknown') return true;
+  if (!customizationId) return false;
+  return /^urn:peppol:pint:(?:billing|selfbilling|nontaxinvoice)-1@jp-1/i.test(customizationId);
 }
 
 export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
@@ -237,7 +269,40 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
   }
 
   const customizationId = extractFirstText(cleaned, 'CustomizationID');
+  const detectedSpecVersion = detectSpecVersion(customizationId);
   const issueDate = extractFirstText(cleaned, 'IssueDate');
+
+  const docWithoutLines = cleaned.replace(
+    /<(?:[a-zA-Z_][\w.-]*:)?InvoiceLine\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?InvoiceLine\s*>/g,
+    '',
+  );
+  const documentCurrencyCode = extractFirstText(docWithoutLines, 'DocumentCurrencyCode');
+  const taxCurrencyCode = extractFirstText(docWithoutLines, 'TaxCurrencyCode');
+
+  const allowanceChargeBlocks = extractAllBlocks(docWithoutLines, 'AllowanceCharge');
+  const documentAllowanceCharges: ParsedJpPintAllowanceCharge[] = allowanceChargeBlocks.map(
+    (acBlock) => {
+      const chargeIndRaw = extractFirstText(acBlock, 'ChargeIndicator');
+      const chargeIndicator = chargeIndRaw?.toLowerCase() === 'true';
+      const amount = parseFiniteNumber(extractFirstText(acBlock, 'Amount'));
+      const catBlocks = extractAllBlocks(acBlock, 'TaxCategory');
+      const catBlock = catBlocks[0] ?? '';
+      const catHeader = catBlock.replace(
+        /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
+        '',
+      );
+      const taxCategoryCode = catHeader ? extractFirstText(catHeader, 'ID') : null;
+      const taxRatePercent = catBlock
+        ? parseFiniteNumber(extractFirstText(catBlock, 'Percent'))
+        : null;
+      return {
+        charge_indicator: chargeIndicator,
+        amount,
+        tax_category_code: taxCategoryCode,
+        tax_rate_percent: taxRatePercent,
+      };
+    },
+  );
 
   const buyerRefBlocks = extractAllBlocks(cleaned, 'BuyerReference');
   const ibt010Val = buyerRefBlocks.length > 0 ? decodeXmlEntities(buyerRefBlocks[0]!.trim()) : null;
@@ -284,6 +349,7 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
       taxSubtotals.push({
         taxable_amount: parseFiniteNumber(extractFirstText(subBlock, 'TaxableAmount')),
         tax_amount: parseFiniteNumber(extractFirstText(subBlock, 'TaxAmount')),
+        currency_id: extractFirstAttr(subBlock, 'TaxAmount', 'currencyID'),
         tax_category_code: catHeader ? extractFirstText(catHeader, 'ID') : null,
         tax_rate_percent: catBlock ? parseFiniteNumber(extractFirstText(catBlock, 'Percent')) : null,
       });
@@ -294,13 +360,17 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
     ok: true,
     data: {
       customization_id: customizationId,
-      detected_spec_version: detectSpecVersion(customizationId),
+      detected_spec_version: detectedSpecVersion,
+      recognized_pint_jp_profile: isRecognizedPintJpProfile(customizationId, detectedSpecVersion),
+      document_currency_code: documentCurrencyCode,
+      tax_currency_code: taxCurrencyCode,
       issue_date: issueDate,
       ibt_010_buyer_reference: ibt010Val,
       ibt_010_count: buyerRefBlocks.length,
       ibt_011_project_reference: ibt011Val,
       ibt_011_count: projectRefBlocks.length,
       invoice_lines: invoiceLines,
+      document_allowance_charges: documentAllowanceCharges,
       tax_subtotals: taxSubtotals,
     },
   };
@@ -377,21 +447,48 @@ export function verifyJpPintInvoiceXml(
   }
 
   // 3. INV-02: Tax-rate-level rounding check (when caller specifies rounding_mode).
-  if (options.rounding_mode !== undefined) {
+  if (
+    options.rounding_mode !== undefined &&
+    (data.document_currency_code === null || data.document_currency_code === 'JPY')
+  ) {
     for (const sub of data.tax_subtotals) {
       if (sub.tax_rate_percent !== 10 && sub.tax_rate_percent !== 8) continue;
       if (sub.tax_amount === null) continue;
+      if (sub.currency_id !== null && sub.currency_id !== 'JPY') continue;
       const matchingLines = data.invoice_lines
         .filter((l) => l.tax_rate_percent === sub.tax_rate_percent && l.line_extension_amount !== null)
         .map((l) => l.line_extension_amount!);
       if (matchingLines.length === 0) continue;
+
+      const rateAllowanceDelta = data.document_allowance_charges
+        .filter(
+          (ac) =>
+            ac.tax_rate_percent === sub.tax_rate_percent &&
+            ac.amount !== null &&
+            (sub.tax_category_code === null ||
+              ac.tax_category_code === null ||
+              ac.tax_category_code === sub.tax_category_code),
+        )
+        .reduce((sum, ac) => sum + (ac.charge_indicator ? ac.amount! : -ac.amount!), 0);
+
+      const netTaxableBase =
+        matchingLines.reduce((sum, v) => sum + v, 0) + rateAllowanceDelta;
+
+      if (
+        matchingLines.some((v) => v < 0) ||
+        sub.tax_amount < 0 ||
+        netTaxableBase < 0
+      ) {
+        continue;
+      }
+
       results.push(
         evaluateInvoiceTaxRounding({
           case_id: `xml-rounding-${sub.tax_rate_percent}`,
           label: `税率 ${sub.tax_rate_percent}% 端数処理`,
           tax_rate_percent: sub.tax_rate_percent,
           configured_rounding_mode: options.rounding_mode,
-          line_amounts_excl_tax: matchingLines,
+          line_amounts_excl_tax: rateAllowanceDelta === 0 ? matchingLines : [netTaxableBase],
           observed_tax_amount_yen: sub.tax_amount,
           data_as_of: dataAsOf,
         }),

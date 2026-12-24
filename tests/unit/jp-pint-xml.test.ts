@@ -344,4 +344,109 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
     expect(mismatch.ok).toBe(false);
     if (!mismatch.ok) expect(mismatch.error_code).toBe('XML_MALFORMED');
   });
+
+  it('supports OpenPeppol UBL 2.1 document-level AllowanceCharge, @jp-1 profile detection, and flags mismatched tax', () => {
+    const xml = loadFixture('doc-allowance-charge-pass.xml');
+    const passRes = verifyJpPintInvoiceXml(xml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      rounding_mode: 'round_half_up',
+    });
+    expect(passRes.overall_status).toBe('PASS');
+    expect(passRes.exit_code).toBe(0);
+    expect(passRes.parsed_summary?.detected_spec_version).toBe('unknown');
+    expect(passRes.parsed_summary?.recognized_pint_jp_profile).toBe(true);
+    expect(passRes.parsed_summary?.document_currency_code).toBe('JPY');
+    expect(passRes.parsed_summary?.document_allowance_charges).toHaveLength(2);
+    expect(passRes.parsed_summary?.document_allowance_charges[0]).toEqual({
+      charge_indicator: false,
+      amount: 179,
+      tax_category_code: 'S',
+      tax_rate_percent: 10,
+    });
+    expect(passRes.parsed_summary?.document_allowance_charges[1]).toEqual({
+      charge_indicator: true,
+      amount: 7679,
+      tax_category_code: 'S',
+      tax_rate_percent: 10,
+    });
+    expect(passRes.parsed_summary?.tax_subtotals[0]?.currency_id).toBe('JPY');
+    expect(passRes.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING' && r.status === 'PASS')).toBe(
+      true,
+    );
+
+    const wrongTax = xml.replaceAll(
+      '<cbc:TaxAmount currencyID="JPY">26000</cbc:TaxAmount>',
+      '<cbc:TaxAmount currencyID="JPY">25250</cbc:TaxAmount>',
+    );
+    const failRes = verifyJpPintInvoiceXml(wrongTax, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      rounding_mode: 'round_half_up',
+    });
+    expect(failRes.overall_status).toBe('FAIL');
+    expect(failRes.exit_code).toBe(1);
+    expect(failRes.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING' && r.status === 'FAIL')).toBe(
+      true,
+    );
+  });
+
+  it('skips JPY rounding mismatch on foreign-currency TaxCurrencyCode and negative return/credit invoices', () => {
+    const fxRes = verifyJpPintInvoiceXml(loadFixture('foreign-currency-tax-acct-pass.xml'), {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      rounding_mode: 'round_half_up',
+    });
+    expect(fxRes.overall_status).toBe('PASS');
+    expect(fxRes.exit_code).toBe(0);
+    expect(fxRes.parsed_summary?.recognized_pint_jp_profile).toBe(true);
+    expect(fxRes.parsed_summary?.document_currency_code).toBe('EUR');
+    expect(fxRes.parsed_summary?.tax_currency_code).toBe('JPY');
+    expect(fxRes.parsed_summary?.tax_subtotals[0]?.currency_id).toBe('EUR');
+    expect(fxRes.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING')).toBe(false);
+
+    const retRes = verifyJpPintInvoiceXml(loadFixture('return-negative-amount-pass.xml'), {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      rounding_mode: 'round_half_up',
+    });
+    expect(retRes.overall_status).toBe('PASS');
+    expect(retRes.exit_code).toBe(0);
+    expect(retRes.parsed_summary?.recognized_pint_jp_profile).toBe(true);
+    expect(retRes.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING')).toBe(false);
+  });
+
+  it('does not leak line-level AllowanceCharge into document_allowance_charges and recognizes selfbilling/nontaxinvoice profiles', () => {
+    const xml = `
+      <Invoice>
+        <cbc:CustomizationID>urn:peppol:pint:selfbilling-1@jp-1</cbc:CustomizationID>
+        <cbc:DocumentCurrencyCode>JPY</cbc:DocumentCurrencyCode>
+        <cac:InvoiceLine>
+          <cbc:ID>1</cbc:ID>
+          <cbc:LineExtensionAmount>1000</cbc:LineExtensionAmount>
+          <cac:AllowanceCharge>
+            <cbc:ChargeIndicator>false</cbc:ChargeIndicator>
+            <cbc:Amount currencyID="JPY">100</cbc:Amount>
+          </cac:AllowanceCharge>
+          <cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>10</cbc:Percent></cac:ClassifiedTaxCategory>
+        </cac:InvoiceLine>
+        <cac:TaxTotal>
+          <cac:TaxSubtotal>
+            <cbc:TaxAmount currencyID="JPY">100</cbc:TaxAmount>
+            <cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>10</cbc:Percent></cac:TaxCategory>
+          </cac:TaxSubtotal>
+        </cac:TaxTotal>
+      </Invoice>
+    `;
+    const parsed = parseJpPintInvoiceXml(xml);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.recognized_pint_jp_profile).toBe(true);
+      expect(parsed.data.document_allowance_charges).toHaveLength(0);
+    }
+
+    const custom = parseJpPintInvoiceXml(
+      '<Invoice><cbc:CustomizationID>urn:example:non-pint</cbc:CustomizationID></Invoice>',
+    );
+    expect(custom.ok).toBe(true);
+    if (custom.ok) {
+      expect(custom.data.recognized_pint_jp_profile).toBe(false);
+    }
+  });
 });
