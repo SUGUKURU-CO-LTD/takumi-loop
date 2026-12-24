@@ -43,7 +43,7 @@ node dist/core/cli.js init --host github-actions --dry-run
 
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.0
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.1
   with:
     profile: jp-invoice
     input: examples/jp-invoice/xml/geps-valid.xml
@@ -90,6 +90,6 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 
 | ホスト | 状態 | 備考 |
 |---|---|---|
-| Google Antigravity（CLI + Electron チャットUI） | **PASS**（Hooks実発火のみ `UNVERIFIED`） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK |
-| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #5 `51526989771` & `main` `51527326033`） | `macos-latest`（24s）/ `ubuntu-latest`（41s）/ `windows-latest`（1m38s）全3 OS 合格 |
+| Google Antigravity（CLI + Electron チャットUI） | **PASS**（GUI・CLI 1.5.9 ネイティブ Hooks Round-2 確認済 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK / Hooks 3種実発火（※`overwriteResult` 直接注入は CLI v1.5.22+ / App v2.38.0+） |
+| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（`v0.2.1` PR #12 `51555122565` & `main` `51555397385`） | `macos-latest`（25s）/ `ubuntu-latest`（43s）/ `windows-latest`（1m6s）全3 OS 合格 |
 | Claude Code / Codex / Cursor | **`UNVERIFIED`**（Cursor `3.34.8` CLI 存在確認済） | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |

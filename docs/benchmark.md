@@ -57,20 +57,20 @@
 
 ### 3-2. StrykerJS 実測（`pnpm mutate:stryker` / v10.2.0）
 
-対象4ファイル（合計 **2,068 mutants**、実行時間 2分40秒、runtime errors 0、全4ファイル `logicNoCov = 0` — `core/adapters/jp-pint-xml.ts` 追加およびネスト `<ID>` 誤取得バグ修正後）:
+対象4ファイル（合計 **2,106 mutants**、実行時間 3分17秒、runtime errors 0、全4ファイル `logicNoCov = 0` — `v0.2.1` HEAD `0f6715d`、PR #11 `<TaxScheme>` 除外修正後）:
 
 | ファイル | total score | covered score | killed | timeout | survived | no cov | errors | 備考 |
 |---|---|---|---|---|---|---|---|---|
 | `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 0 | 3 | 0 | 0 | 生存3件は構造上の等価変異（`logicNoCov` = 0） |
 | `core/adapters/jp-invoice.ts` | **61.36%** | 62.31% | 405 | 0 | 245 | 10 | 0 | `logicNoCov` = 0（表示文字列/構造体185件 + 論理60件） |
-| `core/adapters/jp-pint-xml.ts` | **65.66%** | 66.76% | 237 | 2 | 119 | 6 | 0 | `logicNoCov` = 0（表示文字列/構造体41件 + 論理78件、`timeout` 2件は `extractAllBlocks` の正規表現空文字化による無害ループで検出扱い） |
+| `core/adapters/jp-pint-xml.ts` | **66.67%** | 67.68% | 266 | 2 | 128 | 6 | 0 | `logicNoCov` = 0（表示文字列/構造体42件 + 論理86件、`timeout` 2件は `extractAllBlocks` の正規表現空文字化による無害ループで検出扱い） |
 | `core/adapters/jp-issuer.ts` | **55.43%** | 56.26% | 526 | 0 | 409 | 14 | 0 | `logicNoCov` = 0（表示文字列/構造体293件 + 論理116件） |
-| **All files** | **61.03%** | **61.92%** | **1,260** | **2** | **776** | **30** | **0** | 前回3ファイル基準（59.86% / 1,020 of 1,704 killed）に XML パーサーを追加しつつ **+1.17pt**（`logicNoCov = 0` 維持） |
+| **All files** | **61.30%** | **62.19%** | **1,289** | **2** | **785** | **30** | **0** | 前回3ファイル基準（59.86% / 1,020 of 1,704 killed）に XML パーサー＋PR #11 修正を追加しつつ **+1.44pt**（`logicNoCov = 0` 維持） |
 
 - 注意: ミューテーションスコア単独で製品の正しさを判断しない。生存変異の内訳（表示用日本語メッセージ等の `StringLiteral` / `ObjectLiteral` / `ArrayDeclaration`）は `reports/stryker-mutation-report.json` に全件保存済み。
-  - 今回の拡張で `jp-pint-xml.ts` 初回計測時に `logicNoCov = 27`（数値文字参照 `&#x...;`/`&#...;`、`<InvoiceLine><cbc:ID>` 欠落時の `line-${idx+1}` フォールバック、軽減税率8%集計）を検出し、追加ユニットテストにより **`<InvoiceLine><cbc:ID>` 欠落時にネストされた `<ClassifiedTaxCategory><cbc:ID>S</cbc:ID>` を誤取得する実バグ** を発見・修正・回帰テスト化した（全4ファイルで `logicNoCov = 0` を達成）。
+  - 今回の拡張で `jp-pint-xml.ts` 初回計測時に `logicNoCov = 27`（数値文字参照 `&#x...;`/`&#...;`、`<InvoiceLine><cbc:ID>` 欠落時の `line-${idx+1}` フォールバック、軽減税率8%集計）を検出し、追加ユニットテストにより **`<InvoiceLine><cbc:ID>` 欠落時にネストされた `<ClassifiedTaxCategory><cbc:ID>S</cbc:ID>` を誤取得する実バグ**（PR #10）と、監査で発見した **`<TaxScheme><cbc:ID>VAT</cbc:ID>` 漏洩バグ**（PR #11）を修正・回帰テスト化した（全4ファイルで `logicNoCov = 0` を達成）。
   - `jp-invoice.ts` 生存245件 = 論理系60件 + 表示文字列/構造体185件（`no cov` 10件はすべて表示文字列/構造体、`logicNoCov = 0`）
-  - `jp-pint-xml.ts` 生存119件 = 論理系78件 + 表示文字列/構造体41件（`no cov` 6件はすべて表示文字列/構造体、`logicNoCov = 0`、`timeout` 2件は 142–143行の正規表現空文字変異）
+  - `jp-pint-xml.ts` 生存128件 = 論理系86件 + 表示文字列/構造体42件（`no cov` 6件はすべて表示文字列/構造体、`logicNoCov = 0`、`timeout` 2件は 142–143行の正規表現空文字変異）
   - `jp-issuer.ts` 生存409件 = 論理系116件 + 表示文字列/構造体293件（`no cov` 14件はすべて表示文字列/構造体、`logicNoCov = 0`）
   - `status.ts` 生存3件 = すべて構造上の等価変異（`counts.error` 符号反転、および `counts.not_applicable > 0` 簡約）
 
