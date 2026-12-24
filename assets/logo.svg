@@ -1,8 +1,66 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Takumi Loop">
-  <rect x="12" y="12" width="104" height="104" rx="24" fill="#0F172A"/>
-  <rect x="15" y="15" width="98" height="98" rx="21" fill="none" stroke="#334155" stroke-width="2.5"/>
-  <path d="M36 44H92V88H36V44Z" fill="none" stroke="#E2E8F0" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M48 66L59 77L81 55" fill="none" stroke="#22C55E" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M36 32H68" stroke="#60A5FA" stroke-width="5" stroke-linecap="round"/>
-  <circle cx="88" cy="32" r="4.5" fill="#F59E0B"/>
+  <defs>
+    <linearGradient id="tl-bg" x1="12" y1="10" x2="116" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131B2E"/>
+      <stop offset="52%" stop-color="#090D18"/>
+      <stop offset="100%" stop-color="#04060C"/>
+    </linearGradient>
+    <radialGradient id="tl-aurora-top" cx="30" cy="22" r="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.27"/>
+      <stop offset="52%" stop-color="#6366F1" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#04060C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tl-aurora-bot" cx="98" cy="104" r="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#04060C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tl-rim" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.44"/>
+      <stop offset="50%" stop-color="#94A3B8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="tl-hex" x1="32" y1="94" x2="86" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#E0F2FE"/>
+    </linearGradient>
+    <linearGradient id="tl-check" x1="48" y1="76" x2="95" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="45%" stop-color="#10B981"/>
+      <stop offset="88%" stop-color="#6EE7B7"/>
+      <stop offset="100%" stop-color="#ECFDF5"/>
+    </linearGradient>
+    <clipPath id="tl-plate-clip">
+      <rect x="12" y="12" width="104" height="104" rx="24"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer hairline for crisp contrast on light themes -->
+  <rect x="11.5" y="11.5" width="105" height="105" rx="24.5" fill="none" stroke="#0F172A" stroke-opacity="0.45" stroke-width="1"/>
+
+  <!-- Obsidian liquid-glass squircle plate -->
+  <rect x="12" y="12" width="104" height="104" rx="24" fill="url(#tl-bg)"/>
+  <g clip-path="url(#tl-plate-clip)">
+    <rect x="12" y="12" width="104" height="104" fill="url(#tl-aurora-top)"/>
+    <rect x="12" y="12" width="104" height="104" fill="url(#tl-aurora-bot)"/>
+    <!-- Subtle architectural precision micro-grid -->
+    <path d="M38 12V116M64 12V116M90 12V116M12 38H116M12 64H116M12 90H116" stroke="#F8FAFC" stroke-opacity="0.055" stroke-width="0.9"/>
+  </g>
+
+  <!-- Inner specular glass rim & top edge reflection -->
+  <rect x="12.75" y="12.75" width="102.5" height="102.5" rx="23.25" fill="none" stroke="url(#tl-rim)" stroke-width="1.5"/>
+  <path d="M38 12.75H90" stroke="#FFFFFF" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round"/>
+
+  <!-- Inner precision Kumiko hex echo -->
+  <polygon points="64,39 83.5,50.25 83.5,72.75 64,84 44.5,72.75 44.5,50.25" fill="#FFFFFF" fill-opacity="0.02" stroke="#94A3B8" stroke-opacity="0.15" stroke-width="1" stroke-linejoin="round"/>
+
+  <!-- Hex-Seal ("匠") prism loop with ambient glow & terminal jewel node -->
+  <path d="M77.5 34.5 L67.5 28.7 A7 7 0 0 0 60.5 28.7 L37.5 42 A7 7 0 0 0 34 48.1 V74.9 A7 7 0 0 0 37.5 81 L60.5 94.3 A7 7 0 0 0 67.5 94.3 L90.5 81 A7 7 0 0 0 94 74.9 V58.5" fill="none" stroke="url(#tl-hex)" stroke-opacity="0.20" stroke-width="13.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M77.5 34.5 L67.5 28.7 A7 7 0 0 0 60.5 28.7 L37.5 42 A7 7 0 0 0 34 48.1 V74.9 A7 7 0 0 0 37.5 81 L60.5 94.3 A7 7 0 0 0 67.5 94.3 L90.5 81 A7 7 0 0 0 94 74.9 V58.5" fill="none" stroke="url(#tl-hex)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="77.5" cy="34.5" r="2.2" fill="#FFFFFF"/>
+
+  <!-- Luminous deterministic checkmark breaking through the open hex gate -->
+  <path d="M48 64L59.5 75.5L94.5 40.5" fill="none" stroke="#10B981" stroke-opacity="0.22" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 64L59.5 75.5L94.5 40.5" fill="none" stroke="url(#tl-check)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48.5 63.5L59.5 74.5L94 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
