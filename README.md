@@ -25,10 +25,13 @@ agy plugin validate --strict .
 pnpm cli verify --case inv01-gecs-with-geps-fail
 pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
 
-# Run domain-specific mutation tests, StrykerJS, and 28×3 benchmark
+# Run domain-specific mutation tests, StrykerJS, benchmarks, and full gate
 pnpm mutate:domain
 pnpm mutate:stryker
 pnpm benchmark
+pnpm benchmark:effort
+pnpm verify:all
+npm pack --dry-run
 ```
 
 ## Local Installation (Test Profile Only)
@@ -52,10 +55,12 @@ agy plugin disable takumi-loop
 - `skills/` — `/takumi-check`, `/jp-invoice`
 - `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)
 - `evaluator/` — Separated benchmark runner (`run-benchmark.ts`), standalone Method A / Method B evaluators, and 28-case unseen evaluation suite (`unseen/cases-v1.ts`; never imported by `core/`, `server/`, or `plugin.json`)
-- Verified primary-source NTA `2026-11-30` `zenken` CSV evidence (ADR-0003): `1,030` `latest='1'` rows with `expireDate > 2026-11-30` across `j_all_20261130.csv` (`32/7,975`) and `h_all_20261130_001.csv` (`998/496,431`), confirming the real defect in `mcp-houjin-bangou` (`fd5775f7`) with zero entity PII stored.
+- Verified primary-source NTA `2026-11-30` `zenken` CSV evidence (ADR-0003 / ADR-0005): `1,030` `latest='1'` rows with `expireDate > 2026-11-30` and `309` rows with `registrationDate > 2026-11-30` across `j_all_20261130.csv` (`7,975` rows) and `h_all_20261130_001.csv` (`496,431` rows), zero entity PII stored. Upstream fixes merged in `mcp-houjin-bangou` [PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) (`214c7e5`) and [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189) (`9aec104`, Option C non-breaking notices), both 4/4 CI `SUCCESS`.
+- 3-OS GitHub Actions CI matrix (`macos-latest`, `ubuntu-latest`, `windows-latest`) green; Windows `agy plugin disable` → `enable` → `validate --strict` verified; `RULE_SET_VERSION = 1.3.0` (13 rules / 22 synthetic demo cases: `inv01-*`, `inv02-*`, `inv03-*`, `inv04-*`, `issuer-*`).
 
 ## Documentation
 
+- Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)
 - Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)
 - Architecture: [docs/architecture.md](./docs/architecture.md)
@@ -68,4 +73,4 @@ agy plugin disable takumi-loop
 
 ## License
 
-Apache-2.0
+[Apache-2.0](./LICENSE)

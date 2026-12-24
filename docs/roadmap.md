@@ -9,16 +9,16 @@
 - Antigravity Hooks（`PreToolUse` / `PostToolUse` / `Stop`）
 - 隔離 `mcp-houjin-bangou` (`fd5775f7`) 読み取り専用6ファイルプローブ
 - **国税庁 2026-11-30 月末全件CSV 実測（ADR-0003）**: 将来失効行計1,030件（`j_all`: 32 / `h_all_001`: 998）を一次確認し、`JP-ISSUER-03-FUTURE-EXPIRE` を v1.1.0 `approved` へ昇格、実不具合1原因を独立再現。修正PR [mcp-houjin-bangou#188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) は **4/4 CI 合格の上 `MERGED`**。
-- **PR #1〜#3 マージ済（`main` = `096af6f`）**: `JP-ISSUER-07-FUTURE-REG`（v1.3.0 / ADR-0005）、クロスホスト Hooks / CLI 回帰テスト、スキル説明書・チェックリスト同期
-- **GitHub Actions CI 実機 PASS**: PR #3（Run `51524152267`, 46s）・`main` push（Run `51524314973`, 43s）で全ステップ合格
-- **クロスホスト対応強化**: Hooks 3本の `TAKUMI_HOOK_HOST=claude` / `--host=claude` 変換対応、`tests/integration/cli-cross-host.test.ts`（`--preserve-symlinks` MCP 起動・CLI `verify-all`/NDJSON 検証）、`pnpm verify:all` 追加、Windows `agy plugin disable` → `enable` → `validate --strict` 実機確認
-- **28×3独立ベンチマーク・6故障試験・ドメイン変異7種・3ファイル StrykerJS 境界補強**: 1,704変異 / **59.86%**（1,020 killed / 論理生存計-72件 / `logicNoCov = 0`）
+- **PR #1〜#5 マージ済（`main` = `ff94cd9`）**: `JP-ISSUER-07-FUTURE-REG`（v1.3.0 / ADR-0005）、クロスホスト Hooks / CLI 回帰テスト、スキル説明書・チェックリスト同期、StrykerJS 境界補強（59.86%）、3-OS CI マトリクス、構造工数比較ベースライン（`pnpm benchmark:effort`）
+- **GitHub Actions 3-OS CI 実機 PASS**: PR #5 Run `51526989771`（`macos-latest` 24s / `ubuntu-latest` 41s / `windows-latest` 1m38s）および `main` `51527326033` 全3 OS 合格
+- **`mcp-houjin-bangou` 上流反映完了**: PR #188（`214c7e5` 実不具合修正）および Option C PR #189（`9aec104` 非破壊将来日付注記）がともに **4/4 CI 合格の上 `MERGED`**
+- **配布パッケージング整備**: Apache-2.0 `LICENSE`、`CHANGELOG.md`、`package.json` `"files"` 許可リスト（`npm pack --dry-run` 隔離確認）
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **ネイティブ Hooks 実発火確認（U3）**: 別エージェントセッションで `PreToolUse` / `PostToolUse` / `Stop` の実発火ログを確認（[verification-log.md](./verification-log.md)）。
 2. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
-3. **`mcp-houjin-bangou` PR #189 レビュー・マージ**: Option C（非破壊の将来登録・失効・取消予定日注記）PR https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 を人間レビュー後にマージ（案A破壊的新ステータスへの移行要否は別途判断）。
-4. **他ホスト UI 実機接続試験（U5）**: 3-OS CI マトリクス（`ubuntu-latest` / `macos-latest` / `windows-latest`）に加え、Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
+3. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI は合格済。macOS native `agy` GUI および Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
+4. **`v0.1.0` タグ／GitHub Release 発行判断**: 内部パイロット公開準備完了（外部公開・Marketplace は引き続き見送り）。
 
 ## 見送り項目（初期範囲外）
 Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace申請、課金機能。

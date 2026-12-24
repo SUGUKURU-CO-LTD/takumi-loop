@@ -102,6 +102,22 @@ describe('Rules registry metadata & source separation', () => {
     };
     expect(computeRuleSha256(tamperedId)).not.toBe(_origHash);
   });
+
+  it('defines an explicit package.json files allowlist excluding evaluator, .isolated, tests, and reports', () => {
+    const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
+      files?: string[];
+    };
+    expect(Array.isArray(pkg.files)).toBe(true);
+    const files = pkg.files ?? [];
+    expect(files.length).toBeGreaterThan(0);
+    expect(files).toContain('dist');
+    expect(files).toContain('plugin.json');
+    expect(files).toContain('LICENSE');
+    expect(files).not.toContain('evaluator');
+    expect(files).not.toContain('.isolated');
+    expect(files).not.toContain('tests');
+    expect(files).not.toContain('reports');
+  });
 });
 
 describe('Status precedence & exit codes', () => {

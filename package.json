@@ -8,6 +8,21 @@
     "url": "https://github.com/SUGUKURU-CO-LTD"
   },
   "type": "module",
+  "files": [
+    "dist",
+    "plugin.json",
+    "mcp_config.json",
+    "hooks.json",
+    "assets",
+    "rules",
+    "agents",
+    "skills",
+    "scripts",
+    "README.md",
+    "README.ja.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
   "bin": {
     "takumi": "./dist/core/cli.js"
   },

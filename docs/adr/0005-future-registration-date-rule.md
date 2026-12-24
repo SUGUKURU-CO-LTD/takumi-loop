@@ -28,4 +28,10 @@ ADR-0003 で行った国税庁 `2026-11-30` 月末全件CSV実測（一時展開
 ## 未検証・対象外
 
 - 残り4分割法人CSV・個人CSVの将来登録予定件数の集計。
-- `SUGUKURU-CO-LTD/mcp-houjin-bangou` のインターフェース契約（v1.9 → v2.0）改訂可否判断および実装PR。
+- `SUGUKURU-CO-LTD/mcp-houjin-bangou` における破壊的新ステータス（案A / v2.0）への将来移行判断。
+
+## 追記（2026-12-24 適用実績）
+
+- `SUGUKURU-CO-LTD/mcp-houjin-bangou` において Option C（`warn_compatible` 相当の非破壊注記）を採用し、[PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)（`9aec104`、4/4 CI `SUCCESS`）にて `main` へマージ完了。
+- `lookup_invoice_issuer` および `verify_counterparty`（3経路すべて）で、`OutputSchema` `.strict()`・`status`・`overall_status` を変更せずに将来登録予定日・失効予定日・取消予定日を明示する。
+- 他リポジトリ向けの汎用既定値としては、引き続き `JP-ISSUER-07-FUTURE-REG` の `future_registration_policy = 'undecided'`（`REVIEW`）を維持する。

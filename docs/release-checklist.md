@@ -13,15 +13,16 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト（80件） | `pnpm test` | ☑ PASS | 8ファイル / 80テスト全件合格（2026-12-24 確認済） |
+| T4 | 全自動テスト（81件） | `pnpm test` | ☑ PASS | 8ファイル / 81テスト全件合格（2026-12-24 確認済・`package.json` `files` 隔離テスト含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | 2026-12-24 再実行確認済（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` 除外確認済 |
 | T8 | MCP 5ケース実機実行（S1b） | `takumi_verify_case` 5ケース（`FAIL` / `PASS` / `REVIEW` / `ERROR` / `FAIL`） | ☑ PASS | 全期待ステータス一致・一意実行ID（`verification-log.md`） |
 | T9 | 隔離リポジトリ無変更 | `git -C .isolated/mcp-houjin-bangou status --short` が空 | ☑ PASS | 差分0確認済（2026-12-24） |
 | T10 | 統合ゲート一括検証 | `pnpm verify:all`（typecheck / lint / build / test / benchmark / mutate:domain） | ☑ PASS | `benchmark` 84件・再現差0・故障誤合格0 / `mutate:domain` 7/7 killed + 1 equivalent（2026-12-24 確認済） |
-| T11 | GitHub Actions CI（3-OS 実ランナー） | `.github/workflows/ci.yml`（`ubuntu-latest` / `macos-latest` / `windows-latest`） | ☑ `ubuntu` PASS（3-OS 検証中） | Run `51524152267` / `51524314973` / `51525896695` 合格。3-OS マトリクスを PR #5 で検証 |
+| T11 | GitHub Actions CI（3-OS 実ランナー） | `.github/workflows/ci.yml`（`ubuntu-latest` / `macos-latest` / `windows-latest`） | ☑ PASS | PR #5 Run `51526989771`（`macos` 24s / `ubuntu` 41s / `windows` 1m38s）および `main` `51527326033` 全3 OS 合格 |
 | T12 | 構造工数比較ベンチマーク | `pnpm benchmark:effort` | ☑ PASS | `evaluator/run-effort-comparison.ts`（反映面 0 vs 4 / 欠陥 10 vs 12 / `REVIEW` 0 vs 4。人間時間は `UNVERIFIED`） |
+| T13 | 配布パッケージ隔離・ライセンス | `npm pack --dry-run` / `LICENSE` / `CHANGELOG.md` | ☑ PASS | Apache-2.0 原文配置・`"files"` 許可リストで `evaluator/` `.isolated/` `tests/` `reports/` `計画書` を完全除外 |
 
 ---
 
@@ -34,7 +35,7 @@
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
 | G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop で PR #1 / PR #2 マージ済、`main` 直接 push 禁止） |
 | G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
-| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`** / PR #189（Option C 非破壊注記）**`OPEN`・人間レビュー待ち**（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189） |
+| G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`**（`214c7e5`）& PR #189 **`MERGED`**（`9aec104`、Option C 非破壊注記・4/4 CI `SUCCESS`） |
 
 ---
 
@@ -46,7 +47,7 @@
 | U2 | カード上の「修正例を比較」ボタン操作による `FAIL → PASS` 遷移確認 | ☑ PASS（2026-12-24 人間目視確認済） |
 | U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | ⏳ 未確認（`UNVERIFIED`） |
 | U4 | 人間による工数タイムトライアル（[time-trial-protocol.md](./time-trial-protocol.md)）実施と D10 判定記録 | ⏳ 未実施 |
-| U5 | 公開先 OS（Windows / macOS）での新規プロファイル導入・アンインストール／無効化手順の実測 | Windows実測済（`disable` → `enable` → `validate --strict` PASS）/ macOS未確認 |
+| U5 | 公開先 OS（Windows / macOS）での導入・無効化・CI検証 | 3-OS CI（`macos` / `ubuntu` / `windows`）PASS、Windows `disable` → `enable` → `validate --strict` PASS（macOS native `agy` GUI・他ホスト GUI は `UNVERIFIED`） |
 
 ---
 
