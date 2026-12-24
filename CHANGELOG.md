@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Added `docs/technical-decision.md` (D10 limited-continuation verdict with exact verified evidence and unverified disclosures).
   - Added `docs/demo-draft.md` (internal S9 script, citations 公1–公9, misinterpretation-prevention notices, 4 customer interview questions).
 
+### Changed
+- Bumped `package.json` and `plugin.json` versions from `0.1.0` to `0.2.0`.
+- Expanded StrykerJS (`stryker.config.mjs`) from 3 to 4 files (`core/adapters/jp-pint-xml.ts` added): **2,068 mutants**, **61.03%** total (`61.92%` covered), `1,260` killed, `2` benign regex-empty timeouts, `776` survived, `30` no cov, `0` runtime errors, **`logicNoCov = 0`** across all 4 files.
+
+### Fixed
+- **`core/adapters/jp-pint-xml.ts` nested `<cbc:ID>` fallback bug** (caught via StrykerJS 4-file expansion): when `<cac:InvoiceLine>` omitted `<cbc:ID>`, `extractFirstText(block, 'ID')` matched nested `<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID>` instead of falling back to `line-1` / `line-2`. Stripped `<Item>`, `<ClassifiedTaxCategory>`, and `<TaxScheme>` before extracting the line ID, and added a unit regression test covering numeric XML entities (`&#x...;`/`&#...;`), boundary code points, line ID fallback, and 8% reduced-rate rounding (suite now **10 files / 94 tests PASS**).
+
+### Note
+- Live dogfooding of `./.github/actions/takumi-verify` inside `.github/workflows/ci.yml` is deferred to a separate human-applied CI PR because the installed `takumi-loop` `PreToolUse` hook guards `.github/workflows/` against unapproved automated edits.
+
 ## [0.1.0] - 2026-12-24
 
 Initial release candidate for internal pilot use by SUGUKURU Co., Ltd. (`RULE_SET_VERSION = 1.3.0`).

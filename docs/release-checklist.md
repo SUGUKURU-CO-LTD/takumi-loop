@@ -1,6 +1,6 @@
 # 公開前チェックリスト（Release Checklist）
 
-- **対象**: `takumi-loop` v0.1.0（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース）
+- **対象**: `takumi-loop` v0.2.0（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース）
 - **作成日**: 2026-12-24
 - **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
 
@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト（93件） | `pnpm test` | ☑ PASS | 10ファイル / 93テスト全件合格（2026-12-24 確認済・JP PINT XML / `takumi init` 回帰テスト含む） |
+| T4 | 全自動テスト（94件） | `pnpm test` | ☑ PASS | 10ファイル / 94テスト全件合格（2026-12-24 確認済・JP PINT XML ネスト `<ID>` 回帰テスト / `takumi init` 含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | 2026-12-24 再実行確認済（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` 除外確認済 |
@@ -23,7 +23,7 @@
 | T11 | GitHub Actions CI（3-OS 実ランナー） | `.github/workflows/ci.yml`（`ubuntu-latest` / `macos-latest` / `windows-latest`） | ☑ PASS | PR #5 Run `51526989771`（`macos` 24s / `ubuntu` 41s / `windows` 1m38s）および `main` `51527326033` 全3 OS 合格 |
 | T12 | 構造工数比較ベンチマーク | `pnpm benchmark:effort` | ☑ PASS | `evaluator/run-effort-comparison.ts`（反映面 0 vs 4 / 欠陥 10 vs 12 / `REVIEW` 0 vs 4。人間時間は `UNVERIFIED`） |
 | T13 | 配布パッケージ隔離・ライセンス | `npm pack --dry-run` / `LICENSE` / `CHANGELOG.md` | ☑ PASS | Apache-2.0 原文配置・`"files"` 許可リストで `evaluator/` `.isolated/` `tests/` `reports/` `計画書` を完全除外 |
-| T14 | JP PINT UBL 2.1 XML & `takumi init` | `tests/unit/jp-pint-xml.test.ts` & `tests/integration/cli-init-and-xml.test.ts` | ☑ PASS | XXE/DOCTYPE 拒否 `ERROR(3)`、送信先未指定 `REVIEW(2)`、設定上書き拒否、`action.yml` 既定 `advisory` |
+| T14 | JP PINT UBL 2.1 XML & `takumi init` & StrykerJS 4ファイル | `tests/unit/jp-pint-xml.test.ts` / `pnpm mutate:stryker` | ☑ PASS | XXE/DOCTYPE 拒否 `ERROR(3)`、送信先未指定 `REVIEW(2)`、設定上書き拒否、`action.yml` 既定 `advisory`、ネスト `<ID>` バグ修正済、StrykerJS 4ファイル **61.03%**（2,068変異・`logicNoCov = 0`）、`v0.2.0` パッケージ整合済（※`.github/workflows/ci.yml` への Action ドッグフーディング追記は `PreToolUse` 保護のため別人間適用 CI PR へ分離） |
 
 ---
 

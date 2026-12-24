@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 10ファイル / 93テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 10ファイル / 94テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -18,9 +18,9 @@
 | Antigravity プラグイン厳格検証 | `agy plugin validate --strict .` | 実CLI | PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
 | 独立ベンチマーク（28×3 + 故障6） | `pnpm benchmark` | 自動実行 | PASS | 84評価完了、再現性差分0件、故障6件で誤合格0件（詳細: [benchmark.md](./benchmark.md)） |
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
-| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,704変異（1,020 killed / 660 survived / 24 no cov / 0 timeout / 0 error、**59.86%**、論理変異計-72件、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
+| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 4ファイル 2,068変異（1,260 killed / 2 timeout / 776 survived / 30 no cov / 0 error、**61.03%**、全4ファイル `logicNoCov = 0`、`jp-pint-xml.ts` 追加＋ネスト `<ID>` バグ修正済、詳細: [benchmark.md](./benchmark.md)） |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
-| Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.1.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
+| Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.2.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入・再同期（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
 | Antigravity Electron チャットUI 実機実行（S1b 5ケース） | `takumi_verify_case`（MCPツール実呼出） | 実機MCP | PASS | 全5ケースで期待ステータスおよび一意な実行IDを確認：`inv01-gecs-with-geps-fail` (`FAIL`, `run-1798054304907-cfee21eb`, 比較 `FAIL→PASS`) / `inv01-gecs-fixed-pass` (`PASS`, `run-1798054305016-e2987ea6`) / `inv01-destination-unspecified-review` (`REVIEW`, `run-1798054305124-20ab4691`) / `inv01-missing-result-error` (`ERROR`, `run-1798054305231-404a8f0c`) / `issuer-future-expire-confirmed-fail` (`FAIL`, `run-1798054305350-b6006f9e`) |
 | `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
@@ -44,6 +44,9 @@
   - 修正: 導入済みプラグインと開発元リポジトリ双方の `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記し、フラットな `node_modules` 構成に変更。
   - 検証: `node --preserve-symlinks dist/server/index.js` で MCP `initialize` 応答正常、プラグイン側 `pnpm test` 7ファイル・54テスト全件合格。
 
+- **`core/adapters/jp-pint-xml.ts` の `<InvoiceLine><cbc:ID>` 欠落時ネスト誤取得バグ（StrykerJS 4ファイル拡張で検出）**:
+  - 症状: `<cac:InvoiceLine>` が自身の `<cbc:ID>` を省略した場合、`extractFirstText(block, 'ID')` が子要素 `<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID>` を誤取得し、フォールバック `line-1`/`line-2` が到達不能となっていた。
+  - 修正: 明細 `ID` 抽出前に `<Item>` / `<ClassifiedTaxCategory>` / `<TaxScheme>` を除外し、数値文字参照（境界値含む）・フォールバック `line-1`/`line-2`・軽減税率8%丸めの回帰テストを追加（10ファイル / 94テスト全件合格、全4ファイル `logicNoCov = 0`）。
 - **`server/ui/result.html` の比較方向反転バグ（UIランタイムテストで検出）**:
   - 症状: `inv01-gecs-with-geps-fail`（FAIL）表示中に「修正例を比較」ボタンを押下すると、`takumi_verify_case({ case_id: 'inv01-gecs-fixed-pass', compare_with_case_id: 'inv01-gecs-with-geps-fail' })` を呼び出していたため、比較カードが `PASS → FAIL` と逆方向で表示され、さらに壊れた失敗ケースを「修正例として実行」と案内するボタンが描画されていた。
   - 修正: `btn-fix` および比較カード内の修正例実行ボタンから `takumi_verify_case({ case_id: fixCase })` を呼び出し、比較元→比較先の順方向（`FAIL → PASS`）を維持したまま新しい結果ステータスを反映するよう修正。完了後の比較カード内ボタンも「元の比較元（...）を再検証」へ切り替わるよう修正。
@@ -84,3 +87,4 @@
 1. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
 2. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（Option C 非破壊注記は PR #189 でマージ済、破壊的新ステータス案Aの要否のみ任意判断）。
 3. macOS native `agy` GUI および Claude Code / Codex / Cursor 実機GUI接続試験（[multi-host-integration.md](./multi-host-integration.md)）。
+4. `.github/workflows/ci.yml` での `./.github/actions/takumi-verify` Action ドッグフーディング追記（導入済み `takumi-loop` `PreToolUse` フックが `.github/workflows/` を保護しているため、別の人間適用 CI PR で実施）。
