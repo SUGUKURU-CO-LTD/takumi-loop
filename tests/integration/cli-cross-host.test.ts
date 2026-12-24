@@ -18,7 +18,7 @@ function runCli(args: string[]) {
 }
 
 describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () => {
-  it('boots MCP server under --preserve-symlinks and exposes 4 tools & 13 rules', async () => {
+  it('boots MCP server under --preserve-symlinks and exposes 5 tools & 13 rules', async () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--preserve-symlinks', SERVER_ENTRY],
@@ -33,6 +33,7 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
         'takumi_get_evidence',
         'takumi_list_rules',
         'takumi_verify_case',
+        'takumi_verify_xml',
       ]);
 
       const rulesRes = await client.callTool({

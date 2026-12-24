@@ -28,8 +28,9 @@ description: Takumi Loop（匠）の合成デモを実行し、日本の業務�
      - `issuer-future-expire-confirmed-fail`（NTA `2026-11-30` 実データ1,030件確認済み・確定実不具合再現・FAIL） / `issuer-future-expire-fixed-pass`（修正例・PASS）
      - `issuer-future-reg-review`（NTA `2026-11-30` 実データ309件確認済み・契約方針未定・REVIEW） / `issuer-future-reg-strict-fail`（`strict_as_of` 違反・FAIL） / `issuer-future-reg-warn-pass`（`warn_compatible` 警告付与・PASS）
      - `issuer-reregistration-gap-pass`（再登録・空白期間の非遡及・PASS）
-2. 詳細な原典根拠が必要な場合は `takumi_get_evidence`、規則一覧は `takumi_list_rules`、2ケース比較は `takumi_compare_results` を使う。
-3. 報告時は以下を必ず明示する：
+2. ユーザーが自分の JP PINT UBL 2.1 Invoice XML を貼り付けた場合は `takumi_verify_xml` ツールを使う（ファイルパス・URL・コマンドではなく XML 文字列と発注者指定 `buyer_designated_destination` を渡す。XXE は即 `ERROR` 拒否）。
+3. 詳細な原典根拠が必要な場合は `takumi_get_evidence`、規則一覧は `takumi_list_rules`、2ケース比較は `takumi_compare_results` を使う。
+4. 報告時は以下を必ず明示する：
    - ステータス（`PASS` / `FAIL` / `REVIEW` / `ERROR` / `NOT_APPLICABLE`）を言い換えて合格にしない。
    - 「合成デモ」であることと実測の有無を区別する。
    - 期待値・実際の値・不一致理由・公式根拠・データ基準日・規則バージョン・実行ID・未検証の範囲を省略しない。

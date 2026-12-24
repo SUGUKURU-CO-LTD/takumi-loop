@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { VerifyXmlInputSchema } from '../../core/schemas/index.js';
 
 const SERVER_ENTRY = join(process.cwd(), 'dist', 'server', 'index.js');
 
@@ -21,7 +23,7 @@ async function withMcpClient<T>(fn: (client: Client) => Promise<T>): Promise<T> 
 }
 
 describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
-  it('exposes the 4 required tools and binds inline UI resource URI', async () => {
+  it('exposes the 5 required tools and binds inline UI resource URI', async () => {
     await withMcpClient(async (client) => {
       const list = await client.listTools();
       const names = list.tools.map((t) => t.name).sort();
@@ -30,11 +32,16 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
         'takumi_get_evidence',
         'takumi_list_rules',
         'takumi_verify_case',
+        'takumi_verify_xml',
       ]);
 
       const verifyTool = list.tools.find((t) => t.name === 'takumi_verify_case');
       const uiMeta = (verifyTool?._meta as { ui?: { resourceUri?: string } } | undefined)?.ui;
       expect(uiMeta?.resourceUri).toBe('ui://takumi-loop/result.html');
+
+      const verifyXmlTool = list.tools.find((t) => t.name === 'takumi_verify_xml');
+      const xmlUiMeta = (verifyXmlTool?._meta as { ui?: { resourceUri?: string } } | undefined)?.ui;
+      expect(xmlUiMeta?.resourceUri).toBe('ui://takumi-loop/result.html');
     });
   });
 
@@ -157,6 +164,14 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
   });
 
   it('rejects arbitrary paths, commands, URLs, or caller-supplied expected values', async () => {
+    expect(
+      VerifyXmlInputSchema.safeParse({
+        xml: '<Invoice/>',
+        file_path: '/etc/passwd',
+        expected: 'PASS',
+      }).success,
+    ).toBe(false);
+
     await withMcpClient(async (client) => {
       const injected = await client.callTool({
         name: 'takumi_verify_case',
@@ -167,6 +182,102 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
         },
       });
       expect(injected.isError).toBe(true);
+
+      const injectedXml = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: '',
+          buyer_designated_destination: 'INVALID_DEST',
+          file_path: '/etc/passwd',
+          expected: 'PASS',
+        },
+      });
+      expect(injectedXml.isError).toBe(true);
+    });
+  });
+
+  it('verifies inline JP PINT UBL 2.1 XML via takumi_verify_xml (PASS/FAIL/REVIEW/ERROR)', async () => {
+    const xmlDir = join(process.cwd(), 'examples', 'jp-invoice', 'xml');
+    const loadXml = (name: string) => readFileSync(join(xmlDir, name), 'utf8');
+
+    await withMcpClient(async (client) => {
+      const passRes = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('geps-valid.xml'),
+          buyer_designated_destination: 'GEPS',
+          expected_id: '2026-00012345',
+          rounding_mode: 'round_half_up',
+        },
+      });
+      expect(passRes.isError).toBeFalsy();
+      const passObj = passRes.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        llm_calls: number;
+      };
+      expect(passObj.overall_status).toBe('PASS');
+      expect(passObj.exit_code).toBe(0);
+      expect(passObj.llm_calls).toBe(0);
+
+      const failRes = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('gecs-with-geps-fail.xml'),
+          buyer_designated_destination: 'GECS',
+          expected_id: '123456789',
+        },
+      });
+      expect(failRes.isError).toBeFalsy();
+      const failObj = failRes.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        results: Array<{ rule_id: string }>;
+      };
+      expect(failObj.overall_status).toBe('FAIL');
+      expect(failObj.exit_code).toBe(1);
+      expect(failObj.results.some((r) => r.rule_id === 'JP-INV-01-GECS')).toBe(true);
+
+      const reviewRes = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('geps-valid.xml'),
+        },
+      });
+      expect(reviewRes.isError).toBeFalsy();
+      expect((reviewRes.structuredContent as { overall_status: string }).overall_status).toBe(
+        'REVIEW',
+      );
+      expect((reviewRes.structuredContent as { exit_code: number }).exit_code).toBe(2);
+
+      const xxeRes = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('xxe-doctype-error.xml'),
+          buyer_designated_destination: 'GEPS',
+        },
+      });
+      expect(xxeRes.isError).toBeFalsy();
+      const xxeObj = xxeRes.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        results: Array<{ actual_summary: string }>;
+      };
+      expect(xxeObj.overall_status).toBe('ERROR');
+      expect(xxeObj.exit_code).toBe(3);
+      expect(xxeObj.results[0]?.actual_summary).toBe('XML_XXE_FORBIDDEN');
+
+      const acRes = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('doc-allowance-charge-pass.xml'),
+          buyer_designated_destination: 'PRIVATE_COMPANY',
+          rounding_mode: 'round_half_up',
+        },
+      });
+      expect(acRes.isError).toBeFalsy();
+      expect((acRes.structuredContent as { overall_status: string }).overall_status).toBe('PASS');
+      expect((acRes.structuredContent as { exit_code: number }).exit_code).toBe(0);
     });
   });
 });

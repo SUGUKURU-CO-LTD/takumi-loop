@@ -2,7 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { runSyntheticVerification } from '../../core/engine/verifier.js';
+import {
+  runInlineXmlVerification,
+  runSyntheticVerification,
+} from '../../core/engine/verifier.js';
 
 const UI_HTML_PATH = join(process.cwd(), 'server', 'ui', 'result.html');
 
@@ -524,5 +527,52 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
       (m) => m.method === 'ui/notifications/size-changed',
     ).length;
     expect(afterCount).toBe(beforeCount + 1);
+  });
+
+  it('renders inline XML FAIL and XXE ERROR reports cleanly without suggested fix button crashes', () => {
+    const xmlDir = join(process.cwd(), 'examples', 'jp-invoice', 'xml');
+    const failReport = runInlineXmlVerification({
+      xml: readFileSync(join(xmlDir, 'gecs-with-geps-fail.xml'), 'utf8'),
+      buyer_designated_destination: 'GECS',
+      expected_id: '123456789',
+    });
+    const errReport = runInlineXmlVerification({
+      xml: readFileSync(join(xmlDir, 'xxe-doctype-error.xml'), 'utf8'),
+      buyer_designated_destination: 'GEPS',
+    });
+
+    const h = createHarness(false);
+    const initMsg = h.postedMessages.find((m) => m.method === 'ui/initialize')!;
+    h.postFromHost({
+      jsonrpc: '2.0',
+      id: initMsg.id,
+      result: { protocolVersion: '2026-01-26', hostContext: { theme: 'light' } },
+    });
+
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: failReport },
+    });
+    expect(h.getElement('status-badge').textContent).toContain('FAIL');
+    const failText = h.collectAllText();
+    expect(failReport.results[0]?.citation.source_url).toContain('gecs.mlit.go.jp');
+    expect(failText).toContain('JP-INV-01-GECS');
+    expect(failText).toContain('IBT-010');
+    expect(failText).toContain('国土交通省 電子契約システム');
+    expect(failText).toContain('[原典を開く]');
+    expect(failText).toContain('未検証の範囲');
+    expect(h.getElement('btn-fix').disabled).toBe(true);
+
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: { structuredContent: errReport },
+    });
+    expect(h.getElement('status-badge').textContent).toContain('ERROR');
+    const errText = h.collectAllText();
+    expect(errText).toContain('XML_XXE_FORBIDDEN');
+    expect(errText).toContain('JP-INV-01-PINT');
+    expect(h.getElement('btn-fix').disabled).toBe(true);
   });
 });

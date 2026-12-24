@@ -8,6 +8,7 @@ export {
 } from './cases.js';
 export {
   runSyntheticVerification,
+  runInlineXmlVerification,
   compareTwoCases,
   buildComparison,
   formatReportAsText,
