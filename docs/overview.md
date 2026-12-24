@@ -1,6 +1,6 @@
-# Takumi Loop（匠）解説ガイド（`v0.3.0`）
+# Takumi Loop（匠）解説ガイド（`v0.4.0`）
 
-**最終更新**: 2026-12-24 / **現行版**: `v0.3.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 9 XMLフィクスチャ） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
+**最終更新**: 2026-12-24 / **現行版**: `v0.4.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / OpenPeppol公式9/9互換） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
 
 ---
 
@@ -11,7 +11,7 @@
 ### ここまでで証明できたこと
 1. **Antigravity 実機での一気通貫体験**: プラグイン発見 → インラインカード表示（Light / Dark / 380px狭幅） → 根拠確認 → 修正例再検証（`FAIL → PASS`） → ネイティブ Hooks 3種（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回終了）まで実機確認済み。
 2. **自社プロダクトでの実不具合発見と上流反映**: 国税庁 `2026-11-30` 月末全件CSV（匿名集計のみ）で将来失効予定 **1,030件**・将来登録予定 **309件** を一次確認し、`SUGUKURU-CO-LTD/mcp-houjin-bangou` の実不具合を再現・修正（[PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) / [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)、ともに `MERGED` / 4/4 CI `SUCCESS`）。
-3. **検証エンジン自体の信頼性**: 28ケース×3方式（84評価）で **重大不具合見逃し 0・正常誤失敗 0・不足時誤合格 0・再現性差分 0**、故障試験 **6/6 で誤合格 0**、StrykerJS 5ファイル **2,297変異で全5ファイル `logicNoCov = 0`**（かつパーサー実バグ2件を発見・修正）。
+3. **検証エンジン自体の信頼性**: 28ケース×3方式（84評価）で **重大不具合見逃し 0・正常誤失敗 0・不足時誤合格 0・再現性差分 0**、故障試験 **6/6 で誤合格 0**、StrykerJS 5ファイル **2,447変異で全5ファイル `logicNoCov = 0`**（かつパーサー実バグ2件を発見・修正）、OpenPeppol公式 JP PINT サンプル **9/9 PASS**、根拠URL鮮度監視 **17/17 HTTP `200`**。
 4. **マルチホスト対応とゼロ外部支出**: Node.js CLI（実 XML 検証・`takumi init`）、再利用可能 GitHub Action（既定 `mode: advisory`）、3-OS GitHub Actions CI（`macos` / `ubuntu` / `windows`）まで動作済み。初回外部支出 **0円**。
 
 > [!WARNING]
@@ -74,16 +74,17 @@ flowchart LR
 
 ---
 
-## 3. 実装済みの機能一覧（`v0.3.0`）
+## 3. 実装済みの機能一覧（`v0.4.0`）
 
 | 機能 | 主なファイル | 内容 |
 |---|---|---|
-| **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.3.0)`。`agy plugin validate --strict` PASS |
+| **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.4.0)`。`agy plugin validate --strict` PASS |
 | **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 許可リスト限定4ツール、単一HTMLカード（`ui://takumi-loop/result.html`・380px狭幅微調整済）、プレーンテキスト＋`structuredContent` 併記 |
 | **規則レジストリ（13規則 / 22デモ）** | `core/rules/registry.ts` | `INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-ISSUER-01..07` |
-| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ対応、`<!DOCTYPE`/`<!ENTITY`・>1 MiB・タグ不整合即 `ERROR(3)`）。合成フィクスチャ9種（10%+8%混在・1.2.0 `S+O`・臨時1% `AAA` 含む） |
-| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`--format text\|json\|sarif`、`init --host cursor\|claude\|github-actions`（`--host=claude`・上書き拒否） |
-| **再利用可能 GitHub Action** | `.github/actions/takumi-verify/action.yml` | 既定 `mode: advisory`、外部利用時自動ビルド、BSD/GNU 両対応 `mktemp` 一意レポートパス、3-OS 自動ドッグフーディングテスト |
+| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ・文書レベル値引加算・外貨/会計通貨・負数返品対応）。**OpenPeppol公式9/9 PASS**、合成フィクスチャ12種 |
+| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`、`init --host cursor\|claude\|github-actions`（`@v0.4.0`） |
+| **再利用可能 GitHub Action** | `.github/actions/takumi-verify/action.yml` | 既定 `mode: advisory`、`batch` 入力・`sarif` 入力/`sarif-path` 出力・`input`+`batch` 排他拒否、BSD/GNU 両対応 `mktemp`、3-OS 自動ドッグフーディング8ケース |
+| **根拠URL鮮度監視** | `scripts/check-sources.mjs` | `pnpm check:sources`（`--offline-dry-run` 対応）。全13規則のユニークURL **17/17 HTTP `200`** をゼロ依存で監視 |
 | **マルチホスト Hooks** | `scripts/pre-tool-guard.mjs`, `post-edit-check.mjs`, `stop-gate.mjs` | Antigravity ネイティブ camelCase（ADR-0006）および Claude Code モード（`--host=claude` / `TAKUMI_HOOK_HOST=claude`）両対応 |
 | **S8/D10 判定・S9 台本** | `docs/technical-decision.md`, `docs/demo-draft.md` | 「限定継続」技術判定書、5分ライブデモ台本、公式根拠 公1〜公9、顧客面談質問4項目（PIIゼロ） |
 
@@ -101,15 +102,15 @@ flowchart LR
 - 再現性差分: **0件** / 検証エンジン故障試験（6件）誤合格: **0件**（全件 `ERROR` / exit `3`）
 - ドメイン固有変異（`pnpm mutate:domain`）: **7/7 killed** ＋ 等価変異 **1件** 分離記録
 
-### 4-2. StrykerJS 5ファイル最新実測（`v0.3.0`）
+### 4-2. StrykerJS 5ファイル最新実測（PR #16 UBL 2.1 互換拡張後 / `v0.4.0`）
 | ファイル | total | covered | killed | timeout | survived | no cov | `logicNoCov` | errors |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `core/engine/status.ts` | **96.84%** | 96.84% | 92 | 0 | 3 | 0 | **0** | 0 |
 | `core/engine/sarif.ts` | **59.51%** | 60.62% | 97 | 0 | 63 | 3 | **0** | 0 |
 | `core/adapters/jp-invoice.ts` | **65.15%** | 65.95% | 430 | 0 | 222 | 8 | **0** | 0 |
-| `core/adapters/jp-pint-xml.ts` | **68.14%** | 68.94% | 291 | 2 | 132 | 5 | **0** | 0 |
+| `core/adapters/jp-pint-xml.ts` | **64.83%** | 65.62% | 374 | 2 | 197 | 7 | **0** | 0 |
 | `core/adapters/jp-issuer.ts` | **55.43%** | 56.26% | 526 | 0 | 409 | 14 | **0** | 0 |
-| **All files** | **62.60%** | **63.43%** | **1,436** | **2** | **829** | **30** | **0** | **0** |
+| **All files** | **62.16%** | **62.98%** | **1,519** | **2** | **894** | **32** | **0** | **0** |
 
 ※`timeout` 2件は `extractAllBlocks`（142–143行）の正規表現空文字化による無害ループ（検出扱い）。拡張・監査の過程で **XML パーサーのネスト `<ID>` 誤取得バグ2件**（`<InvoiceLine>` の `S` 誤取得、`<TaxCategory>` の `VAT` 漏洩）を実発見・修正・回帰テスト済み。
 
@@ -129,7 +130,7 @@ flowchart LR
 
 ---
 
-## 6. 開発の歩み（PR #1〜#15）
+## 6. 開発の歩み（PR #1〜#17）
 
 | 節目 | 内容 |
 |---|---|
@@ -137,6 +138,7 @@ flowchart LR
 | `v0.2.0`（PR #9〜#10） | JP PINT UBL 2.1 XML パーサー＋合成6種、`takumi init` CLI、再利用可能 `advisory` Action、S8/D10 判定書・S9 台本、StrykerJS 4ファイル化＋ネスト `<InvoiceLine><cbc:ID>` バグ修正、`v0.2.0` Release |
 | `v0.2.1`（PR #11〜#13） | リリース後監査5件是正（Action 自動ビルド＆`mktemp`、`--host=claude`、`--report` 親ディレクトリ自動作成、`<TaxScheme>` 漏洩修正、ドキュメント整合）、古いリモートブランチ4本削除、`docs/overview.md` 整備、`v0.2.1` Release |
 | `v0.3.0`（PR #14〜#15） | macOS BSD `mktemp` 修正＋3-OS 自動 Action ドッグフーディング、ERP XML（BOM / CDATA / 自己終了タグ / 10%+8%混在 / 1.2.0 `S+O` / 臨時1% `AAA` 計9種）、ゼロ依存 SARIF 2.1.0 出力、`--batch <dir>` 一括検証、380px UI 微調整、StrykerJS 5ファイル **62.60%**（`logicNoCov = 0`）、12ファイル / 103テスト全件合格 |
+| `v0.4.0`（PR #16〜#17） | OpenPeppol 公式 JP PINT UBL 2.1 サンプル **9/9 PASS**（`@jp-1`・文書レベル `AllowanceCharge`・外貨/会計通貨・負数返品、合成フィクスチャ計12種）、ゼロ依存根拠URL鮮度監視 `scripts/check-sources.mjs`（**17/17 HTTP 200**）、Composite Action `batch` + `sarif-path` 対応、`verify-all --report`、3-OS SARIF ドッグフーディング、StrykerJS 5ファイル **2,447変異 / 62.16%（`logicNoCov = 0`）**、12ファイル / 106テスト全件合格 |
 
 ---
 

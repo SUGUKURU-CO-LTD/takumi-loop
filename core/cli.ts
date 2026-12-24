@@ -48,7 +48,7 @@ function printUsage(): void {
   takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --batch <xml_dir> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>]
-  takumi verify-all [--format text|json|sarif]
+  takumi verify-all [--report <report.json>] [--format text|json|sarif]
   takumi list-rules [--profile all|jp-invoice|jp-issuer] [--format text|json]
   takumi get-evidence --rule <rule_id> [--format text|json]
   takumi compare --baseline <case_id> --candidate <case_id> [--format text|json|sarif]
@@ -144,8 +144,18 @@ function formatXmlReportAsText(report: JpPintXmlVerificationReport): string {
   }
   if (report.parsed_summary) {
     const p = report.parsed_summary;
+    const extras: string[] = [];
+    if (p.recognized_pint_jp_profile && p.detected_spec_version === 'unknown') {
+      extras.push('Profile: JP PINT');
+    }
+    if (p.document_currency_code !== null) {
+      extras.push(`Currency: ${p.document_currency_code}`);
+    }
+    if (p.document_allowance_charges.length > 0) {
+      extras.push(`AllowanceCharges: ${p.document_allowance_charges.length}`);
+    }
     lines.push(
-      `XML Spec: ${p.detected_spec_version} | IBT-010: ${p.ibt_010_buyer_reference ?? '(なし)'} (count=${p.ibt_010_count}) | IBT-011: ${p.ibt_011_project_reference ?? '(なし)'} (count=${p.ibt_011_count})`,
+      `XML Spec: ${p.detected_spec_version} | IBT-010: ${p.ibt_010_buyer_reference ?? '(なし)'} (count=${p.ibt_010_count}) | IBT-011: ${p.ibt_011_project_reference ?? '(なし)'} (count=${p.ibt_011_count})${extras.length > 0 ? ` | ${extras.join(' | ')}` : ''}`,
     );
   }
   lines.push(
@@ -273,14 +283,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Takumi Loop (advisory mode — does not block merge)
-        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.3.0
+        id: takumi
+        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.4.0
         with:
           profile: jp-invoice
           input: examples/jp-invoice/xml/geps-valid.xml
           destination: GEPS
           expected-id: "2026-00012345"
           rounding: round_half_up
+          sarif: "true"
           mode: advisory
+      # Optional: upload SARIF to GitHub Code Scanning
+      # - name: Upload Takumi SARIF
+      #   if: always() && steps.takumi.outputs.sarif-path != ''
+      #   uses: github/codeql-action/upload-sarif@v3
+      #   with:
+      #     sarif_file: \${{ steps.takumi.outputs.sarif-path }}
 `;
 }
 
@@ -682,7 +700,12 @@ function main(): void {
   }
 
   if (cmd === 'verify-all') {
+    const reportPath = getArg(args, '--report');
     const report = runSyntheticVerification([...ALLOWED_CASE_IDS]);
+    if (reportPath) {
+      mkdirSync(dirname(resolve(reportPath)), { recursive: true });
+      writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
+    }
     console.log(
       format === 'json'
         ? JSON.stringify(report, null, 2)

@@ -10,6 +10,14 @@ inputs:
     description: "Path to JP PINT UBL XML (jp-invoice) or NDJSON (jp-issuer)"
     required: false
     default: ""
+  batch:
+    description: "Optional directory of JP PINT UBL XML files to batch-verify (jp-invoice only)"
+    required: false
+    default: ""
+  sarif:
+    description: "Emit a SARIF 2.1.0 report alongside JSON for GitHub Code Scanning (true | false)"
+    required: false
+    default: "false"
   destination:
     description: "Independent buyer-designated destination: GEPS | GECS | PRIVATE_COMPANY | UNSPECIFIED"
     required: false
@@ -45,6 +53,9 @@ outputs:
   report-path:
     description: "Path to JSON report artifact"
     value: ${{ steps.run.outputs.report-path }}
+  sarif-path:
+    description: "Path to SARIF 2.1.0 report when sarif=true (empty otherwise)"
+    value: ${{ steps.run.outputs.sarif-path }}
 
 runs:
   using: "composite"
@@ -57,6 +68,8 @@ runs:
         TAKUMI_ACTION_PATH: ${{ github.action_path }}
         TAKUMI_PROFILE: ${{ inputs.profile }}
         TAKUMI_INPUT: ${{ inputs.input }}
+        TAKUMI_BATCH: ${{ inputs.batch }}
+        TAKUMI_SARIF: ${{ inputs.sarif }}
         TAKUMI_DESTINATION: ${{ inputs.destination }}
         TAKUMI_SPEC: ${{ inputs.spec }}
         TAKUMI_ROUNDING: ${{ inputs.rounding }}
@@ -82,6 +95,7 @@ runs:
             echo "status=ERROR" >> "${GITHUB_OUTPUT}"
             echo "exit-code=3" >> "${GITHUB_OUTPUT}"
             echo "report-path=" >> "${GITHUB_OUTPUT}"
+            echo "sarif-path=" >> "${GITHUB_OUTPUT}"
             if [ "${TAKUMI_MODE}" = "strict" ]; then
               exit 3
             fi
@@ -89,15 +103,38 @@ runs:
           fi
         fi
 
+        if [ -n "${TAKUMI_INPUT}" ] && [ -n "${TAKUMI_BATCH}" ]; then
+          echo "Error: Specify either 'input' or 'batch', not both." >&2
+          echo "status=ERROR" >> "${GITHUB_OUTPUT}"
+          echo "exit-code=3" >> "${GITHUB_OUTPUT}"
+          echo "report-path=" >> "${GITHUB_OUTPUT}"
+          echo "sarif-path=" >> "${GITHUB_OUTPUT}"
+          if [ "${TAKUMI_MODE}" = "strict" ]; then
+            exit 3
+          fi
+          exit 0
+        fi
+
         REPORT_BASE="$(mktemp "${RUNNER_TEMP}/takumi-report-XXXXXX")"
         rm -f "${REPORT_BASE}"
         REPORT_FILE="${REPORT_BASE}.json"
 
+        OUTPUT_FORMAT="json"
+        SARIF_FILE=""
+        if [ "${TAKUMI_SARIF}" = "true" ] && { [ "${TAKUMI_PROFILE}" = "verify-all" ] || [ "${TAKUMI_PROFILE}" = "jp-invoice" ]; }; then
+          OUTPUT_FORMAT="sarif"
+          SARIF_FILE="${REPORT_BASE}.sarif"
+        fi
+
         ARGS=()
         if [ "${TAKUMI_PROFILE}" = "verify-all" ]; then
-          ARGS=("verify-all" "--format" "json")
+          ARGS=("verify-all" "--report" "${REPORT_FILE}" "--format" "${OUTPUT_FORMAT}")
         else
-          ARGS=("verify" "--profile" "${TAKUMI_PROFILE}" "--input" "${TAKUMI_INPUT}" "--report" "${REPORT_FILE}" "--format" "json")
+          if [ "${TAKUMI_PROFILE}" = "jp-invoice" ] && [ -n "${TAKUMI_BATCH}" ]; then
+            ARGS=("verify" "--profile" "${TAKUMI_PROFILE}" "--batch" "${TAKUMI_BATCH}" "--report" "${REPORT_FILE}" "--format" "${OUTPUT_FORMAT}")
+          else
+            ARGS=("verify" "--profile" "${TAKUMI_PROFILE}" "--input" "${TAKUMI_INPUT}" "--report" "${REPORT_FILE}" "--format" "${OUTPUT_FORMAT}")
+          fi
           if [ "${TAKUMI_PROFILE}" = "jp-invoice" ]; then
             ARGS+=("--destination" "${TAKUMI_DESTINATION}")
             if [ -n "${TAKUMI_SPEC}" ]; then ARGS+=("--spec" "${TAKUMI_SPEC}"); fi
@@ -108,6 +145,9 @@ runs:
 
         node "${CLI_JS}" "${ARGS[@]}" > "${REPORT_FILE}.stdout"
         EXIT_CODE=$?
+        if [ -n "${SARIF_FILE}" ]; then
+          cp "${REPORT_FILE}.stdout" "${SARIF_FILE}"
+        fi
         if [ ! -f "${REPORT_FILE}" ]; then
           cp "${REPORT_FILE}.stdout" "${REPORT_FILE}"
         fi
@@ -125,6 +165,12 @@ runs:
         echo "status=${STATUS}" >> "${GITHUB_OUTPUT}"
         echo "exit-code=${EXIT_CODE}" >> "${GITHUB_OUTPUT}"
         echo "report-path=${REPORT_FILE}" >> "${GITHUB_OUTPUT}"
+        echo "sarif-path=${SARIF_FILE}" >> "${GITHUB_OUTPUT}"
+
+        SARIF_STATE="disabled"
+        if [ -n "${SARIF_FILE}" ]; then
+          SARIF_STATE="enabled"
+        fi
 
         {
           echo "### Takumi Loop（匠）検証サマリー"
@@ -133,6 +179,10 @@ runs:
           echo "|---|---|"
           echo "| Mode | \`${TAKUMI_MODE}\` |"
           echo "| Profile | \`${TAKUMI_PROFILE}\` |"
+          if [ -n "${TAKUMI_BATCH}" ]; then
+            echo "| Batch | \`${TAKUMI_BATCH}\` |"
+          fi
+          echo "| SARIF | \`${SARIF_STATE}\` |"
           echo "| Status | **\`${STATUS}\`** (exit=\`${EXIT_CODE}\`) |"
           echo ""
           echo "> ※送信前値・構造の決定論的検証結果です。実際の GEPS/GECS 配送・受付結果、適法性・税務判断は対象外です。"

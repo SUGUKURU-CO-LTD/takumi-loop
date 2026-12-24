@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -69,6 +69,8 @@ describe('takumi-verify Composite Action dogfooding (cross-OS bash)', () => {
             TAKUMI_ACTION_PATH: actionPath,
             TAKUMI_PROFILE: 'jp-invoice',
             TAKUMI_INPUT: '',
+            TAKUMI_BATCH: '',
+            TAKUMI_SARIF: 'false',
             TAKUMI_DESTINATION: 'UNSPECIFIED',
             TAKUMI_SPEC: '',
             TAKUMI_ROUNDING: '',
@@ -129,6 +131,90 @@ describe('takumi-verify Composite Action dogfooding (cross-OS bash)', () => {
       expect(verifyAll.outputs['report-path']).not.toBe(advFail.outputs['report-path']);
       expect(verifyAll.outputs['report-path']).not.toBe(strictPass.outputs['report-path']);
       expect(verifyAll.outputs['report-path']).not.toBe(strictFail.outputs['report-path']);
+      expect(verifyAll.outputs['sarif-path']).toBe('');
+
+      // 1. batch-pass-sarif (uses the 3 OpenPeppol-compat synthetic fixtures)
+      const batchDir = join(tmp, 'batch-xml');
+      mkdirSync(batchDir, { recursive: true });
+      for (const fx of [
+        'doc-allowance-charge-pass.xml',
+        'foreign-currency-tax-acct-pass.xml',
+        'return-negative-amount-pass.xml',
+      ]) {
+        copyFileSync(join(ROOT, 'examples', 'jp-invoice', 'xml', fx), join(batchDir, fx));
+      }
+      const batchSarif = runCase('batch-pass-sarif', {
+        TAKUMI_MODE: 'strict',
+        TAKUMI_BATCH: batchDir.replace(/\\/g, '/'),
+        TAKUMI_DESTINATION: 'PRIVATE_COMPANY',
+        TAKUMI_ROUNDING: 'round_half_up',
+        TAKUMI_SARIF: 'true',
+      });
+      expect(batchSarif.exit, batchSarif.stderr).toBe(0);
+      expect(batchSarif.outputs['status']).toBe('PASS');
+      expect(batchSarif.outputs['exit-code']).toBe('0');
+      expect(batchSarif.outputs['sarif-path']?.endsWith('.sarif')).toBe(true);
+      const batchSarifJson = JSON.parse(readFileSync(batchSarif.outputs['sarif-path']!, 'utf8')) as {
+        version: string;
+        runs: Array<{ invocations: Array<{ executionSuccessful: boolean }> }>;
+      };
+      expect(batchSarifJson.version).toBe('2.1.0');
+      expect(batchSarifJson.runs[0]?.invocations[0]?.executionSuccessful).toBe(true);
+      const batchReportJson = JSON.parse(readFileSync(batchSarif.outputs['report-path']!, 'utf8')) as {
+        file_count: number;
+      };
+      expect(batchReportJson.file_count).toBe(3);
+
+      // 2. advisory-fail-sarif
+      const advFailSarif = runCase('advisory-fail-sarif', {
+        TAKUMI_MODE: 'advisory',
+        TAKUMI_INPUT: 'examples/jp-invoice/xml/gecs-with-geps-fail.xml',
+        TAKUMI_DESTINATION: 'GECS',
+        TAKUMI_EXPECTED_ID: '123456789',
+        TAKUMI_SARIF: 'true',
+      });
+      expect(advFailSarif.exit, advFailSarif.stderr).toBe(0);
+      expect(advFailSarif.outputs['status']).toBe('FAIL');
+      expect(advFailSarif.outputs['exit-code']).toBe('1');
+      const advFailSarifJson = JSON.parse(
+        readFileSync(advFailSarif.outputs['sarif-path']!, 'utf8'),
+      ) as {
+        runs: Array<{ results: Array<{ ruleId: string; level: string }> }>;
+      };
+      expect(
+        advFailSarifJson.runs[0]?.results.some(
+          (r) => r.ruleId === 'JP-INV-01-GECS' && r.level === 'error',
+        ),
+      ).toBe(true);
+
+      // 3. verify-all-sarif
+      const verifyAllSarif = runCase('verify-all-sarif', {
+        TAKUMI_MODE: 'advisory',
+        TAKUMI_PROFILE: 'verify-all',
+        TAKUMI_SARIF: 'true',
+      });
+      expect(verifyAllSarif.exit, verifyAllSarif.stderr).toBe(0);
+      expect(verifyAllSarif.outputs['status']).toBe('ERROR');
+      expect(verifyAllSarif.outputs['exit-code']).toBe('3');
+      const verifyAllSarifJson = JSON.parse(
+        readFileSync(verifyAllSarif.outputs['sarif-path']!, 'utf8'),
+      ) as {
+        version: string;
+        runs: Array<{ results: unknown[] }>;
+      };
+      expect(verifyAllSarifJson.version).toBe('2.1.0');
+      expect(verifyAllSarifJson.runs[0]?.results.length).toBeGreaterThan(0);
+
+      // 4. both-input-and-batch-error
+      const bothErr = runCase('both-input-and-batch-error', {
+        TAKUMI_MODE: 'strict',
+        TAKUMI_INPUT: 'examples/jp-invoice/xml/geps-valid.xml',
+        TAKUMI_BATCH: batchDir.replace(/\\/g, '/'),
+      });
+      expect(bothErr.exit).toBe(3);
+      expect(bothErr.outputs['status']).toBe('ERROR');
+      expect(bothErr.outputs['exit-code']).toBe('3');
+      expect(bothErr.outputs['sarif-path']).toBe('');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
