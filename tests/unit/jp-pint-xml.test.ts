@@ -250,4 +250,63 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
       expect(parsed.data.tax_subtotals[0]?.tax_category_code).toBeNull();
     }
   });
+
+  it('handles UTF-8 BOM, CDATA sections without double-decoding, and self-closing BuyerReference', () => {
+    const bomXml = `\uFEFF${loadFixture('geps-valid.xml')}`;
+    const bomRes = verifyJpPintInvoiceXml(bomXml, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+      rounding_mode: 'round_half_up',
+    });
+    expect(bomRes.overall_status).toBe('PASS');
+    expect(bomRes.exit_code).toBe(0);
+
+    const cdataXml =
+      '<Invoice><cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID><cbc:BuyerReference><![CDATA[GEPS]]></cbc:BuyerReference><cac:ProjectReference><cbc:ID><![CDATA[A&amp;B]]></cbc:ID></cac:ProjectReference></Invoice>';
+    const cdataParsed = parseJpPintInvoiceXml(cdataXml);
+    expect(cdataParsed.ok).toBe(true);
+    if (cdataParsed.ok) {
+      expect(cdataParsed.data.ibt_010_buyer_reference).toBe('GEPS');
+      expect(cdataParsed.data.ibt_011_project_reference).toBe('A&amp;B');
+    }
+
+    const selfClosingXml =
+      '<Invoice><cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID><cbc:BuyerReference/></Invoice>';
+    const scParsed = parseJpPintInvoiceXml(selfClosingXml);
+    expect(scParsed.ok).toBe(true);
+    if (scParsed.ok) {
+      expect(scParsed.data.ibt_010_count).toBe(0);
+      expect(scParsed.data.ibt_010_buyer_reference).toBeNull();
+    }
+  });
+
+  it('verifies mixed 10% and 8% tax subtotals independently in mixed-rates-10-8-pass.xml', () => {
+    const xml = loadFixture('mixed-rates-10-8-pass.xml');
+    const passRes = verifyJpPintInvoiceXml(xml, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00055555',
+      rounding_mode: 'round_half_up',
+    });
+    expect(passRes.overall_status).toBe('PASS');
+    expect(passRes.exit_code).toBe(0);
+    expect(passRes.results.filter((r) => r.rule_id === 'JP-INV-02-ROUNDING')).toHaveLength(2);
+
+    const bad10 = xml.replace('<cbc:TaxAmount currencyID="JPY">21</cbc:TaxAmount>', '<cbc:TaxAmount currencyID="JPY">20</cbc:TaxAmount>');
+    const fail10 = verifyJpPintInvoiceXml(bad10, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00055555',
+      rounding_mode: 'round_half_up',
+    });
+    expect(fail10.overall_status).toBe('FAIL');
+    expect(fail10.exit_code).toBe(1);
+
+    const bad8 = xml.replace('<cbc:TaxAmount currencyID="JPY">17</cbc:TaxAmount>', '<cbc:TaxAmount currencyID="JPY">16</cbc:TaxAmount>');
+    const fail8 = verifyJpPintInvoiceXml(bad8, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00055555',
+      rounding_mode: 'round_half_up',
+    });
+    expect(fail8.overall_status).toBe('FAIL');
+    expect(fail8.exit_code).toBe(1);
+  });
 });

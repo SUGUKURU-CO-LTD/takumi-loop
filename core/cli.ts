@@ -14,6 +14,8 @@ import {
   runSyntheticVerification,
   compareTwoCases,
   formatReportAsText,
+  formatVerificationReportAsSarif,
+  formatXmlReportAsSarif,
 } from './engine/index.js';
 import type { JpPintSpecVersion, ProcurementDestination } from './adapters/jp-invoice.js';
 import { verifyJpPintInvoiceXml, type JpPintXmlVerificationReport } from './adapters/jp-pint-xml.js';
@@ -39,13 +41,13 @@ function printUsage(): void {
   console.log(`Takumi Loop（匠）決定論的検証CLI
 
 使い方:
-  takumi verify --case <case_id> [--compare <case_id>] [--format text|json]
-  takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json]
+  takumi verify --case <case_id> [--compare <case_id>] [--format text|json|sarif]
+  takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>]
-  takumi verify-all [--format text|json]
+  takumi verify-all [--format text|json|sarif]
   takumi list-rules [--profile all|jp-invoice|jp-issuer] [--format text|json]
   takumi get-evidence --rule <rule_id> [--format text|json]
-  takumi compare --baseline <case_id> --candidate <case_id> [--format text|json]
+  takumi compare --baseline <case_id> --candidate <case_id> [--format text|json|sarif]
   takumi init --host cursor|claude|github-actions [--out <path>] [--dry-run]
 
 終了コード:
@@ -262,11 +264,12 @@ function main(): void {
   const args = process.argv.slice(2);
   const cmd = args[0];
   const formatRaw = getArg(args, '--format');
-  if (formatRaw !== undefined && formatRaw !== 'text' && formatRaw !== 'json') {
-    console.error(`Invalid --format: ${formatRaw} (allowed: text, json)`);
+  if (formatRaw !== undefined && formatRaw !== 'text' && formatRaw !== 'json' && formatRaw !== 'sarif') {
+    console.error(`Invalid --format: ${formatRaw} (allowed: text, json, sarif)`);
     process.exit(3);
   }
-  const format = formatRaw === 'json' ? 'json' : 'text';
+  const format: 'text' | 'json' | 'sarif' =
+    formatRaw === 'json' ? 'json' : formatRaw === 'sarif' ? 'sarif' : 'text';
 
   if (!cmd || cmd === '--help' || cmd === '-h') {
     printUsage();
@@ -394,7 +397,13 @@ function main(): void {
         mkdirSync(dirname(resolve(reportPath)), { recursive: true });
         writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
       }
-      console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatXmlReportAsText(report));
+      console.log(
+        format === 'json'
+          ? JSON.stringify(report, null, 2)
+          : format === 'sarif'
+            ? JSON.stringify(formatXmlReportAsSarif(report, inputPath), null, 2)
+            : formatXmlReportAsText(report),
+      );
       process.exit(report.exit_code);
     }
 
@@ -504,13 +513,25 @@ function main(): void {
       compareId = parsedCompare.data;
     }
     const report = runSyntheticVerification([parsedCase.data], compareId);
-    console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatReportAsText(report));
+    console.log(
+      format === 'json'
+        ? JSON.stringify(report, null, 2)
+        : format === 'sarif'
+          ? JSON.stringify(formatVerificationReportAsSarif(report), null, 2)
+          : formatReportAsText(report),
+    );
     process.exit(report.exit_code);
   }
 
   if (cmd === 'verify-all') {
     const report = runSyntheticVerification([...ALLOWED_CASE_IDS]);
-    console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatReportAsText(report));
+    console.log(
+      format === 'json'
+        ? JSON.stringify(report, null, 2)
+        : format === 'sarif'
+          ? JSON.stringify(formatVerificationReportAsSarif(report), null, 2)
+          : formatReportAsText(report),
+    );
     process.exit(report.exit_code);
   }
 
@@ -524,7 +545,13 @@ function main(): void {
       process.exit(3);
     }
     const report = compareTwoCases(pb.data, pc.data);
-    console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatReportAsText(report));
+    console.log(
+      format === 'json'
+        ? JSON.stringify(report, null, 2)
+        : format === 'sarif'
+          ? JSON.stringify(formatVerificationReportAsSarif(report), null, 2)
+          : formatReportAsText(report),
+    );
     process.exit(report.exit_code);
   }
 

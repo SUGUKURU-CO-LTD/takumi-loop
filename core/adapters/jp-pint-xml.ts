@@ -97,20 +97,35 @@ const KEY_CONTAINERS = new Set([
 ]);
 
 function decodeXmlEntities(raw: string): string {
-  return raw
-    .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
-      const cp = Number.parseInt(hex, 16);
-      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&#([0-9]+);/g, (_m, dec: string) => {
-      const cp = Number.parseInt(dec, 10);
-      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
-    })
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&');
+  const decodePlain = (text: string): string =>
+    text
+      .replace(/&#x([0-9a-fA-F]+);/g, (_m, hex: string) => {
+        const cp = Number.parseInt(hex, 16);
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&#([0-9]+);/g, (_m, dec: string) => {
+        const cp = Number.parseInt(dec, 10);
+        return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : '';
+      })
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&');
+
+  if (!raw.includes('<![CDATA[')) return decodePlain(raw);
+
+  const cdataRe = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
+  let out = '';
+  let lastIdx = 0;
+  let m: RegExpExecArray | null;
+  while ((m = cdataRe.exec(raw)) !== null) {
+    out += decodePlain(raw.slice(lastIdx, m.index));
+    out += m[1] ?? '';
+    lastIdx = m.index + m[0].length;
+  }
+  out += decodePlain(raw.slice(lastIdx));
+  return out;
 }
 
 function localName(tag: string): string {
@@ -119,10 +134,11 @@ function localName(tag: string): string {
 }
 
 function hasBalancedKeyTags(xml: string): boolean {
+  const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, '');
   const stack: string[] = [];
   const tagRe = /<\/?([a-zA-Z_][\w.-]*(?::[a-zA-Z_][\w.-]*)?)(?:\s[^<>]*?)?(\/?)>/g;
   let match: RegExpExecArray | null;
-  while ((match = tagRe.exec(xml)) !== null) {
+  while ((match = tagRe.exec(withoutCdata)) !== null) {
     const full = match[0];
     const name = localName(match[1] ?? '');
     const selfClosing = match[2] === '/';
@@ -179,7 +195,8 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
     };
   }
 
-  if (xmlRaw.trim().length === 0) {
+  const withoutBom = xmlRaw.replace(/^\uFEFF/, '');
+  if (withoutBom.trim().length === 0) {
     return {
       ok: false,
       error_code: 'XML_EMPTY',
@@ -187,7 +204,7 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
     };
   }
 
-  if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(xmlRaw)) {
+  if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(withoutBom)) {
     return {
       ok: false,
       error_code: 'XML_XXE_FORBIDDEN',
@@ -196,7 +213,7 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
   }
 
   // Strip comments and processing instructions safely before structural extraction.
-  const cleaned = xmlRaw
+  const cleaned = withoutBom
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<\?[\s\S]*?\?>/g, '')
     .trim();

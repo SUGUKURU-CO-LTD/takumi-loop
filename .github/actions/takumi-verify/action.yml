@@ -89,8 +89,9 @@ runs:
           fi
         fi
 
-        REPORT_FILE="$(mktemp "${RUNNER_TEMP}/takumi-report-XXXXXX.json")"
-        rm -f "${REPORT_FILE}"
+        REPORT_BASE="$(mktemp "${RUNNER_TEMP}/takumi-report-XXXXXX")"
+        rm -f "${REPORT_BASE}"
+        REPORT_FILE="${REPORT_BASE}.json"
 
         ARGS=()
         if [ "${TAKUMI_PROFILE}" = "verify-all" ]; then
