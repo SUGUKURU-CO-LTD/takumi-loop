@@ -55,7 +55,7 @@ pnpm check:sources
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
   id: takumi
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.0
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.1
   with:
     profile: jp-invoice
     # input と batch はどちらか一方のみ指定（両方指定は ERROR / exit 3）
@@ -76,7 +76,7 @@ pnpm check:sources
 ```
 
 - `mode: advisory`（既定）はマージを止めず、`$GITHUB_STEP_SUMMARY` に判定・根拠・未検証範囲を出力します。`mode: strict` 指定時のみ終了コード `0/1/2/3` を伝播させます。
-- `sarif: "true"` を指定すると（`jp-invoice` 単一/batch および `verify-all`）、`report-path`（JSON）に加えて `sarif-path`（SARIF 2.1.0）を出力します。
+- `sarif: "true"` を指定すると（`jp-invoice` 単一/batch、`jp-issuer`、および `verify-all`）、`report-path`（JSON）に加えて `sarif-path`（SARIF 2.1.0）を出力します。
 
 - 採点時の LLM API 呼び出しは **0回**、外部ネットワーク接続なし。
 - 欠落・重複・タイムアウト・不正入力では絶対に `0`（`PASS`）を返さない fail-closed 設計。

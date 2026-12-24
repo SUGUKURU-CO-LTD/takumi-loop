@@ -1,11 +1,11 @@
 {
   "name": "@sugukuru/takumi-loop",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Takumi Loop (匠) — Antigravity native plugin & host-independent deterministic verification engine for Japanese statutory, public specification, and business logic rules.",
   "license": "Apache-2.0",
   "author": {
     "name": "SUGUKURU Co., Ltd.",
-    "url": "https://github.com/SUGUKURU-CO-LTD"
+    "url": "https://sugu-kuru.co.jp"
   },
   "type": "module",
   "files": [

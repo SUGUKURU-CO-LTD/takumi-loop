@@ -1,7 +1,7 @@
 # Google Antigravity Marketplace Submission Kit — Takumi Loop（匠）
 
-**Prepared for**: `v0.5.0` (`RULE_SET_VERSION = 1.3.0`)  
-**Status**: **Ready for Partner Intake Form Submission** (merge PR to `main`, apply optional `rules/AGENTS.md` scope header if desired, then submit the official form)
+**Prepared for**: `v0.5.1` (`RULE_SET_VERSION = 1.3.0`)  
+**Status**: **Ready for Partner Intake Form Submission** (merge PR #23 to `main`, optionally tag `v0.5.1` Release, then submit the official form)
 
 ---
 
@@ -19,7 +19,7 @@
 | **Human Decision 1**: Repository visibility (`PRIVATE` → `PUBLIC`) | ✅ **DONE (`PUBLIC`)** | Confirmed `PUBLIC` at `https://github.com/SUGUKURU-CO-LTD/takumi-loop` |
 | **Human Decision 2**: Contact email & legal disclaimer | ✅ **DONE** | `info@sugu-kuru.co.jp` and EN/JA 4-point disclaimer & limitation of liability added to `PRIVACY.md`, `SECURITY.md`, `README.md`, `README.ja.md` |
 | **Human Decision 3**: Submit Antigravity Marketplace Partner Intake Form | ⏳ **Ready to Submit** | Official form: `https://forms.gle/2EX5RFYPoJe1UgxR9` (source: `antigravity.google/docs/build-plugins`). Post-publish deep link: `antigravity://plugin/takumi-loop?marketplace=antigravity-plugins-partners` |
-| **Human Decision 4**: Prepend workspace-scope header to `rules/AGENTS.md` | ⏳ **Optional Recommended** | Protected by `PreToolUse`; see Section 4 below for copy-paste snippet |
+| **Human Decision 4**: Prepend workspace-scope header to `rules/AGENTS.md` | ✅ **DONE** | Committed locally (`fdc5ee7`) and pushed with PR #23 |
 
 > **Honest Unverified Boundaries**: Human effort time trial (**`U4`**) remains **`UNVERIFIED`**, and macOS native `agy` GUI / non-Antigravity host GUIs / updated inline card GUI click-through remain **`UNVERIFIED`**.
 
@@ -29,7 +29,7 @@
 
 - **Plugin Name**: `takumi-loop`
 - **Display Name**: `Takumi Loop（匠）`
-- **Version**: `0.5.0`
+- **Version**: `0.5.1`
 - **License**: `Apache-2.0`
 - **Repository URL**: `https://github.com/SUGUKURU-CO-LTD/takumi-loop`
 - **Publisher / Contact Email**: `SUGUKURU Co., Ltd.（スグクル株式会社） — info@sugu-kuru.co.jp`

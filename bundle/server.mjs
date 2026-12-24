@@ -40558,6 +40558,7 @@ function formatReportAsText(report) {
 }
 
 // server/index.ts
+var PLUGIN_VERSION = "0.5.1";
 var UI_RESOURCE_URI = "ui://takumi-loop/result.html";
 function resolveUiHtmlPath() {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -40578,7 +40579,7 @@ function resolveUiHtmlPath() {
 function createTakumiMcpServer() {
   const server = new McpServer({
     name: "takumi-loop",
-    version: ENGINE_VERSION
+    version: PLUGIN_VERSION
   });
   const uiHtmlPath = resolveUiHtmlPath();
   const uiResourceMeta = {
@@ -40836,6 +40837,7 @@ if (isDirectExecution) {
   });
 }
 export {
+  PLUGIN_VERSION,
   UI_RESOURCE_URI,
   createTakumiMcpServer
 };

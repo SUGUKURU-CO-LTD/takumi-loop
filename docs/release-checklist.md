@@ -1,7 +1,7 @@
 # 公開前チェックリスト（Release Checklist）
 
-- **対象**: `takumi-loop` v0.5.0（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル）
-- **作成日**: 2026-12-24（`v0.5.0` 同期更新）
+- **対象**: `takumi-loop` v0.5.1（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル）
+- **作成日**: 2026-12-24（`v0.5.1` 同期更新）
 - **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
 
 ---
@@ -41,7 +41,7 @@
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
 | G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop で PR #1 / PR #2 マージ済、`main` 直接 push 禁止） |
-| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（`PUBLIC` 公開済）・連絡先 `info@sugu-kuru.co.jp` & 日英免責確定済。残作業は任意推奨の `rules/AGENTS.md` スコープ編集と人間による公式フォーム（`https://forms.gle/2EX5RFYPoJe1UgxR9`）送信のみ | ⏳ フォーム送信待ち（`PUBLIC` 公開済） |
+| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（`PUBLIC` 公開済）・連絡先 `info@sugu-kuru.co.jp` & 日英免責確定済・`rules/AGENTS.md` スコープ限定（`fdc5ee7`）反映済。残作業は PR #23 マージ（`v0.5.1`）と人間による公式フォーム（`https://forms.gle/2EX5RFYPoJe1UgxR9`）送信のみ | ⏳ フォーム送信待ち（`PUBLIC` 公開済） |
 | G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`**（`214c7e5`）& PR #189 **`MERGED`**（`9aec104`、Option C 非破壊注記・4/4 CI `SUCCESS`） |
 
 ---

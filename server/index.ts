@@ -18,7 +18,7 @@ import {
   RuleDefinitionSchema,
   VerificationRunReportSchema,
 } from '../core/schemas/index.js';
-import { ENGINE_VERSION, getRuleById, listRules } from '../core/rules/index.js';
+import { getRuleById, listRules } from '../core/rules/index.js';
 import {
   compareTwoCases,
   formatReportAsText,
@@ -26,6 +26,7 @@ import {
   runSyntheticVerification,
 } from '../core/engine/index.js';
 
+export const PLUGIN_VERSION = '0.5.1';
 export const UI_RESOURCE_URI = 'ui://takumi-loop/result.html';
 
 function resolveUiHtmlPath(): string {
@@ -48,7 +49,7 @@ function resolveUiHtmlPath(): string {
 export function createTakumiMcpServer(): McpServer {
   const server = new McpServer({
     name: 'takumi-loop',
-    version: ENGINE_VERSION,
+    version: PLUGIN_VERSION,
   });
 
   const uiHtmlPath = resolveUiHtmlPath();

@@ -26,6 +26,7 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
   it('exposes the 5 required tools and binds inline UI resource URI', async () => {
     await withMcpClient(async (client) => {
       const list = await client.listTools();
+      expect(client.getServerVersion()?.version).toBe('0.5.1');
       const names = list.tools.map((t) => t.name).sort();
       expect(names).toEqual([
         'takumi_compare_results',
@@ -71,7 +72,7 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       expect(html).toContain('ui/update-model-context');
       expect(html).toContain("msg.method === 'ping'");
       expect(html).toContain('takumi_verify_xml');
-      expect(html).toContain("version: '0.5.0'");
+      expect(html).toContain("version: '0.5.1'");
       expect(html).not.toContain('clientCapabilities');
       expect(html).not.toMatch(/<script[^>]+src=/i);
     });

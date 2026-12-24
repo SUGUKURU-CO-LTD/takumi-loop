@@ -304,7 +304,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run Takumi Loop (advisory mode — does not block merge)
         id: takumi
-        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.0
+        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.1
         with:
           profile: jp-invoice
           input: examples/jp-invoice/xml/geps-valid.xml

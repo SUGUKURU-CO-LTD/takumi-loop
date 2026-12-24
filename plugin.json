@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "takumi-loop",
   "displayName": "Takumi Loop（匠）",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "日本の法令・公的仕様（JP PINT・GEPS・GECS・国税庁）の境界条件をゼロLLM・決定論的に検証するAntigravityプラグイン。Deterministic Japanese e-invoice (JP PINT / GEPS / GECS) & NTA tax-issuer verifier with inline MCP Apps UI and official citations.",
   "logo": "assets/logo.svg",
   "homepage": "https://github.com/SUGUKURU-CO-LTD/takumi-loop#readme",
@@ -13,7 +13,7 @@
   ],
   "author": {
     "name": "SUGUKURU Co., Ltd.",
-    "url": "https://github.com/SUGUKURU-CO-LTD"
+    "url": "https://sugu-kuru.co.jp"
   },
   "repository": "https://github.com/SUGUKURU-CO-LTD/takumi-loop",
   "license": "Apache-2.0",
