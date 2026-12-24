@@ -196,7 +196,7 @@ function buildInitSnippet(host: 'cursor' | 'claude' | 'github-actions'): string 
                 hooks: [
                   {
                     type: 'command',
-                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'pre-tool-guard.mjs')}"`,
+                    command: `node "${resolve(hooksDir, 'pre-tool-guard.mjs')}" --host=claude`,
                     timeout: 10,
                   },
                 ],
@@ -208,7 +208,7 @@ function buildInitSnippet(host: 'cursor' | 'claude' | 'github-actions'): string 
                 hooks: [
                   {
                     type: 'command',
-                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'post-edit-check.mjs')}"`,
+                    command: `node "${resolve(hooksDir, 'post-edit-check.mjs')}" --host=claude`,
                     timeout: 10,
                   },
                 ],
@@ -219,7 +219,7 @@ function buildInitSnippet(host: 'cursor' | 'claude' | 'github-actions'): string 
                 hooks: [
                   {
                     type: 'command',
-                    command: `TAKUMI_HOOK_HOST=claude node "${resolve(hooksDir, 'stop-gate.mjs')}"`,
+                    command: `node "${resolve(hooksDir, 'stop-gate.mjs')}" --host=claude`,
                     timeout: 10,
                   },
                 ],
@@ -391,6 +391,7 @@ function main(): void {
         ...(roundingMode !== undefined ? { rounding_mode: roundingMode } : {}),
       });
       if (reportPath) {
+        mkdirSync(dirname(resolve(reportPath)), { recursive: true });
         writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
       }
       console.log(format === 'json' ? JSON.stringify(report, null, 2) : formatXmlReportAsText(report));
@@ -478,6 +479,7 @@ function main(): void {
         llm_calls: 0,
       };
       if (reportPath) {
+        mkdirSync(dirname(resolve(reportPath)), { recursive: true });
         writeFileSync(reportPath, JSON.stringify(payload, null, 2), 'utf8');
       }
       console.log(JSON.stringify(payload, null, 2));

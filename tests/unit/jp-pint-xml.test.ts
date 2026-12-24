@@ -219,4 +219,35 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
       ),
     ).toBe(true);
   });
+
+  it('does not leak nested TaxScheme ID ("VAT") as tax_category_code when category ID is omitted', () => {
+    const xml = `
+      <Invoice>
+        <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.2.0</cbc:CustomizationID>
+        <cac:InvoiceLine>
+          <cbc:ID>1</cbc:ID>
+          <cbc:LineExtensionAmount>100</cbc:LineExtensionAmount>
+          <cac:ClassifiedTaxCategory>
+            <cbc:Percent>10</cbc:Percent>
+            <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+          </cac:ClassifiedTaxCategory>
+        </cac:InvoiceLine>
+        <cac:TaxTotal>
+          <cac:TaxSubtotal>
+            <cbc:TaxAmount>10</cbc:TaxAmount>
+            <cac:TaxCategory>
+              <cbc:Percent>10</cbc:Percent>
+              <cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme>
+            </cac:TaxCategory>
+          </cac:TaxSubtotal>
+        </cac:TaxTotal>
+      </Invoice>
+    `;
+    const parsed = parseJpPintInvoiceXml(xml);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.invoice_lines[0]?.tax_category_code).toBeNull();
+      expect(parsed.data.tax_subtotals[0]?.tax_category_code).toBeNull();
+    }
+  });
 });

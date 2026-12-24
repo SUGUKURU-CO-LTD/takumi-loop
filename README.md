@@ -52,7 +52,7 @@ agy plugin disable takumi-loop
 ## Components
 
 - `plugin.json`, `mcp_config.json`, `hooks.json` — Antigravity native plugin manifest, stdio MCP config, and lifecycle hooks
-- `core/` — Host-independent verification engine, frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-issuer`), CLI, domain mutation runner (zero references to `evaluator/`)
+- `core/` — Host-independent verification engine, frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml`, `jp-issuer`), CLI, domain mutation runner (zero references to `evaluator/`)
 - `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
 - `skills/` — `/takumi-check`, `/jp-invoice`
 - `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)

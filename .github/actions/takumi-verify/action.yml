@@ -64,8 +64,33 @@ runs:
         TAKUMI_MODE: ${{ inputs.mode }}
       run: |
         set +e
-        CLI_JS="${TAKUMI_ACTION_PATH}/../../../dist/core/cli.js"
-        REPORT_FILE="${RUNNER_TEMP}/takumi-report.json"
+        ACTION_ROOT="$(cd "${TAKUMI_ACTION_PATH}/../../.." && pwd)"
+        CLI_JS="${ACTION_ROOT}/dist/core/cli.js"
+        if [ ! -f "${CLI_JS}" ]; then
+          if command -v pnpm >/dev/null 2>&1; then
+            PNPM_CMD=(pnpm)
+          else
+            PNPM_CMD=(npx --yes pnpm@12.29.0)
+          fi
+          "${PNPM_CMD[@]}" --dir "${ACTION_ROOT}" install --frozen-lockfile --ignore-scripts
+          BUILD_EXIT=$?
+          if [ "${BUILD_EXIT}" -eq 0 ]; then
+            "${PNPM_CMD[@]}" --dir "${ACTION_ROOT}" build
+            BUILD_EXIT=$?
+          fi
+          if [ "${BUILD_EXIT}" -ne 0 ]; then
+            echo "status=ERROR" >> "${GITHUB_OUTPUT}"
+            echo "exit-code=3" >> "${GITHUB_OUTPUT}"
+            echo "report-path=" >> "${GITHUB_OUTPUT}"
+            if [ "${TAKUMI_MODE}" = "strict" ]; then
+              exit 3
+            fi
+            exit 0
+          fi
+        fi
+
+        REPORT_FILE="$(mktemp "${RUNNER_TEMP}/takumi-report-XXXXXX.json")"
+        rm -f "${REPORT_FILE}"
 
         ARGS=()
         if [ "${TAKUMI_PROFILE}" = "verify-all" ]; then
