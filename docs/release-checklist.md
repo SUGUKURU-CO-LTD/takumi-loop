@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト（81件） | `pnpm test` | ☑ PASS | 8ファイル / 81テスト全件合格（2026-12-24 確認済・`package.json` `files` 隔離テスト含む） |
+| T4 | 全自動テスト（82件） | `pnpm test` | ☑ PASS | 8ファイル / 82テスト全件合格（2026-12-24 確認済・Antigravity ネイティブ `toolCall` Hooks 回帰テスト含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | 2026-12-24 再実行確認済（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` 除外確認済 |
@@ -45,7 +45,7 @@
 |---|---|---|
 | U1 | Antigravity Electron チャットUI上のインラインカード描画（Light / Dark 視認性、バッジ折返し） | ☑ PASS（2026-12-24 人間目視確認済） |
 | U2 | カード上の「修正例を比較」ボタン操作による `FAIL → PASS` 遷移確認 | ☑ PASS（2026-12-24 人間目視確認済） |
-| U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | ⏳ 未確認（`UNVERIFIED`） |
+| U3 | 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認 | 🔄 修正済・Round-2再実測待ち（Round-1 CLI 1.5.9 で `toolCall` スキーマ不一致を検出し PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で修正済） |
 | U4 | 人間による工数タイムトライアル（[time-trial-protocol.md](./time-trial-protocol.md)）実施と D10 判定記録 | ⏳ 未実施 |
 | U5 | 公開先 OS（Windows / macOS）での導入・無効化・CI検証 | 3-OS CI（`macos` / `ubuntu` / `windows`）PASS、Windows `disable` → `enable` → `validate --strict` PASS（macOS native `agy` GUI・他ホスト GUI は `UNVERIFIED`） |
 

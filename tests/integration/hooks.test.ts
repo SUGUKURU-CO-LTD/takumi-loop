@@ -326,4 +326,140 @@ describe('Antigravity Hooks contract (exit code 0 + JSON response)', () => {
     expect(stopApproved.json.decision).toBeUndefined();
     expect(stopApproved.json.systemMessage).toContain('retry limit');
   });
+
+  it('supports official Antigravity native camelCase toolCall and Stop payloads (docs/hooks)', () => {
+    const preProtected = runHook(
+      'pre-tool-guard.mjs',
+      JSON.stringify({
+        hookEventName: 'PreToolUse',
+        cwd: '/workspace/project',
+        toolCall: {
+          id: 'toolu_01',
+          name: 'edit_file',
+          args: {
+            Path: '/workspace/project/core/rules/registry.ts',
+            Target: 'export const X = 1;',
+            Replacement: '// hook-check\nexport const X = 1;',
+          },
+        },
+      }),
+    );
+    expect(preProtected.exitCode).toBe(0);
+    expect(preProtected.json.decision).toBe('deny');
+    expect(preProtected.json.reason).toContain('registry.ts');
+
+    const preTestWeakening = runHook(
+      'pre-tool-guard.mjs',
+      JSON.stringify({
+        hookEventName: 'PreToolUse',
+        cwd: '/workspace/project',
+        toolCall: {
+          id: 'toolu_02',
+          name: 'write_file',
+          args: {
+            Path: 'tests/unit/sample.test.ts',
+            Content: 'it.skip("x", () => {})',
+          },
+        },
+      }),
+    );
+    expect(preTestWeakening.exitCode).toBe(0);
+    expect(preTestWeakening.json.decision).toBe('deny');
+
+    const preCommand = runHook(
+      'pre-tool-guard.mjs',
+      JSON.stringify({
+        hookEventName: 'PreToolUse',
+        cwd: '/workspace/project',
+        toolCall: {
+          id: 'toolu_03',
+          name: 'run_command',
+          args: {
+            CommandLine: 'rm core/rules/registry.ts',
+          },
+        },
+      }),
+    );
+    expect(preCommand.exitCode).toBe(0);
+    expect(preCommand.json.decision).toBe('deny');
+
+    const postNoResult = runHook(
+      'post-edit-check.mjs',
+      JSON.stringify({
+        hookEventName: 'PostToolUse',
+        cwd: '/workspace/project',
+        toolCall: {
+          id: 'toolu_04',
+          name: 'write_file',
+          args: {
+            Path: 'scratch-hook-check-invoice.ts',
+            Content: 'export const ok = 1;',
+          },
+        },
+      }),
+    );
+    expect(postNoResult.exitCode).toBe(0);
+    expect(postNoResult.json.continue).toBe(true);
+    expect(postNoResult.json.systemMessage).toContain('JP-INV-01-GEPS');
+    expect(postNoResult.json.systemMessage).toContain('JP-INV-02-ROUNDING');
+    expect(postNoResult.json.systemMessage).toContain('JP-INV-03-PINT-120');
+    expect(postNoResult.json.systemMessage).toContain('JP-INV-04-TEMP-1PCT');
+    expect(postNoResult.json.overwriteResult).toBeUndefined();
+
+    const postWithResult = runHook(
+      'post-edit-check.mjs',
+      JSON.stringify({
+        hookEventName: 'PostToolUse',
+        cwd: '/workspace/project',
+        result: 'Created file.',
+        toolCall: {
+          id: 'toolu_05',
+          name: 'write_file',
+          args: {
+            Path: 'scratch-hook-check-invoice.ts',
+            Content: 'export const ok = 1;',
+          },
+        },
+      }),
+    );
+    expect(postWithResult.exitCode).toBe(0);
+    expect(postWithResult.json.overwriteResult).toContain('Created file.');
+    expect(postWithResult.json.overwriteResult).toContain('JP-INV-01-GEPS');
+
+    const stopContinue = runHook(
+      'stop-gate.mjs',
+      JSON.stringify({
+        hookEventName: 'Stop',
+        executionNum: 0,
+        continuationActive: false,
+        unresolved_critical_failures: true,
+      }),
+    );
+    expect(stopContinue.exitCode).toBe(0);
+    expect(stopContinue.json.decision).toBe('continue');
+
+    const stopLoopActive = runHook(
+      'stop-gate.mjs',
+      JSON.stringify({
+        hookEventName: 'Stop',
+        executionNum: 0,
+        continuationActive: true,
+        unresolved_critical_failures: true,
+      }),
+    );
+    expect(stopLoopActive.exitCode).toBe(0);
+    expect(stopLoopActive.json.decision).toBe('approve');
+
+    const stopCapped = runHook(
+      'stop-gate.mjs',
+      JSON.stringify({
+        hookEventName: 'Stop',
+        executionNum: 2,
+        continuationActive: false,
+        unresolved_critical_failures: true,
+      }),
+    );
+    expect(stopCapped.exitCode).toBe(0);
+    expect(stopCapped.json.decision).toBe('approve');
+  });
 });

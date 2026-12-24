@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 81テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 82テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -70,7 +70,7 @@
 | 項目 | 状態 | 理由 | 再開・確認条件 |
 |---|---|---|---|
 | Antigravity App GUI 上のプラグイン発見・カード実描画・クリック操作 | **PASS（2026-12-24 人間目視確認済）** | `agy plugin install .` 登録、実 Chrome + 実 stdio MCP ホストブリッジ全6項目操作、Antigravity Electron チャットUIでの `takumi_verify_case` 5ケース実実行（全期待ステータス一致・一意実行ID）、およびチャットUI上のインラインカード描画・動作の人間目視OKまで完了（ネイティブ Hooks 実発火は下段で別管理） | 完了（Hooks 実発火は別行で確認） |
-| Antigravity App によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | `UNVERIFIED` | CLI から直接 node 起動した契約試験のみ完了 | テスト専用プロファイル上の実エージェントセッションで発火ログ確認 |
+| Antigravity App / CLI によるネイティブ Hooks 実発火（タイムアウト時 fail-open 挙動含む） | **修正済・Round-2再実測待ち** | Round-1（CLI 1.5.9）で3フックすべて発火確認したが、stdin スキーマ不一致（`toolCall` vs `tool_name`）により `PreToolUse` 未ブロック・`PostToolUse` 通知なしの実不具合を検出（`Stop` は1回で正常終了）。PR #7 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) で公式ネイティブ契約（camelCase）へ修正・回帰テスト追加済 | 導入済みプラグイン再同期後に CLI 1.5.9 で Round-2 再実測して確定 |
 | 国税庁月末全件CSVにおける将来失効日／取消日の実収録有無 | **PASS（一次確認済）** | 2026-11-30時点2ファイル実測（ADR-0003）: `j_all_20261130.csv` 32/7,975件・`h_all_20261130_001.csv` 998/496,431件が `latest='1'` かつ `expireDate > 2026-11-30`（`cancelDate > 2026-11-30` は両ファイル0件、副次発見として `registrationDate > 2026-11-30` 計309件）。一時展開後即削除・個別PII非保持 | 残り4分割法人CSV・個人CSVの件数集計は未実施（任意） |
 | 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |
 | 人間の実作業時間（導入工数・規則更新工数・2経路目適用30%削減実証） | `UNVERIFIED` | 自動ベンチマークでは人間工数を計測不可 | 同一公開仕様・同等担当条件での手動タイムトライアル実施 |

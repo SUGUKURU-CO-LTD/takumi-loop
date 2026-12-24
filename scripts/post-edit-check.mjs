@@ -34,7 +34,14 @@ function detectRelatedRules(filePath) {
   const p = filePath.replace(/\\/g, '/').toLowerCase();
   const rules = [];
   if (p.includes('invoice') || p.includes('pint') || p.includes('geps') || p.includes('gecs')) {
-    rules.push('JP-INV-01-GEPS', 'JP-INV-01-GECS', 'JP-INV-01-PINT', 'JP-INV-02-ROUNDING');
+    rules.push(
+      'JP-INV-01-GEPS',
+      'JP-INV-01-GECS',
+      'JP-INV-01-PINT',
+      'JP-INV-02-ROUNDING',
+      'JP-INV-03-PINT-120',
+      'JP-INV-04-TEMP-1PCT',
+    );
   }
   if (p.includes('issuer') || p.includes('counterparty') || p.includes('houjin')) {
     rules.push(
@@ -44,6 +51,7 @@ function detectRelatedRules(filePath) {
       'JP-ISSUER-04-NOTFOUND-UNAVAILABLE',
       'JP-ISSUER-05-CROSS-TOOL',
       'JP-ISSUER-06-PRIVACY',
+      'JP-ISSUER-07-FUTURE-REG',
     );
   }
   return rules;
@@ -69,13 +77,23 @@ try {
     });
   }
 
-  const toolName = String(event?.tool_name ?? event?.toolName ?? '');
+  const toolCall = event?.toolCall ?? event?.tool_call ?? null;
+  const toolName = String(toolCall?.name ?? event?.tool_name ?? event?.toolName ?? '');
   if (!/write|edit|replace|patch/i.test(toolName)) {
     respond({ continue: true });
   }
 
-  const toolInput = event?.tool_input ?? event?.toolInput ?? {};
-  const targetRaw = String(toolInput?.Path ?? toolInput?.path ?? toolInput?.file_path ?? '');
+  const toolInput =
+    toolCall?.args ?? toolCall?.arguments ?? event?.tool_input ?? event?.toolInput ?? {};
+  const targetRaw = String(
+    toolInput?.Path ??
+      toolInput?.path ??
+      toolInput?.file_path ??
+      toolInput?.TargetFile ??
+      toolInput?.AbsolutePath ??
+      toolInput?.FilePath ??
+      '',
+  );
   const agentCwd = String(event?.cwd ?? '');
 
   if (!targetRaw) {
@@ -117,9 +135,17 @@ try {
   }
 
   if (messages.length > 0) {
+    const advisory = `[Takumi Loop] ${messages.join(' | ')}`;
+    if (!isClaudeHost && typeof event?.result === 'string') {
+      respond({
+        continue: true,
+        systemMessage: advisory,
+        overwriteResult: event.result ? `${event.result}\n\n${advisory}` : advisory,
+      });
+    }
     respond({
       continue: true,
-      systemMessage: `[Takumi Loop] ${messages.join(' | ')}`,
+      systemMessage: advisory,
     });
   }
 
