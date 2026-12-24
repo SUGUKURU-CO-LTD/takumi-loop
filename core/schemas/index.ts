@@ -227,6 +227,9 @@ export const ALLOWED_CASE_IDS = [
   'issuer-future-expiration-review',
   'issuer-future-expire-confirmed-fail',
   'issuer-future-expire-fixed-pass',
+  'issuer-future-reg-review',
+  'issuer-future-reg-strict-fail',
+  'issuer-future-reg-warn-pass',
   'issuer-reregistration-gap-pass',
 ] as const;
 
@@ -246,6 +249,7 @@ export const ALLOWED_RULE_IDS = [
   'JP-ISSUER-04-NOTFOUND-UNAVAILABLE',
   'JP-ISSUER-05-CROSS-TOOL',
   'JP-ISSUER-06-PRIVACY',
+  'JP-ISSUER-07-FUTURE-REG',
 ] as const;
 
 export const AllowedRuleIdSchema = z.enum(ALLOWED_RULE_IDS);

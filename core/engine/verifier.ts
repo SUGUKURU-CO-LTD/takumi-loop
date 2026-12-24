@@ -14,7 +14,11 @@ import {
   evaluatePintLineTaxRule,
   evaluateTemporaryTaxRate,
 } from '../adapters/jp-invoice.js';
-import { evaluateFutureExpiration, evaluateIssuerReregistration } from '../adapters/jp-issuer.js';
+import {
+  evaluateFutureExpiration,
+  evaluateFutureRegistration,
+  evaluateIssuerReregistration,
+} from '../adapters/jp-issuer.js';
 import { getSyntheticCase, listAvailableCasesSummary, type SyntheticCaseDefinition } from './cases.js';
 import { countResults, resolveOverallStatus } from './status.js';
 
@@ -45,7 +49,9 @@ function evaluateSingleCase(def: SyntheticCaseDefinition): CaseVerificationResul
             ? evaluateTemporaryTaxRate(def.input)
             : def.rule_selector === 'future_expire'
               ? evaluateFutureExpiration(def.input)
-              : evaluateIssuerReregistration(def.input);
+              : def.rule_selector === 'future_registration'
+                ? evaluateFutureRegistration(def.input)
+                : evaluateIssuerReregistration(def.input);
 
   return {
     result_id: `res:${def.case_id}:${evalResult.rule_id}`,
@@ -110,7 +116,9 @@ function expectedResultId(def: SyntheticCaseDefinition): string {
   const ruleId =
     def.rule_selector === 'future_expire'
       ? 'JP-ISSUER-03-FUTURE-EXPIRE'
-      : 'JP-ISSUER-02-REREGISTRATION';
+      : def.rule_selector === 'future_registration'
+        ? 'JP-ISSUER-07-FUTURE-REG'
+        : 'JP-ISSUER-02-REREGISTRATION';
   return `res:${def.case_id}:${ruleId}`;
 }
 

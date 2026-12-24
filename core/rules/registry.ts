@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { RuleDefinition, RuleProfile, RuleCitation } from '../schemas/index.js';
 import { RuleDefinitionSchema } from '../schemas/index.js';
 
-export const RULE_SET_VERSION = '1.2.0';
+export const RULE_SET_VERSION = '1.3.0';
 export const ENGINE_VERSION = '0.1.0';
 export const RETRIEVED_AT_DATE = '2026-12-24';
 
@@ -493,6 +493,44 @@ const RAW_RULES: ReadonlyArray<Omit<RuleDefinition, 'sha256'>> = [
         excerpt_summary:
           '2027-03-31に8%で販売した対象商品を2027-04に返品した場合、元の販売に対応する返還は原則8%。経過措置等の未確認時は保留する。',
         retrieved_at: RETRIEVED_AT_DATE,
+      },
+    ],
+    approved_status: 'pending_review',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-ISSUER-07-FUTURE-REG',
+    version: '1.0.0',
+    profile: 'jp-issuer',
+    title: '将来登録予定日（registrationDate > data_as_of）におけるステータス整合',
+    summary:
+      '国税庁 2026-11-30 月末全件CSV実測により、最新行（latest="1"）に data_as_of より将来の登録年月日を含む新規登録予定行が計309件実在することを確認（j_all_20261130.csv: 5/7,975件、h_all_20261130_001.csv: 304/496,431件）。契約方針（strict_as_of / warn_compatible）未決定の間は REVIEW で隔離する。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/download/zenken/',
+    source_reference:
+      '国税庁 月末全件データ（2026-11-30時点 CSV実測: 計309件の将来登録予定行） / ADR-0005',
+    published_at: '2026-12-24',
+    retrieved_at: RETRIEVED_AT_DATE,
+    effective_from: '2026-12-24',
+    effective_until: null,
+    applicability: '全登録期間の registration_date が data_as_of より将来であるレコード',
+    exceptions: [
+      '既存インターフェース契約（v1.9）の扱い方針（future_registration_policy）が未確定／undecided の間は断定せず REVIEW を返す',
+      '既に data_as_of 以前から有効な別登録期間を持つ場合は対象外とする',
+    ],
+    expected_behavior:
+      'policy="undecided" では REVIEW。policy="strict_as_of" では基準日前に status="registered" を返さないこと。policy="warn_compatible" では warnings に FUTURE_REGISTRATION_DATE または summary_text に「登録予定」を含めること。',
+    evidence: [
+      {
+        id: 'EV-NTA-ZENKEN-FUTURE-REG',
+        title: '国税庁 2026-11-30 月末全件CSV 将来登録日匿名集計',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/download/zenken/',
+        source_reference: 'j_all_20261130.csv / h_all_20261130_001.csv（ADR-0005）',
+        excerpt_summary:
+          '2026-11-30 時点の2ファイル合計504,406行中、latest="1" かつ registrationDate > 2026-11-30 の行が計309件（j_all: 5件 / h_all_001: 304件）実在。',
+        retrieved_at: RETRIEVED_AT_DATE,
+        verification_note: '個別事業者情報・登録番号は一切非保持。残り4分割法人CSV・個人CSVの件数は未集計。',
       },
     ],
     approved_status: 'pending_review',
