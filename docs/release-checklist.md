@@ -1,6 +1,6 @@
 # 公開前チェックリスト（Release Checklist）
 
-- **対象**: `takumi-loop` v0.1.0（Antigravity ネイティブプラグイン）
+- **対象**: `takumi-loop` v0.1.0（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース）
 - **作成日**: 2026-12-24
 - **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
 
@@ -12,13 +12,14 @@
 |---|---|---|---|---|
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
-| T3 | ビルド生成 | `pnpm build` | ☑ 過去PASS | ソースコード変更時は再実行 |
-| T4 | 全自動テスト（62件） | `pnpm test` | ☑ PASS | 7ファイル / 62テスト全件合格（2026-12-24 確認済） |
-| T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ 過去PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
+| T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
+| T4 | 全自動テスト（72件） | `pnpm test` | ☑ PASS | 8ファイル / 72テスト全件合格（2026-12-24 確認済） |
+| T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | 2026-12-24 再実行確認済（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
-| T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ 過去PASS | `pnpm test` に包含 |
+| T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` 除外確認済 |
 | T8 | MCP 5ケース実機実行（S1b） | `takumi_verify_case` 5ケース（`FAIL` / `PASS` / `REVIEW` / `ERROR` / `FAIL`） | ☑ PASS | 全期待ステータス一致・一意実行ID（`verification-log.md`） |
 | T9 | 隔離リポジトリ無変更 | `git -C .isolated/mcp-houjin-bangou status --short` が空 | ☑ PASS | 差分0確認済（2026-12-24） |
+| T10 | 統合ゲート一括検証 | `pnpm verify:all`（typecheck / lint / build / test / benchmark / mutate:domain） | ☑ PASS | `benchmark` 84件・再現差0・故障誤合格0 / `mutate:domain` 7/7 killed + 1 equivalent（2026-12-24 確認済） |
 
 ---
 
@@ -29,7 +30,7 @@
 | G1 | **実データ・PII 非混入** | 実在の登録番号・個人情報・給与・実請求データ・秘密鍵・APIトークンがリポジトリ・プラグイン・ログ・ドキュメントに含まれていないこと | ☑ PASS（2026-12-24 最終スキャン `SECRET_SCAN=CLEAN`） |
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
-| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop へ push） |
+| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop で PR #1 / PR #2 マージ済、`main` 直接 push 禁止） |
 | G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
 | G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ **`MERGED`**（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188 — `test` / `CodeQL` / `analyze` / `dependency-review` 全4チェック合格） |
 
