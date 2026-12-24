@@ -5,6 +5,21 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-24
+
+### Added
+- **JP PINT UBL 2.1 XML Parser & CLI (`core/adapters/jp-pint-xml.ts`)**:
+  - Zero-dependency, offline, XXE-safe parser rejecting `<!DOCTYPE` / `<!ENTITY`, empty inputs, oversized (>1 MiB) payloads, and malformed/unclosed XML with `ERROR` (exit `3`).
+  - Extracts `CustomizationID` (`1.1.3` / `1.2.0`), `IssueDate`, `IBT-010` + occurrence count, `IBT-011` + occurrence count, `InvoiceLine` tax category/rate, and `TaxTotal/TaxSubtotal`.
+  - CLI command `takumi verify --profile jp-invoice --input <file.xml> --destination <GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED> [--spec] [--rounding] [--expected-id] [--report]`.
+  - 6 synthetic UBL 2.1 XML fixtures under `examples/jp-invoice/xml/` (included in `package.json` `files` allowlist).
+- **Reusable GitHub Action & Multi-Host Scaffolding**:
+  - `.github/actions/takumi-verify/action.yml` Composite Action defaulting to non-blocking `mode: advisory` (writes `$GITHUB_STEP_SUMMARY`) with opt-in `mode: strict`.
+  - CLI command `takumi init --host cursor|claude|github-actions [--out <path>] [--dry-run]` refusing to overwrite existing files.
+- **S8 / D10 Technical Decision & S9 Demo Draft**:
+  - Added `docs/technical-decision.md` (D10 limited-continuation verdict with exact verified evidence and unverified disclosures).
+  - Added `docs/demo-draft.md` (internal S9 script, citations 公1–公9, misinterpretation-prevention notices, 4 customer interview questions).
+
 ## [0.1.0] - 2026-12-24
 
 Initial release candidate for internal pilot use by SUGUKURU Co., Ltd. (`RULE_SET_VERSION = 1.3.0`).

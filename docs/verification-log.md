@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 8ファイル / 82テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 10ファイル / 93テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -31,6 +31,7 @@
 | 構造工数比較スクリプト | `pnpm benchmark:effort` | 自動実行 | **PASS** | 反映面数 0 vs 4、欠陥 10/12 vs 12/12、`REVIEW` 0/4 vs 4/4（人間実作業時間は `UNVERIFIED`） |
 | Cursor CLI 検出確認 | `cursor --version` | 実CLI（Windows） | **PASS** | Cursor `3.34.8`（x64）存在確認（※実MCP接続UI試験は `UNVERIFIED`） |
 | `mcp-houjin-bangou` Option C PR #189 マージ | `gh pr view 189` | GitHub | **MERGED** | https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （`9aec104`、4/4 CI `SUCCESS`：`test` / `analyze` / `CodeQL` / `dependency-review`） |
+| `v0.2.0` JP PINT XML & `takumi init` & Composite Action | `pnpm verify:all` | 自動実行 | **PASS** | ゼロ依存 XXE 安全パーサー（`core/adapters/jp-pint-xml.ts`）、合成 XML 6種、`takumi init` 上書き拒否、`.github/actions/takumi-verify/action.yml`（既定 `advisory`）、S8/D10 判定書・S9 デモ台本整備 |
 | Windows プラグイン無効化・再有効化・厳格検証 | `agy plugin disable` → `enable` → `validate --strict` | 実CLI（Windows） | **PASS** | `disabled` → `enabled` 復元確認、`Validation passed`（exit 0） |
 | クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（4ツール・13規則）、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |

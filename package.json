@@ -21,7 +21,8 @@
     "README.md",
     "README.ja.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "examples/jp-invoice/xml"
   ],
   "bin": {
     "takumi": "./dist/core/cli.js"
@@ -31,6 +32,7 @@
     "./rules": "./dist/core/rules/index.js",
     "./schemas": "./dist/core/schemas/index.js",
     "./adapters/jp-invoice": "./dist/core/adapters/jp-invoice.js",
+    "./adapters/jp-pint-xml": "./dist/core/adapters/jp-pint-xml.js",
     "./adapters/jp-issuer": "./dist/core/adapters/jp-issuer.js"
   },
   "engines": {
