@@ -55,7 +55,7 @@ agy plugin disable takumi-loop
 
 - `plugin.json`, `mcp_config.json`, `hooks.json` — Antigravity native plugin manifest, stdio MCP config, and lifecycle hooks
 - `core/` — Host-independent verification engine (`sarif.ts`, `status.ts`), frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml` — 9/9 OpenPeppol official UBL 2.1 XML compatibility with 12 synthetic fixtures, `jp-issuer`), CLI (`--batch`, `--report` on `verify-all`, `--format text|json|sarif`), domain mutation runner (zero references to `evaluator/`)
-- `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
+- `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) with 5 read-only tools (`takumi_verify_case`, `takumi_verify_xml` for raw in-memory JP PINT UBL 2.1 XML verification, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
 - `skills/` — `/takumi-check`, `/jp-invoice`
 - `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)
 - `evaluator/` — Separated benchmark runner (`run-benchmark.ts`), standalone Method A / Method B evaluators, and 28-case unseen evaluation suite (`unseen/cases-v1.ts`; never imported by `core/`, `server/`, or `plugin.json`)

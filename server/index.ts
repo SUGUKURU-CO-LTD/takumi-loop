@@ -11,6 +11,7 @@ import {
 import { z } from 'zod';
 import {
   VerifyCaseInputSchema,
+  VerifyXmlInputSchema,
   ListRulesInputSchema,
   GetEvidenceInputSchema,
   CompareResultsInputSchema,
@@ -21,6 +22,7 @@ import { ENGINE_VERSION, getRuleById, listRules } from '../core/rules/index.js';
 import {
   compareTwoCases,
   formatReportAsText,
+  runInlineXmlVerification,
   runSyntheticVerification,
 } from '../core/engine/index.js';
 
@@ -111,6 +113,42 @@ export function createTakumiMcpServer(): McpServer {
     async (args) => {
       const parsed = VerifyCaseInputSchema.parse(args);
       const report = runSyntheticVerification([parsed.case_id], parsed.compare_with_case_id);
+      return {
+        content: [
+          {
+            type: 'text',
+            text: formatReportAsText(report),
+          },
+        ],
+        structuredContent: report,
+      };
+    },
+  );
+
+  registerAppTool(
+    server,
+    'takumi_verify_xml',
+    {
+      title: 'Takumi Loop JP PINT XML 検証',
+      description:
+        'インラインで渡された JP PINT UBL 2.1 Invoice XML 文字列をメモリ上で決定論的に検証します（GEPS / GECS / JP PINT / 端数処理・LLM呼出0回）。XXE宣言（<!DOCTYPE / <!ENTITY）は ERROR 拒否し、ファイルパス・URL・コマンドは受け付けません。Deterministically verifies raw JP PINT UBL 2.1 XML text in-memory without file paths, URLs, or commands.',
+      inputSchema: VerifyXmlInputSchema.shape,
+      outputSchema: VerificationRunReportSchema.shape,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      _meta: {
+        ui: {
+          resourceUri: UI_RESOURCE_URI,
+        },
+      },
+    },
+    async (args) => {
+      const parsed = VerifyXmlInputSchema.parse(args);
+      const report = runInlineXmlVerification(parsed);
       return {
         content: [
           {

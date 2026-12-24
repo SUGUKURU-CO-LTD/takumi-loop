@@ -293,3 +293,41 @@ export const CompareResultsInputSchema = z
   })
   .strict();
 export type CompareResultsInput = z.infer<typeof CompareResultsInputSchema>;
+
+export const VerifyXmlInputSchema = z
+  .object({
+    xml: z
+      .string()
+      .min(1)
+      .max(1024 * 1024)
+      .describe(
+        '検証対象の JP PINT UBL 2.1 Invoice XML 文字列（最大 1 MiB。ファイルパス・URL は不可。XXE DOCTYPE/ENTITY 宣言は ERROR 拒否）。',
+      ),
+    buyer_designated_destination: z
+      .enum(['GEPS', 'GECS', 'PRIVATE_COMPANY', 'UNSPECIFIED'])
+      .optional()
+      .default('UNSPECIFIED')
+      .describe(
+        '発注者指定の提出経路（独立入力。XML 内の IBT-010 から推定しません。未指定時は REVIEW）。',
+      ),
+    expected_id: z
+      .string()
+      .max(128)
+      .optional()
+      .describe('GEPS の履行番号または GECS の請求書ID（任意）。'),
+    spec_version: z
+      .enum(['1.1.3', '1.2.0'])
+      .optional()
+      .describe('JP PINT 仕様バージョンの明示指定（任意）。'),
+    rounding_mode: z
+      .enum(['round_half_up', 'floor', 'ceil', 'unspecified'])
+      .optional()
+      .describe('端数処理設定（TaxSubtotal 検証用、任意）。'),
+    data_as_of: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe('データ基準日 YYYY-MM-DD（省略時は XML の IssueDate または既定値）。'),
+  })
+  .strict();
+export type VerifyXmlInput = z.infer<typeof VerifyXmlInputSchema>;

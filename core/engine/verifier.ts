@@ -5,6 +5,7 @@ import type {
   ComparisonSummary,
   IntegrityCheckSummary,
   VerificationRunReport,
+  VerifyXmlInput,
 } from '../schemas/index.js';
 import { VerificationRunReportSchema } from '../schemas/index.js';
 import { ENGINE_VERSION, RULE_SET_VERSION, requireRuleById, toRuleCitation } from '../rules/index.js';
@@ -19,6 +20,7 @@ import {
   evaluateFutureRegistration,
   evaluateIssuerReregistration,
 } from '../adapters/jp-issuer.js';
+import { verifyJpPintInvoiceXml } from '../adapters/jp-pint-xml.js';
 import { getSyntheticCase, listAvailableCasesSummary, type SyntheticCaseDefinition } from './cases.js';
 import { countResults, resolveOverallStatus } from './status.js';
 
@@ -355,6 +357,125 @@ export function compareTwoCases(
   options: RunOptions = {},
 ): VerificationRunReport {
   return runSyntheticVerification([baselineCaseId], candidateCaseId, options);
+}
+
+const DEFAULT_INLINE_XML_UNVERIFIED = [
+  '実際の GEPS / GECS ネットワーク送信および受付結果',
+  'XML スキーマ / Schematron 全規則の網羅検証（本ツールは JP PINT 主要境界・送信先・端数処理に限定）',
+  '適法性・税務判断',
+];
+
+export function runInlineXmlVerification(
+  input: VerifyXmlInput,
+  options: Pick<RunOptions, 'clock' | 'run_id'> = {},
+): VerificationRunReport {
+  const startedAt = options.clock ? options.clock() : new Date();
+  const runId = options.run_id ?? `run-${startedAt.getTime()}-${randomUUID().slice(0, 8)}`;
+
+  const xmlReport = verifyJpPintInvoiceXml(input.xml, {
+    buyer_designated_destination: input.buyer_designated_destination,
+    expected_id: input.expected_id ?? null,
+    ...(input.spec_version ? { spec_version: input.spec_version } : {}),
+    ...(input.rounding_mode ? { rounding_mode: input.rounding_mode } : {}),
+    ...(input.data_as_of ? { data_as_of: input.data_as_of } : {}),
+  });
+
+  const issueDate = xmlReport.parsed_summary?.issue_date ?? null;
+  const dataAsOf =
+    input.data_as_of ??
+    (issueDate && /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? issueDate : '2026-12-24');
+
+  const unverifiedSet = new Set<string>(DEFAULT_INLINE_XML_UNVERIFIED);
+  let results: CaseVerificationResult[];
+
+  if (xmlReport.error_code) {
+    const pintRule = requireRuleById('JP-INV-01-PINT');
+    const errMsg = xmlReport.error_message ?? 'XML検証エラー';
+    results = [
+      {
+        result_id: 'res:inline-xml:error',
+        case_id: 'inline-xml',
+        target_label: 'JP PINT XML 入力検証',
+        rule_id: pintRule.rule_id,
+        rule_version: pintRule.version,
+        status: 'ERROR',
+        expected_summary: 'XXE宣言なしの妥当な UBL 2.1 <Invoice> XML (1 MiB以下)',
+        actual_summary: xmlReport.error_code,
+        reason: errMsg,
+        diffs: [
+          {
+            field: 'xml',
+            label: 'XML入力',
+            expected: 'XXE宣言なしの妥当な UBL 2.1 <Invoice> XML (1 MiB以下)',
+            actual: xmlReport.error_code,
+            reason: errMsg,
+            severity: 'critical',
+          },
+        ],
+        citation: toRuleCitation(pintRule),
+        data_as_of: dataAsOf,
+        unverified_scope: [...DEFAULT_INLINE_XML_UNVERIFIED],
+        suggested_fix_case_id: null,
+        is_synthetic: false,
+      },
+    ];
+  } else {
+    const specLabel = xmlReport.parsed_summary?.detected_spec_version ?? 'unknown';
+    results = xmlReport.results.map((r, idx) => {
+      for (const u of r.unverified_scope) unverifiedSet.add(u);
+      return {
+        result_id: `res:inline-xml:${idx + 1}:${r.rule_id}`,
+        case_id: 'inline-xml',
+        target_label: `JP PINT XML (${specLabel})`,
+        rule_id: r.rule_id,
+        rule_version: r.citation.rule_version,
+        status: r.status,
+        expected_summary: r.expected_summary,
+        actual_summary: r.actual_summary,
+        reason: r.reason,
+        diffs: r.diffs,
+        citation: r.citation,
+        data_as_of: dataAsOf,
+        unverified_scope: r.unverified_scope,
+        suggested_fix_case_id: null,
+        is_synthetic: false,
+      };
+    });
+  }
+
+  const completedAt = options.clock ? options.clock() : new Date();
+  const report: VerificationRunReport = {
+    run_id: runId,
+    engine_version: ENGINE_VERSION,
+    rule_set_version: RULE_SET_VERSION,
+    target_commit_sha: 'inline-xml',
+    expected_commit_sha: 'inline-xml',
+    data_mode: 'isolated_adapter_measurement',
+    data_as_of: dataAsOf,
+    executed_at: startedAt.toISOString(),
+    duration_ms: Math.max(0, completedAt.getTime() - startedAt.getTime()),
+    overall_status: xmlReport.overall_status,
+    exit_code: xmlReport.exit_code,
+    counts: xmlReport.counts,
+    integrity: {
+      planned_count: results.length,
+      executed_count: results.length,
+      missing_result_ids: [],
+      duplicate_result_ids: [],
+      stale_commit_detected: false,
+      rule_version_mismatch: false,
+      timed_out: false,
+      interrupted: false,
+      applicability_undetermined: xmlReport.counts.review > 0,
+    },
+    results,
+    unverified_scope: [...unverifiedSet],
+    comparison: null,
+    available_cases: listAvailableCasesSummary(),
+    llm_calls: 0,
+  };
+
+  return VerificationRunReportSchema.parse(report);
 }
 
 export function formatReportAsText(report: VerificationRunReport): string {
