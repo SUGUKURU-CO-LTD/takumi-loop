@@ -3,7 +3,7 @@
     "takumi-loop": {
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/dist/server/index.js"
+        "${PLUGIN_ROOT}/bundle/server.mjs"
       ],
       "env": {
         "TAKUMI_PLUGIN_DATA": "${PLUGIN_DATA}"

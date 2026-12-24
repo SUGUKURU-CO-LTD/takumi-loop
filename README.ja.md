@@ -27,7 +27,8 @@
 pnpm install              # 依存インストール
 pnpm typecheck            # TypeScript型検査
 pnpm lint                 # ESLint
-pnpm build                # ビルド（dist/）
+pnpm build                # ビルド（dist/ + ゼロ依存単一バンドル bundle/server.mjs）
+pnpm build:bundle         # Marketplace 配布用単一バンドルのみ再生成（node_modules 不要）
 pnpm test                 # 全自動テスト（unit/integration/contract/acceptance/regression）
 pnpm validate:plugin      # agy plugin validate --strict .
 pnpm mutate:domain        # ドメイン固有7変異テスト（+等価変異1件）
