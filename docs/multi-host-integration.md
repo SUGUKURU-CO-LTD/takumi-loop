@@ -50,9 +50,12 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 - 許可リストID以外の引数（任意コマンド・ファイルパス・URL・期待値注入）は Zod `.strict()` スキーマで拒否されます。
 
 ### Hooks の互換注意点（ADR-0002）
-- 同梱の `scripts/pre-tool-guard.mjs` は Antigravity ネイティブ契約（exit code `0` + `{ decision: 'allow' | 'deny' | 'ask' }`）で応答します。
-- Claude Code 等へそのまま接続する場合は、`hookSpecificOutput.permissionDecision` 形式へ変換する薄いホスト別アダプターを挟んでください。
+- 同梱の3スクリプト（`scripts/pre-tool-guard.mjs`, `scripts/post-edit-check.mjs`, `scripts/stop-gate.mjs`）は既定で Antigravity ネイティブ契約（exit code `0` + `{ decision: 'allow' | 'deny' | 'ask' }` 等）で応答します。
+- Claude Code 等へ接続する場合は環境変数 `TAKUMI_HOOK_HOST=claude` または引数 `--host=claude` を指定すると、`hookSpecificOutput.permissionDecision` / `hookSpecificOutput.additionalContext` / `Stop` 用 `{ continue: true, systemMessage }` 形式へ自動変換されます（`tests/integration/hooks.test.ts` で契約検証済）。
 - いずれのホストでも通常フックは実行異常時に fail-open となり得るため、**フック単独を安全性の保証にせず**、CI の決定論的 CLI 検証を最終ゲートとして併用してください。
+
+### クロスホスト自動回帰テスト
+- `tests/integration/cli-cross-host.test.ts` にて、`node --preserve-symlinks dist/server/index.js` での MCP `initialize`（4ツール・13規則）、CLI `verify-all`（22ケース・`v1.3.0`）、`list-rules`（13規則・SHA-256検証）、`get-evidence`（`JP-ISSUER-07-FUTURE-REG`）、および `JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`）をサブプロセス検証済みです。
 
 ## 3. 検証済み範囲と未検証範囲
 

@@ -9,8 +9,24 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
+const isClaudeHost =
+  process.env.TAKUMI_HOOK_HOST === 'claude' ||
+  process.argv.includes('--host=claude') ||
+  (process.argv.includes('--host') &&
+    process.argv[process.argv.indexOf('--host') + 1] === 'claude');
+
 function respond(payload) {
-  process.stdout.write(JSON.stringify(payload) + '\n');
+  const out =
+    isClaudeHost && payload.systemMessage
+      ? {
+          continue: true,
+          hookSpecificOutput: {
+            hookEventName: 'PostToolUse',
+            additionalContext: payload.systemMessage,
+          },
+        }
+      : payload;
+  process.stdout.write(JSON.stringify(out) + '\n');
   process.exit(0);
 }
 
