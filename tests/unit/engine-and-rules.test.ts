@@ -14,6 +14,7 @@ import {
   buildExpectedPeriods,
   evaluateCrossToolConsistency,
   evaluateFutureExpiration,
+  evaluateFutureRegistration,
   evaluateIssuerBoundary,
   evaluateIssuerReregistration,
   evaluateNotFoundVsUnavailable,
@@ -1407,8 +1408,8 @@ describe('Stryker boundary mutation reinforcement', () => {
 });
 
 describe('ADR-0004: JP PINT 1.2.0 parallel & temporary 1% tax rate', () => {
-  it('registers JP-INV-03-PINT-120 and JP-INV-04-TEMP-1PCT with RULE_SET_VERSION 1.2.0', () => {
-    expect(RULE_SET_VERSION).toBe('1.2.0');
+  it('registers JP-INV-03-PINT-120 and JP-INV-04-TEMP-1PCT with RULE_SET_VERSION 1.3.0', () => {
+    expect(RULE_SET_VERSION).toBe('1.3.0');
     const pint120 = getRuleById('JP-INV-03-PINT-120');
     expect(pint120?.source_type).toBe('public_spec');
     expect(pint120?.approved_status).toBe('approved');
@@ -1608,5 +1609,374 @@ describe('ADR-0004: JP PINT 1.2.0 parallel & temporary 1% tax rate', () => {
         observed_tax_rate_percent: 10,
       }).status,
     ).toBe('NOT_APPLICABLE');
+  });
+});
+
+describe('JP-ISSUER-07 future registration date (ADR-0005)', () => {
+  const futureRow = {
+    sequence_number: 1,
+    process: '01',
+    kind: '2',
+    registration_date: '2027-04-01',
+    update_date: '2026-11-20',
+    cancel_date: null,
+    expire_date: null,
+    latest: '1' as const,
+  };
+
+  it('returns NOT_APPLICABLE on error response, deleted rows, or active/past registration period', () => {
+    expect(
+      evaluateFutureRegistration({
+        registration_number: 'T9990000000004',
+        data_as_of: '2026-11-30',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [futureRow],
+        observed_lookup: { kind: 'error', error_code: 'DATA_UNAVAILABLE' },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+
+    expect(
+      evaluateFutureRegistration({
+        registration_number: 'T9990000000004',
+        data_as_of: '2026-11-30',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [],
+        observed_lookup: { kind: 'ok', status: 'not_found', was_registered_on_reference_date: null },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+
+    expect(
+      evaluateFutureRegistration({
+        registration_number: 'T9990000000004',
+        data_as_of: '2026-11-30',
+        nta_zenken_future_date_confirmed: true,
+        source_rows: [{ ...futureRow, registration_date: '2026-11-30' }],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: true,
+        },
+      }).status,
+    ).toBe('NOT_APPLICABLE');
+  });
+
+  it('returns REVIEW when future_registration_policy is omitted or undecided (with and without contradiction)', () => {
+    const withContradiction = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(withContradiction.status).toBe('REVIEW');
+    expect(withContradiction.diffs.length).toBe(1);
+    expect(withContradiction.reason).toContain('矛盾');
+
+    const withoutContradiction = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'undecided',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'not_found',
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(withoutContradiction.status).toBe('REVIEW');
+    expect(withoutContradiction.diffs.length).toBe(0);
+  });
+
+  it('enforces strict_as_of and warn_compatible policies deterministically', () => {
+    const strictFail = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'strict_as_of',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(strictFail.status).toBe('FAIL');
+
+    const strictPass = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'strict_as_of',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'not_found',
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(strictPass.status).toBe('PASS');
+
+    const warnFail = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'warn_compatible',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: false,
+      },
+    });
+    expect(warnFail.status).toBe('FAIL');
+
+    const warnPassCode = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'warn_compatible',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: false,
+        warnings: ['FUTURE_REGISTRATION_DATE'],
+      },
+    });
+    expect(warnPassCode.status).toBe('PASS');
+
+    const warnPassText = evaluateFutureRegistration({
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'warn_compatible',
+      source_rows: [futureRow],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: false,
+        summary_text: '2027-04-01 登録予定です',
+      },
+    });
+    expect(warnPassText.status).toBe('PASS');
+  });
+});
+
+describe('Targeted StrykerJS logic-mutant boundary reinforcement', () => {
+  it('distinguishes empty vs null vs wrong values in GECS/GEPS IBT-010 and IBT-011', () => {
+    const gecsEmpty010 = evaluateInvoiceDestination({
+      case_id: 'm-gecs-empty-010',
+      label: 'GECS empty IBT-010',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456',
+      observed: { ibt_010_buyer_reference: '', ibt_011_project_reference: '123456' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsEmpty010.status).toBe('FAIL');
+    expect(gecsEmpty010.diffs[0]?.reason).toContain('未入力');
+
+    const gecsEmpty011 = evaluateInvoiceDestination({
+      case_id: 'm-gecs-empty-011',
+      label: 'GECS empty IBT-011',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456',
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsEmpty011.status).toBe('FAIL');
+    expect(gecsEmpty011.diffs[0]?.reason).toContain('欠落');
+
+    const gecsWrong011 = evaluateInvoiceDestination({
+      case_id: 'm-gecs-wrong-011',
+      label: 'GECS wrong IBT-011',
+      buyer_designated_destination: 'GECS',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: '123456',
+      observed: { ibt_010_buyer_reference: 'GECS', ibt_011_project_reference: '999999' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gecsWrong011.status).toBe('FAIL');
+    expect(gecsWrong011.diffs[0]?.reason).toContain('999999');
+
+    const gepsEmpty010 = evaluateInvoiceDestination({
+      case_id: 'm-geps-empty-010',
+      label: 'GEPS empty IBT-010',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: '', ibt_011_project_reference: '2026-01' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsEmpty010.status).toBe('FAIL');
+    expect(gepsEmpty010.diffs[0]?.reason).toContain('未入力');
+
+    const gepsWrong010 = evaluateInvoiceDestination({
+      case_id: 'm-geps-wrong-010',
+      label: 'GEPS wrong IBT-010',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'geps', ibt_011_project_reference: '2026-01' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsWrong010.status).toBe('FAIL');
+    expect(gepsWrong010.diffs[0]?.reason).toContain('geps');
+
+    const gepsEmpty011 = evaluateInvoiceDestination({
+      case_id: 'm-geps-empty-011',
+      label: 'GEPS empty IBT-011',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: 'GEPS', ibt_011_project_reference: '' },
+      data_as_of: '2026-12-24',
+    });
+    expect(gepsEmpty011.status).toBe('FAIL');
+    expect(gepsEmpty011.diffs[0]?.reason).toContain('欠落');
+  });
+
+  it('kills rounding, future-cancel, caveat, and single-field privacy mutants', () => {
+    const ceilMismatch = evaluateInvoiceTaxRounding({
+      case_id: 'm-ceil-wrong',
+      label: 'ceil mismatch',
+      tax_rate_percent: 10,
+      configured_rounding_mode: 'ceil',
+      line_amounts_excl_tax: [104, 104],
+      observed_tax_amount_yen: 20,
+      data_as_of: '2026-12-24',
+    });
+    expect(ceilMismatch.status).toBe('FAIL');
+    expect(ceilMismatch.expected_summary).toContain('21円');
+
+    const futureCancelConfirmedFail = evaluateFutureExpiration({
+      registration_number: 'T9990000000010',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '04',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: '2026-12-15',
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'cancelled',
+        was_registered_on_reference_date: true,
+      },
+    });
+    expect(futureCancelConfirmedFail.status).toBe('FAIL');
+    expect(futureCancelConfirmedFail.diffs[0]?.actual).toBe('cancelled');
+
+    const notFoundTextLeak = evaluateNotFoundVsUnavailable({
+      registration_number: 'T9990000000011',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'not_found',
+        was_registered_on_reference_date: null,
+        summary_text: 'この事業者は未登録です',
+      },
+    });
+    expect(notFoundTextLeak.status).toBe('FAIL');
+    expect(notFoundTextLeak.diffs[0]?.field).toBe('summary_text');
+
+    const refAfterPass = evaluateNotFoundVsUnavailable({
+      registration_number: 'T9990000000012',
+      reference_date: '2026-12-31',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        was_registered_on_reference_date: true,
+        summary_text: 'データ基準日より後の日付のため反映されていません',
+      },
+    });
+    expect(refAfterPass.status).toBe('PASS');
+
+    const locLeak = evaluatePrivacyGate({
+      registration_number: 'T9990000000013',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '1',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        corporate_name: null,
+        location: '東京都世田谷区',
+        country: null,
+      },
+    });
+    expect(locLeak.status).toBe('FAIL');
+    expect(locLeak.diffs.map((d) => d.field)).toEqual(['location']);
+
+    const countryLeak = evaluatePrivacyGate({
+      registration_number: 'T9990000000014',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '1',
+          registration_date: '2023-10-01',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        status: 'registered',
+        corporate_name: null,
+        location: null,
+        country: 'domestic',
+      },
+    });
+    expect(countryLeak.status).toBe('FAIL');
+    expect(countryLeak.diffs.map((d) => d.field)).toEqual(['country']);
   });
 });

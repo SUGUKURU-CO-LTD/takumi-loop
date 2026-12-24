@@ -64,7 +64,7 @@ export type SyntheticCaseDefinition =
       kind: 'issuer_history';
       data_as_of: string;
       input: IssuerHistoryInput;
-      rule_selector: 'future_expire' | 'reregistration';
+      rule_selector: 'future_expire' | 'reregistration' | 'future_registration';
     };
 
 export const DEMO_DATA_AS_OF = '2026-12-24';
@@ -543,6 +543,164 @@ export const SYNTHETIC_CASES: ReadonlyArray<SyntheticCaseDefinition> = Object.fr
         location: '東京都千代田区',
         was_registered_on_reference_date: true,
         data_as_of: '2026-11-30',
+      },
+    },
+  },
+  {
+    case_id: 'issuer-future-reg-review',
+    label: '将来登録予定日の整合（契約方針未定・REVIEW）',
+    profile: 'jp-issuer',
+    description:
+      '国税庁2026-11-30全件CSVで実在確認（計309件）された将来登録予定日（2027-04-01）の合成例。契約方針（strict_as_of / warn_compatible）が未確定のため REVIEW で隔離。',
+    is_fix_example: false,
+    suggested_fix_case_id: 'issuer-future-reg-warn-pass',
+    kind: 'issuer_history',
+    data_as_of: '2026-11-30',
+    rule_selector: 'future_registration',
+    input: {
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'undecided',
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2027-04-01',
+          update_date: '2026-11-20',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        registration_number: 'T9990000000004',
+        status: 'registered',
+        business_type: 'corporation',
+        country: 'domestic',
+        registration_date: '2027-04-01',
+        cancellation_date: null,
+        expiration_date: null,
+        periods: [
+          {
+            registration_date: '2027-04-01',
+            cancellation_date: null,
+            expiration_date: null,
+          },
+        ],
+        corporate_name: '合成将来登録株式会社',
+        location: '東京都千代田区',
+        was_registered_on_reference_date: false,
+        data_as_of: '2026-11-30',
+      },
+    },
+  },
+  {
+    case_id: 'issuer-future-reg-strict-fail',
+    label: '将来登録予定日：strict_as_of 違反（FAIL）',
+    profile: 'jp-issuer',
+    description:
+      'strict_as_of 方針のもとで、data_as_of（2026-11-30）より将来の登録予定日（2027-04-01）に status="registered" を返却している合成例。',
+    is_fix_example: false,
+    suggested_fix_case_id: 'issuer-future-reg-warn-pass',
+    kind: 'issuer_history',
+    data_as_of: '2026-11-30',
+    rule_selector: 'future_registration',
+    input: {
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'strict_as_of',
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2027-04-01',
+          update_date: '2026-11-20',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        registration_number: 'T9990000000004',
+        status: 'registered',
+        business_type: 'corporation',
+        country: 'domestic',
+        registration_date: '2027-04-01',
+        cancellation_date: null,
+        expiration_date: null,
+        periods: [
+          {
+            registration_date: '2027-04-01',
+            cancellation_date: null,
+            expiration_date: null,
+          },
+        ],
+        corporate_name: '合成将来登録株式会社',
+        location: '東京都千代田区',
+        was_registered_on_reference_date: false,
+        data_as_of: '2026-11-30',
+      },
+    },
+  },
+  {
+    case_id: 'issuer-future-reg-warn-pass',
+    label: '将来登録予定日：warn_compatible 警告付与（PASS）',
+    profile: 'jp-issuer',
+    description:
+      'warn_compatible 方針で warnings に FUTURE_REGISTRATION_DATE を付与した合成修正例。',
+    is_fix_example: true,
+    suggested_fix_case_id: null,
+    kind: 'issuer_history',
+    data_as_of: '2026-11-30',
+    rule_selector: 'future_registration',
+    input: {
+      registration_number: 'T9990000000004',
+      reference_date: '2026-11-30',
+      data_as_of: '2026-11-30',
+      nta_zenken_future_date_confirmed: true,
+      future_registration_policy: 'warn_compatible',
+      source_rows: [
+        {
+          sequence_number: 1,
+          process: '01',
+          kind: '2',
+          registration_date: '2027-04-01',
+          update_date: '2026-11-20',
+          cancel_date: null,
+          expire_date: null,
+          latest: '1',
+        },
+      ],
+      observed_lookup: {
+        kind: 'ok',
+        registration_number: 'T9990000000004',
+        status: 'registered',
+        business_type: 'corporation',
+        country: 'domestic',
+        registration_date: '2027-04-01',
+        cancellation_date: null,
+        expiration_date: null,
+        periods: [
+          {
+            registration_date: '2027-04-01',
+            cancellation_date: null,
+            expiration_date: null,
+          },
+        ],
+        corporate_name: '合成将来登録株式会社',
+        location: '東京都千代田区',
+        was_registered_on_reference_date: false,
+        data_as_of: '2026-11-30',
+        warnings: ['FUTURE_REGISTRATION_DATE'],
+        summary_text: '2027-04-01 登録予定（データ基準日 2026-11-30 時点では未効力発生）',
       },
     },
   },

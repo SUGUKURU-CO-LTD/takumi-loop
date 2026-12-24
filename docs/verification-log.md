@@ -18,7 +18,7 @@
 | Antigravity プラグイン厳格検証 | `agy plugin validate --strict .` | 実CLI | PASS | `skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0` |
 | 独立ベンチマーク（28×3 + 故障6） | `pnpm benchmark` | 自動実行 | PASS | 84評価完了、再現性差分0件、故障6件で誤合格0件（詳細: [benchmark.md](./benchmark.md)） |
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
-| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,553変異（813 killed / 714 survived / 26 no cov / 0 timeout / 0 error、**52.35%**、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
+| StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 3ファイル 1,704変異（923 killed / 755 survived / 26 no cov / 0 timeout / 0 error、**54.17%**、全3ファイル `logicNoCov = 0`、詳細: [benchmark.md](./benchmark.md)） |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
 | Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.1.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
@@ -74,5 +74,5 @@
 
 1. 実エージェントセッションでのネイティブ Hooks（`PreToolUse` / `PostToolUse` / `Stop`）発火確認。
 2. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
-3. `JP-ISSUER-07`（将来登録日309件）の別PR化判断（[pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) §4）。
+3. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（`takumi-loop` 側は ADR-0005 / `v1.3.0` で実装済・既定 `REVIEW`）。
 4. Claude Code / Codex / Cursor 実機接続試験（[multi-host-integration.md](./multi-host-integration.md)）。

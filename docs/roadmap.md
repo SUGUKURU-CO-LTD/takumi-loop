@@ -3,7 +3,7 @@
 ## 完了（本セッション — P0 & P1 & 一次資料実証）
 - Antigravity ネイティブプラグイン構成（`agy plugin validate --strict .` エラー0・警告0、`agy plugin install .` ローカル導入）
 - ホスト非依存検証エンジン（`core/`）、4状態・Fail-Closed集約、CLI（exit 0/1/2/3）
-- INV-01 / INV-02 / INV-03 / JP-INV-04 / JP-ISSUER 規則レジストリ（`RULE_SET_VERSION=1.2.0`、全12規則・19対話デモケース、根拠分離・再帰SHA-256固定）
+- INV-01 / INV-02 / INV-03 / JP-INV-04 / JP-ISSUER（01〜07）規則レジストリ（`RULE_SET_VERSION=1.3.0`、全13規則・22対話デモケース、根拠分離・再帰SHA-256固定、[ADR-0005](./adr/0005-future-registration-date-rule.md)）
 - ローカル stdio MCP Server + MCP Apps インラインカード（`ui://takumi-loop/result.html`、狭幅380pxレイアウト改善・`ResizeObserver` 自動リサイズ対応）
 - GitHub Actions CI ワークフロー（[.github/workflows/ci.yml](../.github/workflows/ci.yml)）およびマルチホスト連携ガイド（[multi-host-integration.md](./multi-host-integration.md)）
 - Antigravity Hooks（`PreToolUse` / `PostToolUse` / `Stop`）

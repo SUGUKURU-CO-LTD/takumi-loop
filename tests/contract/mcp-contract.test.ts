@@ -101,6 +101,20 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       });
       expect((rulesRes.structuredContent as { count: number }).count).toBe(6);
 
+      const issuerRulesRes = await client.callTool({
+        name: 'takumi_list_rules',
+        arguments: { profile: 'jp-issuer' },
+      });
+      expect((issuerRulesRes.structuredContent as { count: number }).count).toBe(7);
+
+      const futureRegReview = await client.callTool({
+        name: 'takumi_verify_case',
+        arguments: { case_id: 'issuer-future-reg-review' },
+      });
+      expect(
+        (futureRegReview.structuredContent as { overall_status: string }).overall_status,
+      ).toBe('REVIEW');
+
       const evRes = await client.callTool({
         name: 'takumi_get_evidence',
         arguments: { rule_id: 'JP-INV-01-GECS' },

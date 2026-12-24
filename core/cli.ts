@@ -17,6 +17,7 @@ import {
   evaluateIssuerBoundary,
   evaluateIssuerReregistration,
   evaluateFutureExpiration,
+  evaluateFutureRegistration,
   evaluateNotFoundVsUnavailable,
   evaluateCrossToolConsistency,
   evaluatePrivacyGate,
@@ -59,6 +60,7 @@ const IssuerHistoryInputSchema = z.object({
   reference_date: z.string().optional(),
   data_as_of: z.string().min(1),
   nta_zenken_future_date_confirmed: z.boolean(),
+  future_registration_policy: z.enum(['undecided', 'strict_as_of', 'warn_compatible']).optional(),
   source_rows: z.array(
     z.object({
       sequence_number: z.number(),
@@ -90,6 +92,7 @@ const IssuerHistoryInputSchema = z.object({
     was_registered_on_reference_date: z.boolean().nullable().optional(),
     data_as_of: z.string().optional(),
     summary_text: z.string().optional(),
+    warnings: z.array(z.string()).optional(),
   }),
   observed_verify_counterparty: z
     .object({
@@ -229,6 +232,7 @@ function main(): void {
           evaluateIssuerBoundary(record),
           evaluateIssuerReregistration(record),
           evaluateFutureExpiration(record),
+          evaluateFutureRegistration(record),
           evaluateNotFoundVsUnavailable(record),
           evaluateCrossToolConsistency(record),
           evaluatePrivacyGate(record),

@@ -25,6 +25,7 @@ export interface ObservedLookupIssuerOutput {
   was_registered_on_reference_date?: boolean | null;
   data_as_of?: string;
   summary_text?: string;
+  warnings?: string[];
 }
 
 export interface ObservedVerifyCounterpartyInvoice {
@@ -46,6 +47,8 @@ export interface IssuerHistoryInput {
   data_as_of: string;
   /** 国税庁全件CSVに将来失効日が収録されるかの供給条件確認済みフラグ */
   nta_zenken_future_date_confirmed: boolean;
+  /** 将来登録予定日（registrationDate > data_as_of）に対する契約方針 */
+  future_registration_policy?: 'undecided' | 'strict_as_of' | 'warn_compatible';
   /** 合成・実測の入力履歴（登録期間期待値計算用） */
   source_rows: ReadonlyArray<{
     sequence_number: number;
@@ -800,6 +803,160 @@ export function evaluatePrivacyGate(input: IssuerHistoryInput): AdapterEvaluatio
     expected_summary: 'corporate_name / location / country がすべて null',
     actual_summary: '全項目 null（非開示維持）',
     reason: '個人事業者・区分不明時の非開示制約を満たしました。',
+    diffs: [],
+    citation: toRuleCitation(rule),
+    unverified_scope: unverifiedScope,
+  };
+}
+
+/**
+ * JP-ISSUER-07: 将来登録予定日（registrationDate > data_as_of）におけるステータス整合
+ *
+ * 国税庁 2026-11-30 月末全件CSV実測（ADR-0005）:
+ * j_all_20261130.csv: 5/7,975件、h_all_20261130_001.csv: 304/496,431件（計309件）。
+ * 既存インターフェース契約（v1.9）の扱い方針が未確定の間は REVIEW を返す。
+ */
+export function evaluateFutureRegistration(input: IssuerHistoryInput): AdapterEvaluationResult {
+  const rule = requireRuleById('JP-ISSUER-07-FUTURE-REG');
+  const unverifiedScope = [
+    '残り4分割法人CSV・個人CSVの将来登録予定件数（2ファイル計309件は一次確認済）',
+    'corp-check-interface-v1.md（v1.9）での新状態追加か非破壊警告かの契約改訂判断',
+  ];
+
+  if (input.observed_lookup.kind !== 'ok') {
+    return {
+      status: 'NOT_APPLICABLE',
+      rule_id: rule.rule_id,
+      expected_summary: '正常レスポンスで将来登録予定行を評価',
+      actual_summary: `エラー応答（${input.observed_lookup.error_code ?? 'error'}）`,
+      reason: '正常レコード照会ではないため対象外です。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  const periods = buildExpectedPeriods(input.source_rows);
+  const hasActiveOrPastPeriod = periods.some((p) => p.registration_date <= input.data_as_of);
+  const futurePeriods = periods.filter((p) => p.registration_date > input.data_as_of);
+
+  if (periods.length === 0 || hasActiveOrPastPeriod || futurePeriods.length === 0) {
+    return {
+      status: 'NOT_APPLICABLE',
+      rule_id: rule.rule_id,
+      expected_summary: '全登録期間の registration_date が data_as_of より将来のレコードが対象',
+      actual_summary:
+        periods.length === 0
+          ? '登録期間なし'
+          : hasActiveOrPastPeriod
+            ? 'data_as_of 以前の登録期間あり'
+            : '将来登録予定なし',
+      reason: '対象外（data_as_of 以前から存在する登録期間があるか、登録期間がありません）。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  const firstFutureDate = futurePeriods[0]!.registration_date;
+  const obsStatus = input.observed_lookup.status ?? 'unknown';
+  const obsWas = input.observed_lookup.was_registered_on_reference_date ?? null;
+  const policy = input.future_registration_policy ?? 'undecided';
+
+  if (policy === 'undecided') {
+    const hasContradiction = obsStatus === 'registered' && obsWas === false;
+    return {
+      status: 'REVIEW',
+      rule_id: rule.rule_id,
+      expected_summary: `future_registration_policy の確定（strict_as_of または warn_compatible）— 登録予定日 ${firstFutureDate}`,
+      actual_summary: `status="${obsStatus}", was_registered_on_reference_date=${String(obsWas)}, registration_date=${firstFutureDate}`,
+      reason: hasContradiction
+        ? `data_as_of（${input.data_as_of}）より将来の登録予定日（${firstFutureDate}）に対し status="registered" と was_registered_on_reference_date=false の矛盾があります。ただしインターフェース契約方針が未確定のため REVIEW とします。`
+        : `将来登録予定日（${firstFutureDate}）を含むレコードですが、インターフェース契約方針（future_registration_policy）が未確定のため REVIEW とします。`,
+      diffs: hasContradiction
+        ? [
+            {
+              field: 'status vs registration_date',
+              label: '将来登録予定日のステータス整合',
+              expected: '契約方針確定（新状態または警告付与）',
+              actual: `status="${obsStatus}", registration_date=${firstFutureDate}`,
+              reason:
+                'データ基準日時点で登録効力が未発生ですが、現行契約（v1.9）の扱い方針が未決定です。',
+              severity: 'warning',
+            },
+          ]
+        : [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  if (policy === 'strict_as_of') {
+    if (obsStatus === 'registered') {
+      return {
+        status: 'FAIL',
+        rule_id: rule.rule_id,
+        expected_summary: `strict_as_of 方針: 登録予定日（${firstFutureDate}）前は status="registered" を返さないこと`,
+        actual_summary: `status="registered", registration_date=${firstFutureDate}`,
+        reason: `data_as_of（${input.data_as_of}）より将来の登録予定日（${firstFutureDate}）にもかかわらず status="registered" を返却しています。`,
+        diffs: [
+          {
+            field: 'status',
+            label: 'データ基準日時点のステータス',
+            expected: 'registered 以外（例: pending_registration）',
+            actual: 'registered',
+            reason: 'strict_as_of 方針に違反し、効力未発生の登録予定を登録済みとして返しています。',
+            severity: 'critical',
+          },
+        ],
+        citation: toRuleCitation(rule),
+        unverified_scope: unverifiedScope,
+      };
+    }
+    return {
+      status: 'PASS',
+      rule_id: rule.rule_id,
+      expected_summary: `strict_as_of 方針: 登録予定日（${firstFutureDate}）前は status="registered" 以外`,
+      actual_summary: `status="${obsStatus}", registration_date=${firstFutureDate}`,
+      reason: '登録効力未発生のレコードに対し status="registered" を返していません。',
+      diffs: [],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  // warn_compatible
+  const hasWarningCode =
+    input.observed_lookup.warnings?.includes('FUTURE_REGISTRATION_DATE') ?? false;
+  const hasWarningText = (input.observed_lookup.summary_text ?? '').includes('登録予定');
+  if (!hasWarningCode && !hasWarningText) {
+    return {
+      status: 'FAIL',
+      rule_id: rule.rule_id,
+      expected_summary: 'warn_compatible 方針: warnings に FUTURE_REGISTRATION_DATE または本文に「登録予定」を明記',
+      actual_summary: `warnings=${JSON.stringify(input.observed_lookup.warnings ?? [])}, summary_text="${input.observed_lookup.summary_text ?? ''}"`,
+      reason: `data_as_of（${input.data_as_of}）より将来の登録予定日（${firstFutureDate}）ですが、互換警告（FUTURE_REGISTRATION_DATE / 登録予定）が欠落しています。`,
+      diffs: [
+        {
+          field: 'warnings',
+          label: '将来登録予定の警告表示',
+          expected: 'FUTURE_REGISTRATION_DATE または「登録予定」を含む文面',
+          actual: '(欠落)',
+          reason: 'warn_compatible 方針で必須となる将来登録予定の注意喚起がありません。',
+          severity: 'critical',
+        },
+      ],
+      citation: toRuleCitation(rule),
+      unverified_scope: unverifiedScope,
+    };
+  }
+
+  return {
+    status: 'PASS',
+    rule_id: rule.rule_id,
+    expected_summary: 'warn_compatible 方針: 将来登録予定の警告表示あり',
+    actual_summary: hasWarningCode ? 'warnings に FUTURE_REGISTRATION_DATE あり' : 'summary_text に「登録予定」あり',
+    reason: '互換性を維持したまま将来登録予定日の注意喚起が含まれています。',
     diffs: [],
     citation: toRuleCitation(rule),
     unverified_scope: unverifiedScope,
