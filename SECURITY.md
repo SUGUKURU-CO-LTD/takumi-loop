@@ -1,0 +1,31 @@
+# Security Policy — Takumi Loop（匠）
+
+**Developer**: SUGUKURU Co., Ltd.
+
+## Security Architecture & Guarantees
+
+1. **Read-Only, Local, Zero-Network MCP Server**
+   - All 5 MCP tools (`takumi_verify_case`, `takumi_verify_xml`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`) declare `readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, and `openWorldHint: false`.
+   - Zero arbitrary command execution, zero filesystem path reads from tool arguments, and zero arbitrary URL fetches.
+2. **Strict Input Validation & XXE Prevention**
+   - All MCP tool schemas use Zod `.strict()` allowlists.
+   - `takumi_verify_xml` enforces a **1 MiB** payload limit (`MAX_JP_PINT_XML_BYTES`), strips UTF-8 BOM safely, does not double-decode `<![CDATA[...]]>`, and immediately rejects any `<!DOCTYPE` or `<!ENTITY` declaration with `ERROR` (exit `3`, `XML_XXE_FORBIDDEN`).
+3. **Fail-Closed Deterministic Engine**
+   - Verdict codes: `PASS (0)`, `FAIL (1)`, `REVIEW (2)`, `ERROR (3)`.
+   - Never returns `PASS` on 0 executed checks, missing required results, duplicate result IDs, stale commit SHA, rule version mismatch, timeout, interruption, or undetermined applicability.
+4. **Zero-Build, Human-Auditable Bundle**
+   - `bundle/server.mjs` is built with `minify: false` by `scripts/build-bundle.mjs` so reviewers can inspect every line directly.
+   - Automated guards verify zero references to `evaluator/` and zero secrets in packaged output.
+5. **Marketplace-Safe Workspace-Scoped Hooks**
+   - Blocking `PreToolUse` guards and `Stop` advisories only activate in the `takumi-loop` repository itself or opted-in workspaces (`.takumi-loop.json`, `takumi.config.json`, `@sugukuru/takumi-loop` dependency, or explicit `TAKUMI_HOOKS_SCOPE=all`).
+   - Unrelated user repositories remain unaffected (silent no-op; `PostToolUse` skips generic JS/JSON syntax checks and only emits read-only invoice/issuer rule advisories on matching filenames).
+   - Standard hooks may fail open on runtime errors or timeouts; safety guarantees never rely on hooks alone.
+6. **Sandboxed Inline UI**
+   - `ui://takumi-loop/result.html` is a single self-contained HTML file with no external scripts, strict empty CSP domains, XSS-safe DOM text insertion, and `https://`-only link checks.
+
+## Reporting a Vulnerability / 脆弱性の報告
+
+Please report security issues privately using **GitHub Private Security Advisories** on `https://github.com/SUGUKURU-CO-LTD/takumi-loop/security/advisories/new` (do **not** open a public issue containing exploit details). Please include:
+- Affected version / commit SHA
+- Minimal synthetic reproduction steps (never include real invoices, PII, or credentials)
+- Expected vs. actual behavior

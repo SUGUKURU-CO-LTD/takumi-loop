@@ -93,7 +93,7 @@ async function fetchWithTimeout(url, method) {
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'user-agent': 'takumi-loop-source-monitor/0.4.0 (+https://github.com/SUGUKURU-CO-LTD/takumi-loop)',
+        'user-agent': 'takumi-loop-source-monitor/0.5.0 (+https://github.com/SUGUKURU-CO-LTD/takumi-loop)',
       },
     });
     if (method === 'GET' && res.body) {

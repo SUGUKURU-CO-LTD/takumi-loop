@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 12ファイル / 106テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 12ファイル / 110テスト全件合格（`takumi_verify_xml`・スコープ制限フック・ゼロ依存バンドル起動含む） |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |

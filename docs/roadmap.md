@@ -27,6 +27,11 @@
   - OpenPeppol 公式 JP PINT UBL 2.1 サンプル **9 / 9 PASS**（`@jp-1` 認識・文書レベル `<cac:AllowanceCharge>`・外貨/会計通貨・負数返品、合成フィクスチャ計12種）
   - ゼロ依存根拠URL鮮度監視（`scripts/check-sources.mjs` / `pnpm check:sources`、**17 / 17 URL HTTP `200`**、`--offline-dry-run` 回帰テスト）
   - Composite Action `batch` / `sarif` / `sarif-path` 対応＋`verify-all --report`＋3-OS SARIF ドッグフーディング8ケース＋StrykerJS 5ファイル **62.16%**（2,447変異 / `logicNoCov = 0` / **12ファイル・106テスト**）
+- **`v0.5.0` Google Antigravity Marketplace 技術準備完了（PR #18〜#22）**:
+  - S9 デモランナー（`pnpm demo:s9`）・U4 集計（`pnpm trial:calc`）・補助エージェント指示書（`docs/human-handoff-prompts.md`）
+  - ワークスペース・スコープ制限フック（`scripts/hook-scope.mjs`）、インライン XML 検証ツール **`takumi_verify_xml`**（計5ツール）
+  - ゼロビルド単一ファイル MCP バンドル（`bundle/server.mjs` + `bundle/ui/result.html`）＋macOS `realpathSync` 起動修正（**12ファイル・110テスト**）
+  - 128×128 ロゴ・日英 `plugin.json`・`PRIVACY.md`・`SECURITY.md`・`docs/marketplace-submission.md`・英語審査ウォークスルー（公開切替・フォーム送信のみ人間決裁待ち）
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。

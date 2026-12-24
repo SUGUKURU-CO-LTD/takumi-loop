@@ -5,6 +5,29 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-24
+
+### Added
+- **Zero-build single-file MCP server bundle (`bundle/server.mjs` + `bundle/ui/result.html`)** (PR #21 / #22):
+  - Built via `esbuild` `0.28.2` (`scripts/build-bundle.mjs`, `minify: false` for auditability, zero references to `evaluator/`).
+  - Updated `mcp_config.json` to launch `${PLUGIN_ROOT}/bundle/server.mjs` with zero `pnpm install` / `node_modules` / build step on external installs.
+  - Verified in isolated temp directory with zero `node_modules/` and zero `dist/` across macOS, Ubuntu, and Windows.
+- **Direct inline XML verification MCP tool (`takumi_verify_xml`)** (PR #20):
+  - Strict Zod schema (`VerifyXmlInputSchema`), max 1 MiB, XXE rejection (`ERROR` / `XML_XXE_FORBIDDEN`), independent `buyer_designated_destination`, inline MCP Apps card (`ui://takumi-loop/result.html`). Total **5 read-only MCP tools**.
+- **Marketplace-safe workspace-scoped hooks (`scripts/hook-scope.mjs`)** (PR #19):
+  - `PreToolUse` blocking guards and `Stop` advisories activate only in `takumi-loop` itself or opted-in projects (`.takumi-loop.json`, `takumi.config.json`, `@sugukuru/takumi-loop` dependency, or `TAKUMI_HOOKS_SCOPE=all`). Unrelated repositories remain unaffected (silent no-op; `PostToolUse` skips generic JS/JSON syntax checks).
+- **S9 live demo runner, U4 time-trial calculator & agent delegation runbook** (PR #18):
+  - `scripts/run-s9-demo.mjs` (`pnpm demo:s9`), `scripts/calc-time-trial.mjs` (`pnpm trial:calc`), `docs/human-handoff-prompts.md`.
+- **Google Antigravity Marketplace Submission Package** (PR #22):
+  - Added `PRIVACY.md` (bilingual EN/JA), `SECURITY.md` (bilingual EN/JA), `docs/marketplace-submission.md`, upgraded `assets/logo.svg` to 128×128 square transparent canvas with ~10% margin, updated `plugin.json` with `homepage` and bilingual `description` / `suggestedPrompts`, and added `"For Marketplace Reviewers"` walkthrough in `README.md`.
+
+### Fixed
+- **macOS symlinked temp-dir MCP boot (`server/index.ts`)** (PR #22): switched `isDirectExecution` to `realpathSync()` normalization so `/var` → `/private/var` symlink paths on macOS launch the bundled stdio MCP server cleanly.
+
+### Changed
+- Bumped `package.json`, `plugin.json`, `scripts/check-sources.mjs` User-Agent, and `takumi init --host github-actions` default Action ref to `v0.5.0`.
+- Suite now **12 files / 110 tests PASS**.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

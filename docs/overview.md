@@ -1,6 +1,6 @@
-# Takumi Loop（匠）解説ガイド（`v0.4.0`）
+# Takumi Loop（匠）解説ガイド（`v0.5.0`）
 
-**最終更新**: 2026-12-24 / **現行版**: `v0.4.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / OpenPeppol公式9/9互換） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
+**最終更新**: 2026-12-24 / **現行版**: `v0.5.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
 
 ---
 
@@ -78,8 +78,10 @@ flowchart LR
 
 | 機能 | 主なファイル | 内容 |
 |---|---|---|
-| **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.4.0)`。`agy plugin validate --strict` PASS |
-| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 許可リスト限定4ツール、単一HTMLカード（`ui://takumi-loop/result.html`・380px狭幅微調整済）、プレーンテキスト＋`structuredContent` 併記 |
+| **Antigravity プラグイン** | `plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (enabled, 0.5.0)`。128×128ロゴ・日英 `description`・`homepage`・`validate --strict` PASS |
+| **ゼロビルド MCP バンドル** | `bundle/server.mjs`, `bundle/ui/result.html`, `scripts/build-bundle.mjs` | `esbuild` 非難読化単一ファイル（`node_modules/` / `dist/` 不要、macOS `realpathSync` 済） |
+| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 読取専用5ツール（`takumi_verify_xml` 追加）、単一HTMLカード（`ui://takumi-loop/result.html`）、テキスト＋`structuredContent` 併記 |
+| **Marketplace 安全文書** | `PRIVACY.md`, `SECURITY.md`, `docs/marketplace-submission.md` | テレメトリゼロ・外部通信ゼロ・免責・脆弱性報告手順・3分審査ウォークスルー |
 | **規則レジストリ（13規則 / 22デモ）** | `core/rules/registry.ts` | `INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-ISSUER-01..07` |
 | **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ・文書レベル値引加算・外貨/会計通貨・負数返品対応）。**OpenPeppol公式9/9 PASS**、合成フィクスチャ12種 |
 | **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`、`init --host cursor\|claude\|github-actions`（`@v0.4.0`） |
@@ -130,7 +132,7 @@ flowchart LR
 
 ---
 
-## 6. 開発の歩み（PR #1〜#17）
+## 6. 開発の歩み（PR #1〜#22）
 
 | 節目 | 内容 |
 |---|---|
@@ -139,6 +141,7 @@ flowchart LR
 | `v0.2.1`（PR #11〜#13） | リリース後監査5件是正（Action 自動ビルド＆`mktemp`、`--host=claude`、`--report` 親ディレクトリ自動作成、`<TaxScheme>` 漏洩修正、ドキュメント整合）、古いリモートブランチ4本削除、`docs/overview.md` 整備、`v0.2.1` Release |
 | `v0.3.0`（PR #14〜#15） | macOS BSD `mktemp` 修正＋3-OS 自動 Action ドッグフーディング、ERP XML（BOM / CDATA / 自己終了タグ / 10%+8%混在 / 1.2.0 `S+O` / 臨時1% `AAA` 計9種）、ゼロ依存 SARIF 2.1.0 出力、`--batch <dir>` 一括検証、380px UI 微調整、StrykerJS 5ファイル **62.60%**（`logicNoCov = 0`）、12ファイル / 103テスト全件合格 |
 | `v0.4.0`（PR #16〜#17） | OpenPeppol 公式 JP PINT UBL 2.1 サンプル **9/9 PASS**（`@jp-1`・文書レベル `AllowanceCharge`・外貨/会計通貨・負数返品、合成フィクスチャ計12種）、ゼロ依存根拠URL鮮度監視 `scripts/check-sources.mjs`（**17/17 HTTP 200**）、Composite Action `batch` + `sarif-path` 対応、`verify-all --report`、3-OS SARIF ドッグフーディング、StrykerJS 5ファイル **2,447変異 / 62.16%（`logicNoCov = 0`）**、12ファイル / 106テスト全件合格 |
+| `v0.5.0`（PR #18〜#22） | S9 デモランナー＆U4 集計＆補助エージェント指示書（PR #18）、Marketplace 安全ワークスペース制限フック（PR #19）、`takumi_verify_xml` MCP ツール追加（PR #20）、ゼロビルド単一ファイル `bundle/server.mjs`（PR #21）、macOS `realpathSync` 修正・128×128 ロゴ・`PRIVACY.md` / `SECURITY.md` / `docs/marketplace-submission.md`・日英 `plugin.json`/`README.md`（PR #22）、12ファイル / 110テスト全件合格 |
 
 ---
 
