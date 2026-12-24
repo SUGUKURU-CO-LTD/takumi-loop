@@ -44,6 +44,9 @@ node dist/core/cli.js verify --profile jp-invoice \
 node dist/core/cli.js init --host cursor --dry-run
 node dist/core/cli.js init --host claude --dry-run
 node dist/core/cli.js init --host github-actions --dry-run
+
+# 全13規則の根拠URL鮮度・到達性チェック（--offline-dry-run はネットワーク0回）
+pnpm check:sources
 ```
 
 ### 再利用可能 Composite Action（既定: 参考表示 `mode: advisory`）
@@ -51,17 +54,29 @@ node dist/core/cli.js init --host github-actions --dry-run
 
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.3.0
+  id: takumi
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.4.0
   with:
     profile: jp-invoice
+    # input と batch はどちらか一方のみ指定（両方指定は ERROR / exit 3）
     input: examples/jp-invoice/xml/geps-valid.xml
+    # batch: examples/jp-invoice/xml
     destination: GEPS
     expected-id: "2026-00012345"
     rounding: round_half_up
+    sarif: "true"
     mode: advisory
+
+# 任意: GitHub Code Scanning への SARIF アップロード
+# - name: Upload Takumi SARIF
+#   if: always() && steps.takumi.outputs.sarif-path != ''
+#   uses: github/codeql-action/upload-sarif@v3
+#   with:
+#     sarif_file: ${{ steps.takumi.outputs.sarif-path }}
 ```
 
 - `mode: advisory`（既定）はマージを止めず、`$GITHUB_STEP_SUMMARY` に判定・根拠・未検証範囲を出力します。`mode: strict` 指定時のみ終了コード `0/1/2/3` を伝播させます。
+- `sarif: "true"` を指定すると（`jp-invoice` 単一/batch および `verify-all`）、`report-path`（JSON）に加えて `sarif-path`（SARIF 2.1.0）を出力します。
 
 - 採点時の LLM API 呼び出しは **0回**、外部ネットワーク接続なし。
 - 欠落・重複・タイムアウト・不正入力では絶対に `0`（`PASS`）を返さない fail-closed 設計。
@@ -99,5 +114,5 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 | ホスト | 状態 | 備考 |
 |---|---|---|
 | Google Antigravity（CLI + Electron チャットUI） | **PASS**（GUI・CLI 1.5.9 ネイティブ Hooks Round-2 確認済 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK / Hooks 3種実発火（※`overwriteResult` 直接注入は CLI v1.5.22+ / App v2.38.0+） |
-| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（`v0.2.1` PR #12 `51555122565` & `main` `51555397385`） | `macos-latest`（25s）/ `ubuntu-latest`（43s）/ `windows-latest`（1m6s）全3 OS 合格 |
+| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #16 Run `51568453287`） | `macos-latest`（27s）/ `ubuntu-latest`（35s）/ `windows-latest`（1m5s）全3 OS 合格 |
 | Claude Code / Codex / Cursor | **`UNVERIFIED`**（Cursor `3.34.8` CLI 存在確認済） | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |

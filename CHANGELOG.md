@@ -5,6 +5,28 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+- **OpenPeppol Official JP PINT UBL 2.1 Compatibility (9 / 9 live PASS)** (PR #16):
+  - `recognized_pint_jp_profile` recognizing minor-version-omitted `urn:peppol:pint:(billing|selfbilling|nontaxinvoice)-1@jp-1` profiles.
+  - Document-level `<cac:AllowanceCharge>` (`IBG-20` / `IBG-21`) extraction outside `<InvoiceLine>` (stripping `<TaxScheme>`) applied to `JP-INV-02-ROUNDING` taxable base.
+  - Foreign-currency / accounting-currency (`DocumentCurrencyCode` / `TaxCurrencyCode` / `TaxSubtotal.currency_id`) guard skipping mismatched JPY rounding checks.
+  - Negative return / credit invoice guard skipping non-negative integer yen rounding checks.
+  - 3 new synthetic XML fixtures (`doc-allowance-charge-pass.xml`, `foreign-currency-tax-acct-pass.xml`, `return-negative-amount-pass.xml`, **12 XML fixtures total**, OpenPeppol zip not bundled).
+- **Zero-dependency online source freshness monitor (`scripts/check-sources.mjs` / `pnpm check:sources`)** (PR #16):
+  - Deduplicates all `source_url` entries (including `evidence[].source_url`, fragment-stripped) from `dist/core/rules/index.js`.
+  - Verified live: **17 / 17 unique URLs HTTP `200`** (`all_ok: true`, `failed_count: 0`). Includes `--offline-dry-run` regression test.
+- **Composite Action `batch` & SARIF 2.1.0 Code Scanning outputs (`.github/actions/takumi-verify/action.yml`)** (PR #17):
+  - Added `batch` input (for `jp-invoice` directory verification) and `sarif` input / `sarif-path` output (emitting SARIF 2.1.0 alongside JSON).
+  - Fails closed (`ERROR` / exit `3`) when both `input` and `batch` are set.
+  - Added `--report <path>` support to `takumi verify-all` and bumped `takumi init --host github-actions` default ref to `@v0.4.0` (with optional commented `upload-sarif@v3` snippet).
+  - Expanded cross-OS `tests/integration/action-dogfood.test.ts` with 4 new cases (`batch-pass-sarif`, `advisory-fail-sarif`, `verify-all-sarif`, `both-input-and-batch-error`).
+
+### Changed
+- Bumped `package.json`, `plugin.json`, `scripts/check-sources.mjs` User-Agent, and `takumi init --host github-actions` Action ref to `v0.4.0`.
+- Updated StrykerJS 5-file metrics after PR #16 UBL 2.1 expansion: **2,447 mutants**, **62.16%** total (`62.98%` covered), `1,519` killed, `2` benign regex-empty timeouts, `894` survived, `32` no cov, `0` runtime errors, **`logicNoCov = 0`** across all 5 files. Suite now **12 files / 106 tests PASS**.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

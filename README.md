@@ -28,11 +28,12 @@ node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xm
 node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
 node dist/core/cli.js init --host cursor --dry-run
 
-# Run domain-specific mutation tests, StrykerJS, benchmarks, and full gate
+# Run domain-specific mutation tests, StrykerJS, benchmarks, source freshness, and full gate
 pnpm mutate:domain
 pnpm mutate:stryker
 pnpm benchmark
 pnpm benchmark:effort
+pnpm check:sources
 pnpm verify:all
 npm pack --dry-run
 ```
@@ -53,7 +54,7 @@ agy plugin disable takumi-loop
 ## Components
 
 - `plugin.json`, `mcp_config.json`, `hooks.json` — Antigravity native plugin manifest, stdio MCP config, and lifecycle hooks
-- `core/` — Host-independent verification engine (`sarif.ts`, `status.ts`), frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml`, `jp-issuer`), CLI (`--batch`, `--format text|json|sarif`), domain mutation runner (zero references to `evaluator/`)
+- `core/` — Host-independent verification engine (`sarif.ts`, `status.ts`), frozen rule registry (SHA-256), Japanese adapters (`jp-invoice`, `jp-pint-xml` — 9/9 OpenPeppol official UBL 2.1 XML compatibility with 12 synthetic fixtures, `jp-issuer`), CLI (`--batch`, `--report` on `verify-all`, `--format text|json|sarif`), domain mutation runner (zero references to `evaluator/`)
 - `server/` — Local stdio MCP Server (`@modelcontextprotocol/sdk` v1.32.3 + `@modelcontextprotocol/ext-apps` v1.7.5) and self-contained inline MCP Apps UI (`ui://takumi-loop/result.html`)
 - `skills/` — `/takumi-check`, `/jp-invoice`
 - `agents/` — `builder.md` (implementation), `sentinel.md` (read-only independent review)
@@ -63,7 +64,7 @@ agy plugin disable takumi-loop
 
 ## Documentation
 
-- Overview Guide (`v0.2.1`, Japanese): [docs/overview.md](./docs/overview.md)
+- Overview Guide (`v0.4.0`, Japanese): [docs/overview.md](./docs/overview.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)
 - Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)

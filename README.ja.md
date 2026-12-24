@@ -34,10 +34,11 @@ pnpm mutate:domain        # ドメイン固有7変異テスト（+等価変異1�
 pnpm mutate:stryker       # StrykerJS ミューテーションテスト（5ファイル: status / sarif / jp-invoice / jp-pint-xml / jp-issuer）
 pnpm benchmark            # 28件×3方式（84比較）+ 故障試験6件
 pnpm benchmark:effort     # B群 vs C群の構造工数比較ベースライン（人間時間とは分離）
+pnpm check:sources        # 全13規則の根拠URL鮮度・到達性監視（--offline-dry-run 対応）
 pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証
 npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 
-# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch 対応）
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch 対応・OpenPeppol公式9/9互換・合成12種）
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
 node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
 
@@ -73,7 +74,7 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
-- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.2.1`・構成図・実証結果・残作業）**
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.4.0`・構成図・実証結果・残作業）**
 - [CHANGELOG.md](./CHANGELOG.md) — 変更履歴
 - [LICENSE](./LICENSE) — Apache-2.0 ライセンス
 - [docs/discovery.md](./docs/discovery.md) — 環境調査・公式仕様照合・自社MCP調査記録
