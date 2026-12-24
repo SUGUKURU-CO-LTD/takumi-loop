@@ -31,7 +31,7 @@
 | PR #2 / PR #3 / PR #4 / PR #5 マージ（`main` = `ff94cd9`） | `gh pr view 2..5` | GitHub | **MERGED** | クロスホスト Hooks・`v1.3.0` 同期・StrykerJS 境界補強（59.86%）・3-OS CI マトリクス・構造工数比較 |
 | GitHub Actions 3-OS CI（PR #5 & `main` push） | Run `51526989771` / `51527326033` | GitHub Actions | **PASS** | `macos-latest`（24s）/ `ubuntu-latest`（41s）/ `windows-latest`（1m38s）全3 OS 合格 |
 | 構造工数比較スクリプト | `pnpm benchmark:effort` | 自動実行 | **PASS** | 反映面数 0 vs 4、欠陥 10/12 vs 12/12、`REVIEW` 0/4 vs 4/4（人間実作業時間は `UNVERIFIED`） |
-| Cursor CLI 検出確認 | `cursor --version` | 実CLI（Windows） | **PASS** | Cursor `3.34.8`（x64）存在確認（※実MCP接続UI試験は `UNVERIFIED`） |
+| Cursor GUI 実機 MCP 接続確認（Windows x64 `3.34.8`） | `takumi_verify_case` / `takumi_compare_results` | 実機GUI（Windows） | **PASS** | Cursor `3.34.8`（`c46d33c7`）で `inv01-gecs-with-geps-fail`（`FAIL`, `run-1798132487797-57abb33b`）および `takumi_compare_results`（`FAIL → PASS`, `run-1798132489757-511e0306`）のテキストフォールバック・公式根拠・未検証範囲出力を実測確認（2026-12-25 / `DRP-332`） |
 | `mcp-houjin-bangou` Option C PR #189 マージ | `gh pr view 189` | GitHub | **MERGED** | https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （`9aec104`、4/4 CI `SUCCESS`：`test` / `analyze` / `CodeQL` / `dependency-review`） |
 | `v0.2.0` JP PINT XML & `takumi init` & Composite Action | `pnpm verify:all` | 自動実行 | **PASS** | ゼロ依存 XXE 安全パーサー（`core/adapters/jp-pint-xml.ts`）、合成 XML 6種、`takumi init` 上書き拒否、`.github/actions/takumi-verify/action.yml`（既定 `advisory`）、S8/D10 判定書・S9 デモ台本整備 |
 | Windows プラグイン無効化・再有効化・厳格検証 | `agy plugin disable` → `enable` → `validate --strict` | 実CLI（Windows） | **PASS** | `disabled` → `enabled` 復元確認、`Validation passed`（exit 0） |
@@ -90,5 +90,5 @@
 
 1. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
 2. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（Option C 非破壊注記は PR #189 でマージ済、破壊的新ステータス案Aの要否のみ任意判断）。
-3. macOS native `agy` GUI および Claude Code / Codex / Cursor 実機GUI接続試験（[multi-host-integration.md](./multi-host-integration.md)）。
+3. macOS native `agy` GUI および Claude Code / Codex 実機GUI接続試験（Cursor `3.34.8` Windows GUI は 2026-12-25 確認済、[multi-host-integration.md](./multi-host-integration.md)）。
 4. `.github/workflows/ci.yml` での `./.github/actions/takumi-verify` Action ドッグフーディング追記（導入済み `takumi-loop` `PreToolUse` フックが `.github/workflows/` を保護しているため、別の人間適用 CI PR で実施）。

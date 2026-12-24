@@ -97,7 +97,7 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 ```
 
 ### UI 非対応クライアントでのフォールバック
-- 全4ツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は MCP Apps の `_meta.ui.resourceUri` と同時に **プレーンテキスト `content`** および **`structuredContent`** を返却します。
+- 全5ツール（`takumi_verify_case`, `takumi_verify_xml`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は MCP Apps の `_meta.ui.resourceUri` と同時に **プレーンテキスト `content`** および **`structuredContent`** を返却します。
 - UI レンダリング非対応の CLI / ホストでも同じ検証結果・根拠・未検証範囲を確認できます。
 - 許可リストID以外の引数（任意コマンド・ファイルパス・URL・期待値注入）は Zod `.strict()` スキーマで拒否されます。
 
@@ -121,4 +121,5 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 |---|---|---|
 | Google Antigravity（CLI + Electron チャットUI） | **PASS**（GUI・CLI 1.5.9 ネイティブ Hooks Round-2 確認済 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK / Hooks 3種実発火（※`overwriteResult` 直接注入は CLI v1.5.22+ / App v2.38.0+） |
 | Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #16 Run `51568453287`） | `macos-latest`（27s）/ `ubuntu-latest`（35s）/ `windows-latest`（1m5s）全3 OS 合格 |
-| Claude Code / Codex / Cursor | **`UNVERIFIED`**（Cursor `3.34.8` CLI 存在確認済） | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |
+| Cursor（Windows x64 GUI `3.34.8`） | **PASS**（2026-12-25 実機チャット確認済 / `DRP-332`） | ローカル stdio MCP（`dist/server/index.js`）経由で `takumi_verify_case`（`inv01-gecs-with-geps-fail` → `FAIL`, `run-1798132487797-57abb33b`）および `takumi_compare_results`（`FAIL → PASS`, `run-1798132489757-511e0306`）のテキストフォールバック・公式根拠・未検証範囲出力を確認 |
+| Claude Code / Codex / macOS native `agy` GUI | **`UNVERIFIED`** | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |
