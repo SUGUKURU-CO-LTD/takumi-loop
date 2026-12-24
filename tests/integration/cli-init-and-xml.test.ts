@@ -430,4 +430,102 @@ describe('CLI JP PINT XML verification & takumi init', () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('supports jp-issuer --format sarif, --format text, and default json backwards compatibility', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'takumi-issuer-fmt-'));
+    try {
+      const ndjsonPath = join(tmp, 'issuer.ndjson');
+      const record = {
+        registration_number: 'T9990000000004',
+        reference_date: '2026-11-30',
+        data_as_of: '2026-11-30',
+        nta_zenken_future_date_confirmed: true,
+        future_registration_policy: 'strict_as_of',
+        source_rows: [
+          {
+            sequence_number: 1,
+            process: '01',
+            kind: '2',
+            registration_date: '2027-04-01',
+            update_date: '2026-11-20',
+            cancel_date: null,
+            expire_date: null,
+            latest: '1',
+          },
+        ],
+        observed_lookup: {
+          kind: 'ok',
+          status: 'registered',
+          was_registered_on_reference_date: false,
+        },
+      };
+      writeFileSync(ndjsonPath, JSON.stringify(record) + '\n', 'utf8');
+
+      // Default (omitted --format) remains JSON for backwards compatibility
+      const defaultRes = runCli(['verify', '--profile', 'jp-issuer', '--input', ndjsonPath]);
+      expect(defaultRes.status).toBe(1);
+      const defaultJson = JSON.parse(defaultRes.stdout) as {
+        profile: string;
+        overall_status: string;
+        exit_code: number;
+      };
+      expect(defaultJson.profile).toBe('jp-issuer');
+      expect(defaultJson.overall_status).toBe('FAIL');
+      expect(defaultJson.exit_code).toBe(1);
+
+      // --format sarif emits valid SARIF 2.1.0 with registration_number and normalized path
+      const sarifRes = runCli([
+        'verify',
+        '--profile',
+        'jp-issuer',
+        '--input',
+        ndjsonPath,
+        '--format',
+        'sarif',
+      ]);
+      expect(sarifRes.status).toBe(1);
+      const sarifJson = JSON.parse(sarifRes.stdout) as {
+        version: string;
+        runs: Array<{
+          properties: { overall_status: string; llm_calls: number };
+          results: Array<{
+            ruleId: string;
+            level: string;
+            properties: { registration_number: string };
+            locations?: Array<{ physicalLocation: { artifactLocation: { uri: string } } }>;
+          }>;
+        }>;
+      };
+      expect(sarifJson.version).toBe('2.1.0');
+      expect(sarifJson.runs[0]?.properties.overall_status).toBe('FAIL');
+      expect(sarifJson.runs[0]?.properties.llm_calls).toBe(0);
+      expect(
+        sarifJson.runs[0]?.results.some(
+          (r) =>
+            r.ruleId === 'JP-ISSUER-07-FUTURE-REG' &&
+            r.level === 'error' &&
+            r.properties.registration_number === 'T9990000000004' &&
+            r.locations?.[0]?.physicalLocation.artifactLocation.uri === ndjsonPath.replace(/\\/g, '/'),
+        ),
+      ).toBe(true);
+
+      // --format text emits concise summary with status, counts, non-PASS rule finding, and 未検証の範囲
+      const textRes = runCli([
+        'verify',
+        '--profile',
+        'jp-issuer',
+        '--input',
+        ndjsonPath,
+        '--format',
+        'text',
+      ]);
+      expect(textRes.status).toBe(1);
+      expect(textRes.stdout).toContain('Verification Status: FAIL (exit=1)');
+      expect(textRes.stdout).toContain('Counts: PASS=');
+      expect(textRes.stdout).toContain('[FAIL] T9990000000004 JP-ISSUER-07-FUTURE-REG:');
+      expect(textRes.stdout).toContain('未検証の範囲');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

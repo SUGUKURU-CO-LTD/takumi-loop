@@ -167,7 +167,7 @@ function hasBalancedKeyTags(xml: string): boolean {
 
 function extractAllBlocks(xml: string, elementName: string): string[] {
   const re = new RegExp(
-    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s[^<>]*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
+    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
     'g',
   );
   const out: string[] = [];
@@ -449,7 +449,8 @@ export function verifyJpPintInvoiceXml(
   // 3. INV-02: Tax-rate-level rounding check (when caller specifies rounding_mode).
   if (
     options.rounding_mode !== undefined &&
-    (data.document_currency_code === null || data.document_currency_code === 'JPY')
+    (data.document_currency_code === null || data.document_currency_code === 'JPY') &&
+    (data.tax_currency_code === null || data.tax_currency_code === 'JPY')
   ) {
     for (const sub of data.tax_subtotals) {
       if (sub.tax_rate_percent !== 10 && sub.tax_rate_percent !== 8) continue;

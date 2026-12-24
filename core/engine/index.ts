@@ -19,6 +19,8 @@ export {
   formatVerificationReportAsSarif,
   formatXmlReportAsSarif,
   formatBatchXmlReportAsSarif,
+  formatIssuerReportAsSarif,
+  type IssuerVerificationReport,
   type JpPintXmlBatchFileEntry,
   type JpPintXmlBatchReport,
   type SarifLog,

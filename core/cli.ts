@@ -17,6 +17,8 @@ import {
   formatVerificationReportAsSarif,
   formatXmlReportAsSarif,
   formatBatchXmlReportAsSarif,
+  formatIssuerReportAsSarif,
+  type IssuerVerificationReport,
   type JpPintXmlBatchReport,
 } from './engine/index.js';
 import { RULE_SET_VERSION } from './rules/index.js';
@@ -47,7 +49,7 @@ function printUsage(): void {
   takumi verify --case <case_id> [--compare <case_id>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --batch <xml_dir> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
-  takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>]
+  takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>] [--format text|json|sarif]
   takumi verify-all [--report <report.json>] [--format text|json|sarif]
   takumi list-rules [--profile all|jp-invoice|jp-issuer] [--format text|json]
   takumi get-evidence --rule <rule_id> [--format text|json]
@@ -187,6 +189,24 @@ function formatBatchXmlReportAsText(batch: JpPintXmlBatchReport): string {
       if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
       lines.push(`    [${r.status}] ${r.rule_id}: ${r.reason}`);
     }
+  }
+  lines.push('未検証の範囲: 実際のGEPS/GECS配送・受付結果、適法性・税務判断は対象外です。');
+  return lines.join('\n');
+}
+
+function formatIssuerReportAsText(report: IssuerVerificationReport): string {
+  const lines: string[] = [
+    `Verification Status: ${report.overall_status} (exit=${report.exit_code})`,
+    `Profile: ${report.profile} | Rules: v${RULE_SET_VERSION}`,
+    `Counts: PASS=${report.counts.pass} FAIL=${report.counts.fail} REVIEW=${report.counts.review} ERROR=${report.counts.error} N/A=${report.counts.not_applicable}`,
+  ];
+  for (const r of report.results) {
+    if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+    lines.push(`- [${r.status}] ${r.registration_number} ${r.rule_id}: ${r.reason}`);
+    for (const d of r.diffs) {
+      lines.push(`    ${d.field}: expected=${d.expected ?? '(null)'} actual=${d.actual ?? '(null)'}`);
+    }
+    lines.push(`    根拠: ${r.citation.source_reference} (${r.citation.source_url})`);
   }
   lines.push('未検証の範囲: 実際のGEPS/GECS配送・受付結果、適法性・税務判断は対象外です。');
   return lines.join('\n');
@@ -655,7 +675,7 @@ function main(): void {
         interrupted: false,
         applicability_undetermined: counts.review > 0,
       });
-      const payload = {
+      const payload: IssuerVerificationReport = {
         profile: 'jp-issuer',
         overall_status: status,
         exit_code: exitCode,
@@ -667,7 +687,14 @@ function main(): void {
         mkdirSync(dirname(resolve(reportPath)), { recursive: true });
         writeFileSync(reportPath, JSON.stringify(payload, null, 2), 'utf8');
       }
-      console.log(JSON.stringify(payload, null, 2));
+      const issuerFormat: 'text' | 'json' | 'sarif' = formatRaw ?? 'json';
+      console.log(
+        issuerFormat === 'json'
+          ? JSON.stringify(payload, null, 2)
+          : issuerFormat === 'sarif'
+            ? JSON.stringify(formatIssuerReportAsSarif(payload, inputPath), null, 2)
+            : formatIssuerReportAsText(payload),
+      );
       process.exit(exitCode);
     }
 
