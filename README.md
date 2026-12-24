@@ -84,7 +84,9 @@ No API keys, no network calls, no file paths, and no build step are required —
    - Prefix `<!DOCTYPE x>` → **`ERROR`** (`exit_code: 3`, `XML_XXE_FORBIDDEN`)
 4. **Inspect rules & provenance**: call `takumi_list_rules` or `takumi_get_evidence` (`rule_id: "JP-INV-01-GECS"`).
 
-> **Disclaimer**: Pre-submission field/structure verification only — not legal/tax advice and not a guarantee of transmission or acceptance by GEPS/GECS/NTA. See [PRIVACY.md](./PRIVACY.md) and [SECURITY.md](./SECURITY.md).
+> **Disclaimer**: Pre-submission field/structure verification only — not legal, tax, or accounting advice, and not a guarantee of transmission, acceptance, or exhaustive compliance with GEPS/GECS/NTA rules. Provided **"AS IS"** under Apache-2.0 without warranty or liability. See [PRIVACY.md](./PRIVACY.md) and [SECURITY.md](./SECURITY.md).
+>
+> **Support & Contact**: SUGUKURU Co., Ltd. — `info@sugu-kuru.co.jp` (Security reports: GitHub Private Security Advisories or `info@sugu-kuru.co.jp`, subject `[SECURITY] takumi-loop`).
 
 ## Documentation
 

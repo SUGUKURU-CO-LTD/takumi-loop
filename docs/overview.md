@@ -1,6 +1,6 @@
 # Takumi Loop（匠）解説ガイド（`v0.5.0`）
 
-**最終更新**: 2026-12-24 / **現行版**: `v0.5.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PRIVATE`（`SUGUKURU-CO-LTD/takumi-loop`）
+**最終更新**: 2026-12-24 / **現行版**: `v0.5.0`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PUBLIC`（`SUGUKURU-CO-LTD/takumi-loop`）
 
 ---
 

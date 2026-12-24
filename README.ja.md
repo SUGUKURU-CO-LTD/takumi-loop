@@ -75,6 +75,13 @@ agy plugin disable takumi-loop
 - ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。Marketplace 安全設計として、**ブロック系フック（`PreToolUse`）と完了時アドバイザリ（`Stop`）は `takumi-loop` 自身またはオプトインしたプロジェクト（`.takumi-loop.json` / `takumi.config.json` / `@sugukuru/takumi-loop` 依存 / `TAKUMI_HOOKS_SCOPE=all`）のみに限定**され、無関係なプロジェクトではサイレントに素通りします。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
 - GitHub Actions 3-OS マトリクス CI（`macos-latest` / `ubuntu-latest` / `windows-latest`）全件合格。Antigravity App GUI 上のインラインカード描画・動作、および Antigravity CLI 1.5.9 実セッションでのネイティブ Hooks 3種発火（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回正常終了、PR #7 / [ADR-0006](./docs/adr/0006-antigravity-native-hooks-payload-contract.md)）を確認済（2026-12-24）。`overwriteResult` ツール出力直接注入は CLI v1.5.22+ / App v2.38.0+ で有効。
 
+## 免責事項・お問い合わせ
+
+- 本プラグインは **送信前のフィールド値および XML / データ構造の決定論的検証のみ** を補助するものであり、税務・法務・会計助言や、GEPS / GECS / Peppol アクセスポイント / 国税庁への到達・受付・全仕様適合を保証するものではありません。
+- 本ソフトウェアは Apache License 2.0 に基づき **現状有姿（AS IS）** で提供され、スグクル株式会社は利用に起因するいかなる損害についても責任を負いません。詳細は [PRIVACY.md](./PRIVACY.md) および [SECURITY.md](./SECURITY.md) をご確認ください。
+- **お問い合わせ / サポート**: スグクル株式会社（`info@sugu-kuru.co.jp`）
+- **脆弱性の非公開報告**: GitHub Private Security Advisories または `info@sugu-kuru.co.jp`（件名: `[SECURITY] takumi-loop`）
+
 ## ドキュメント
 
 - [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.5.0`・構成図・実証結果・残作業）**

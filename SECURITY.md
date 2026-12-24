@@ -25,7 +25,19 @@
 
 ## Reporting a Vulnerability / 脆弱性の報告
 
-Please report security issues privately using **GitHub Private Security Advisories** on `https://github.com/SUGUKURU-CO-LTD/takumi-loop/security/advisories/new` (do **not** open a public issue containing exploit details). Please include:
+Please report security issues privately using either channel below (do **not** open a public issue containing exploit details):
+
+- **Preferred — GitHub Private Security Advisories**: `https://github.com/SUGUKURU-CO-LTD/takumi-loop/security/advisories/new`
+- **Email**: `info@sugu-kuru.co.jp` (Subject: `[SECURITY] takumi-loop`)
+
+Please include:
 - Affected version / commit SHA
 - Minimal synthetic reproduction steps (never include real invoices, PII, or credentials)
 - Expected vs. actual behavior
+
+セキュリティ上の脆弱性を発見された場合は、悪用詳細を含む公開 Issue を作成せず、以下のいずれかから非公開でご報告ください。
+
+- **推奨 — GitHub Private Security Advisories**: `https://github.com/SUGUKURU-CO-LTD/takumi-loop/security/advisories/new`
+- **メール**: `info@sugu-kuru.co.jp`（件名: `[SECURITY] takumi-loop`）
+
+※報告時には実在の請求書データ・個人情報（PII）・認証情報を絶対に添付せず、最小限の合成再現手順のみをご記載ください。

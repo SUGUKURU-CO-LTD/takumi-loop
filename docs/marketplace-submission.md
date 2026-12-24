@@ -1,7 +1,7 @@
 # Google Antigravity Marketplace Submission Kit — Takumi Loop（匠）
 
 **Prepared for**: `v0.5.0` (`RULE_SET_VERSION = 1.3.0`)  
-**Status**: **Technically Ready** (human go-live decisions listed below remain intentionally pending)
+**Status**: **Ready for Partner Intake Form Submission** (merge PR to `main`, apply optional `rules/AGENTS.md` scope header if desired, then submit the official form)
 
 ---
 
@@ -15,13 +15,13 @@
 | Direct user-input MCP tool (`takumi_verify_xml`) + inline MCP Apps UI | ✅ **PASS** | 5 read-only tools (`openWorldHint: false`, `llm_calls: 0`), XXE blocked (`ERROR`), CSP empty domains |
 | 128×128 square SVG logo with transparent canvas & ~10% margin | ✅ **PASS** | `assets/logo.svg` (`viewBox="0 0 128 128"`) |
 | `LICENSE` (Apache-2.0), `PRIVACY.md`, `SECURITY.md`, `CHANGELOG.md`, bilingual `README.md` / `README.ja.md` | ✅ **PASS** | Included in `package.json` `"files"` allowlist |
-| 3-OS GitHub Actions CI + 12 files / 110+ tests (`v0.5.0` baseline 110 + pre-submission review tests) + StrykerJS 5 files (2,447+ mutants, 62.16% baseline, `logicNoCov = 0`) + OpenPeppol 9/9 + Source monitor 17/17 | ✅ **PASS** | All green on baseline; pre-submission review additions verified by `@sentinel` gate |
-| **Human Decision 1**: Repository visibility (`PRIVATE` → `PUBLIC` or dedicated public release mirror) | ⏳ **Pending** | Currently `PRIVATE` per initial governance rule |
-| **Human Decision 2**: Contact email & legal disclaimer review | ⏳ **Pending** | Review `PRIVACY.md` & `SECURITY.md` before external filing |
-| **Human Decision 3**: Submit Antigravity Marketplace Partner Intake Form | ⏳ **Pending** | Never submitted automatically by an AI agent |
-| **Human Decision 4**: Prepend workspace-scope header to `rules/AGENTS.md` | ⏳ **Pending** | Protected by `PreToolUse`; see Section 4 below for copy-paste snippet |
+| 3-OS GitHub Actions CI + 12 files / 117 tests (`v0.5.0` baseline 110 + 7 pre-submission review tests) + StrykerJS 5 files (2,447+ mutants, 62.16% baseline, `logicNoCov = 0`) + OpenPeppol 9/9 + Source monitor 17/17 | ✅ **PASS** | Verified by `@sentinel` independent read-only audit (`pnpm verify:all`, `agy plugin validate --strict .`, `npm pack --dry-run`, `demo:s9` all PASS) |
+| **Human Decision 1**: Repository visibility (`PRIVATE` → `PUBLIC`) | ✅ **DONE (`PUBLIC`)** | Confirmed `PUBLIC` at `https://github.com/SUGUKURU-CO-LTD/takumi-loop` |
+| **Human Decision 2**: Contact email & legal disclaimer | ✅ **DONE** | `info@sugu-kuru.co.jp` and EN/JA 4-point disclaimer & limitation of liability added to `PRIVACY.md`, `SECURITY.md`, `README.md`, `README.ja.md` |
+| **Human Decision 3**: Submit Antigravity Marketplace Partner Intake Form | ⏳ **Ready to Submit** | Official form: `https://forms.gle/2EX5RFYPoJe1UgxR9` (source: `antigravity.google/docs/build-plugins`). Post-publish deep link: `antigravity://plugin/takumi-loop?marketplace=antigravity-plugins-partners` |
+| **Human Decision 4**: Prepend workspace-scope header to `rules/AGENTS.md` | ⏳ **Optional Recommended** | Protected by `PreToolUse`; see Section 4 below for copy-paste snippet |
 
-> **Honest Unverified Boundaries**: Human effort time trial (**`U4`**) remains **`UNVERIFIED`**, macOS native `agy` GUI and non-Antigravity host GUIs remain **`UNVERIFIED`**, and repository visibility remains **`PRIVATE`** pending Human Decision 1.
+> **Honest Unverified Boundaries**: Human effort time trial (**`U4`**) remains **`UNVERIFIED`**, and macOS native `agy` GUI / non-Antigravity host GUIs / updated inline card GUI click-through remain **`UNVERIFIED`**.
 
 ---
 
@@ -31,6 +31,9 @@
 - **Display Name**: `Takumi Loop（匠）`
 - **Version**: `0.5.0`
 - **License**: `Apache-2.0`
+- **Repository URL**: `https://github.com/SUGUKURU-CO-LTD/takumi-loop`
+- **Publisher / Contact Email**: `SUGUKURU Co., Ltd.（スグクル株式会社） — info@sugu-kuru.co.jp`
+- **Official Submission Form**: `https://forms.gle/2EX5RFYPoJe1UgxR9`
 - **Short Tagline (EN)**: `Deterministic, zero-LLM verification for Japanese e-invoices (JP PINT / GEPS / GECS) and NTA tax-issuer boundaries.`
 - **Full Description (EN)**:
   > Takumi Loop independently and deterministically verifies code outputs and raw JP PINT UBL 2.1 Invoice XML against Japanese public specifications (OpenPeppol JP PINT 1.1.3 / 1.2.0, GEPS, GECS, NTA tax rounding & qualified-invoice issuer registries) with zero LLM calls during scoring and full official citation provenance in an inline MCP Apps UI card (`ui://takumi-loop/result.html`). Runs 100% locally via a pre-built zero-dependency bundle (`bundle/server.mjs`) with workspace-scoped hooks that never interfere with unrelated repositories.
@@ -39,7 +42,7 @@
   - **Filesystem**: MCP tools take allowlisted demo IDs or raw XML strings only (no file paths, URLs, or commands).
   - **Hooks**: `PreToolUse` and `Stop` hooks are scoped strictly to the `takumi-loop` repo or opted-in projects (`.takumi-loop.json`, `takumi.config.json`, `@sugukuru/takumi-loop` dependency, or `TAKUMI_HOOKS_SCOPE=all`).
   - **Data / Privacy**: Zero telemetry, zero PII collection, in-memory XML parsing only (`PRIVACY.md`).
-- **Disclaimer**: Pre-submission field/structure verification only — not legal/tax advice and not a guarantee of transmission or acceptance by GEPS/GECS/NTA.
+- **Disclaimer (EN/JA)**: Pre-submission technical field/structure verification only — not legal, tax, or accounting advice, and not a guarantee of transmission, acceptance, or exhaustive compliance with GEPS/GECS/NTA rules. Provided "AS IS" under Apache-2.0 without warranty or liability (`PRIVACY.md`). / 送信前の値・XML構造の決定論的検証のみを対象とし、税務・法務・会計助言および到達・受付・全仕様適合の保証は行いません（Apache-2.0・現状有姿提供・責任制限あり）。
 
 ---
 
@@ -56,7 +59,7 @@
 
 ### Pre-Submission Audit Findings & Mitigations
 
-The following hardening and parity items are landed concurrently in the pre-submission review branch (`feat/marketplace-pre-submit-review`) pending final independent `@sentinel` audit:
+The following hardening and parity items were landed on `feat/marketplace-pre-submit-review` (`02e2191`) and verified by the independent `@sentinel` read-only audit (`pnpm verify:all`: **12 files / 117 tests PASS**, `benchmark`: 84 evals / 0 diffs / 0 false PASS, `mutate:domain`: 7/7 killed + 1 equivalent, `agy plugin validate --strict .`: PASS, `npm pack --dry-run`: 78 files):
 
 | Area | Finding / Gap | Mitigation |
 |---|---|---|

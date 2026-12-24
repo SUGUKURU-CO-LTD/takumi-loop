@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト（12ファイル / 110+件） | `pnpm test` | ☑ PASS | `v0.5.0` ベースライン `12ファイル / 110テスト` 全件合格 ＋ 公開前レビュー追加テスト（`jp-issuer` SARIF 2.1.0 / XML ガード / MCP Apps UI `tool-input`・SEP-1865）を本ブランチで統合検証 |
+| T4 | 全自動テスト（12ファイル / 117件） | `pnpm test` | ☑ PASS | `12ファイル / 117テスト` 全件合格（0 failed / 0 skipped、2026-12-24 `@sentinel` 独立監査確認済：`jp-issuer` SARIF 2.1.0 / XML ガード / MCP Apps UI `tool-input`・SEP-1865 含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | エラー0・警告0（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`bundle/server.mjs`（`realpathSync` 対応）および `dist/server/index.js` で `initialize` 応答 | ☑ PASS | macOS / Ubuntu / Windows シンボリックリンク・`bundle/` 隔離起動とも反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` / `bundle/server.mjs` 除外確認済 |
@@ -25,11 +25,11 @@
 | T13 | 配布パッケージ隔離・ライセンス | `npm pack --dry-run` / `LICENSE` / `CHANGELOG.md` | ☑ PASS | Apache-2.0 原文配置・`"files"` 許可リストで `evaluator/` `.isolated/` `tests/` `reports/` `計画書` `docs/` を除外し、`bundle/` `PRIVACY.md` `SECURITY.md` `assets/logo.svg` `plugin.json` を同梱 |
 | T14 | JP PINT UBL 2.1 XML & `--batch` & SARIF & StrykerJS 5ファイル | `tests/unit/jp-pint-xml.test.ts` / `sarif.test.ts` / `pnpm mutate:stryker` | ☑ PASS | XXE拒否 `ERROR(3)`、合成 **12フィクスチャ** ＋ **OpenPeppol 公式 9/9 PASS**、`--batch` 一括検証、SARIF 2.1.0、3-OS Action ドッグフーディング、StrykerJS 5ファイル（2,447+変異・`v0.5.0` ベースライン **62.16%**・全5ファイル `logicNoCov = 0`） |
 | T15 | ゼロビルド `bundle/server.mjs` 隔離起動 | `node bundle/server.mjs`（`node_modules/` / `dist/` なしの一時ディレクトリ） | ☑ PASS | macOS / Ubuntu / Windows 隔離起動確認済（`minify: false` 可読バンドル・`bundle/ui/result.html` 同梱・`realpathSync` 対応） |
-| T16 | `takumi_verify_xml` ＆ 読取専用5 MCPツール | `server/index.ts` / `bundle/server.mjs`（5ツール：`openWorldHint: false`） | ☑ PASS | `takumi_verify_case` / `takumi_verify_xml` / `takumi_list_rules` / `takumi_get_evidence` / `takumi_compare_results`。本レビューブランチで `tool-input` XML再実行・SEP-1865（`ping` / `ui/resource-teardown` / `ui/update-model-context`）・自己終了タグ空白/外貨 `TaxCurrencyCode` ガードを反映（`@sentinel` 最終監査待ち） |
+| T16 | `takumi_verify_xml` ＆ 読取専用5 MCPツール | `server/index.ts` / `bundle/server.mjs`（5ツール：`openWorldHint: false`） | ☑ PASS | `takumi_verify_case` / `takumi_verify_xml` / `takumi_list_rules` / `takumi_get_evidence` / `takumi_compare_results`。`tool-input` XML再実行・SEP-1865（`ping` / `ui/resource-teardown` / `ui/update-model-context`）・自己終了タグ空白/外貨 `TaxCurrencyCode` ガードを反映し `@sentinel` 独立監査 PASS（2026-12-24） |
 | T17 | ワークスペース限定 Hooks | `scripts/hook-scope.mjs` / `tests/integration/hooks.test.ts` | ☑ PASS | 無関係なリポジトリではサイレント no-op。`takumi-loop` 本体またはオプトイン（`.takumi-loop.json` / `takumi.config.json` / `@sugukuru/takumi-loop` / `TAKUMI_HOOKS_SCOPE=all`）のみ有効 |
 | T18 | 根拠URL鮮度監視（`check:sources`） | `pnpm check:sources`（`--offline-dry-run` 回帰含む） | ☑ PASS | 全13規則のユニーク公開URL **17/17 HTTP `200`** 確認済（手動実行専用・MCP/フックから自動通信なし） |
-| T19 | `jp-issuer` SARIF 2.1.0 パリティ | `core/engine/sarif.ts` / `core/cli.ts` / `tests/unit/sarif.test.ts` | 🔄 反映中 | 本公開前レビューブランチで同時反映（`@sentinel` 最終監査で全ゲート確認予定） |
-| T20 | Marketplace 安全文書・ロゴ | `PRIVACY.md` / `SECURITY.md` / `assets/logo.svg`（128×128）/ `docs/marketplace-submission.md` | ☑ PASS | テレメトリゼロ・免責・脆弱性報告手順・透過背景128×128 SVGロゴを同梱（連絡先・法的レビューは人間決裁待ち） |
+| T19 | `jp-issuer` SARIF 2.1.0 パリティ | `core/engine/sarif.ts` / `core/cli.ts` / `tests/unit/sarif.test.ts` | ☑ PASS | `formatIssuerReportAsSarif` / `--format text\|json\|sarif`（省略時 `json` 後方互換）/ `action.yml` 対応を反映し `@sentinel` 独立監査 PASS（2026-12-24） |
+| T20 | Marketplace 安全文書・ロゴ | `PRIVACY.md` / `SECURITY.md` / `assets/logo.svg`（128×128）/ `docs/marketplace-submission.md` | ☑ PASS | テレメトリゼロ・`info@sugu-kuru.co.jp` 窓口・日英4点免責および責任制限・脆弱性報告手順・透過背景128×128 SVGロゴを同梱 |
 
 ---
 
@@ -41,7 +41,7 @@
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
 | G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop で PR #1 / PR #2 マージ済、`main` 直接 push 禁止） |
-| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（現在 `PRIVATE` → `PUBLIC` 切替または公開ミラー）、`rules/AGENTS.md` グローバルスコープ見出し追記、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定し、人間が申請フォームを送信すること | ⏳ 人間承認待ち（`PRIVATE` 維持中） |
+| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（`PUBLIC` 公開済）・連絡先 `info@sugu-kuru.co.jp` & 日英免責確定済。残作業は任意推奨の `rules/AGENTS.md` スコープ編集と人間による公式フォーム（`https://forms.gle/2EX5RFYPoJe1UgxR9`）送信のみ | ⏳ フォーム送信待ち（`PUBLIC` 公開済） |
 | G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`**（`214c7e5`）& PR #189 **`MERGED`**（`9aec104`、Option C 非破壊注記・4/4 CI `SUCCESS`） |
 
 ---
