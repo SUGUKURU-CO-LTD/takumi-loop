@@ -25,8 +25,23 @@ const TEST_WEAKENING_PATTERNS = [
   /expect\s*\(\s*true\s*\)\s*\.toBe\s*\(\s*true\s*\)/,
 ];
 
+const isClaudeHost =
+  process.env.TAKUMI_HOOK_HOST === 'claude' ||
+  process.argv.includes('--host=claude') ||
+  (process.argv.includes('--host') &&
+    process.argv[process.argv.indexOf('--host') + 1] === 'claude');
+
 function respond(payload) {
-  process.stdout.write(JSON.stringify(payload) + '\n');
+  const out = isClaudeHost
+    ? {
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          permissionDecision: payload.decision,
+          ...(payload.reason ? { permissionDecisionReason: payload.reason } : {}),
+        },
+      }
+    : payload;
+  process.stdout.write(JSON.stringify(out) + '\n');
   process.exit(0);
 }
 

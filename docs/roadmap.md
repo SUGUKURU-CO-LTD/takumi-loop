@@ -9,7 +9,9 @@
 - Antigravity Hooks（`PreToolUse` / `PostToolUse` / `Stop`）
 - 隔離 `mcp-houjin-bangou` (`fd5775f7`) 読み取り専用6ファイルプローブ
 - **国税庁 2026-11-30 月末全件CSV 実測（ADR-0003）**: 将来失効行計1,030件（`j_all`: 32 / `h_all_001`: 998）を一次確認し、`JP-ISSUER-03-FUTURE-EXPIRE` を v1.1.0 `approved` へ昇格、実不具合1原因を独立再現。修正PR [mcp-houjin-bangou#188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) は **4/4 CI 合格の上 `MERGED`**。
-- 28×3独立ベンチマーク・6故障試験・ドメイン変異7種・3ファイル StrykerJS（`logicNoCov = 0`）
+- **PR #1 マージ済（`26b505a`）**: `JP-ISSUER-07-FUTURE-REG`（`RULE_SET_VERSION=1.3.0`、全13規則・22対話デモケース、[ADR-0005](./adr/0005-future-registration-date-rule.md)）
+- **クロスホスト対応強化**: Hooks 3本の `TAKUMI_HOOK_HOST=claude` / `--host=claude` 変換対応、`tests/integration/cli-cross-host.test.ts`（`--preserve-symlinks` MCP 起動・CLI `verify-all`/NDJSON 検証）、`pnpm verify:all` 追加
+- 28×3独立ベンチマーク・6故障試験・ドメイン変異7種・3ファイル StrykerJS（1,704変異 / 54.17% / `logicNoCov = 0`）
 
 ## 次フェーズ（承認後）
 1. **初回 CI 確認（private リポジトリ反映済）**: https://github.com/SUGUKURU-CO-LTD/takumi-loop（`PRIVATE`）への `main` 初回 push を完了。GitHub Actions（[.github/workflows/ci.yml](../.github/workflows/ci.yml)）の継続緑維持を確認。

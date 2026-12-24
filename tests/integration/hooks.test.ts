@@ -278,4 +278,52 @@ describe('Antigravity Hooks contract (exit code 0 + JSON response)', () => {
     expect(nanRetry.exitCode).toBe(0);
     expect(nanRetry.json.decision).toBe('approve');
   });
+
+  it('supports TAKUMI_HOOK_HOST=claude output contract across all 3 hooks', () => {
+    const pre = runHook(
+      'pre-tool-guard.mjs',
+      JSON.stringify({
+        cwd: '/workspace/project',
+        tool_name: 'edit_file',
+        tool_input: { Path: '/workspace/project/core/rules/registry.ts', Replacement: 'tampered' },
+      }),
+      { TAKUMI_HOOK_HOST: 'claude' },
+    );
+    expect(pre.exitCode).toBe(0);
+    expect(pre.json.hookSpecificOutput?.hookEventName).toBe('PreToolUse');
+    expect(pre.json.hookSpecificOutput?.permissionDecision).toBe('deny');
+    expect(pre.json.hookSpecificOutput?.permissionDecisionReason).toContain('registry.ts');
+
+    const post = runHook(
+      'post-edit-check.mjs',
+      JSON.stringify({
+        cwd: '/workspace/project',
+        tool_name: 'edit_file',
+        tool_input: { Path: 'src/invoice/geps-builder.ts' },
+      }),
+      { TAKUMI_HOOK_HOST: 'claude' },
+    );
+    expect(post.exitCode).toBe(0);
+    expect(post.json.continue).toBe(true);
+    expect(post.json.hookSpecificOutput?.hookEventName).toBe('PostToolUse');
+    expect(post.json.hookSpecificOutput?.additionalContext).toContain('JP-INV-01-GEPS');
+
+    const stopBlocked = runHook(
+      'stop-gate.mjs',
+      JSON.stringify({ unresolved_critical_failures: true, retry_count: 0 }),
+      { TAKUMI_HOOK_HOST: 'claude' },
+    );
+    expect(stopBlocked.exitCode).toBe(0);
+    expect(stopBlocked.json.decision).toBe('block');
+
+    const stopApproved = runHook(
+      'stop-gate.mjs',
+      JSON.stringify({ unresolved_critical_failures: true, retry_count: 2 }),
+      { TAKUMI_HOOK_HOST: 'claude' },
+    );
+    expect(stopApproved.exitCode).toBe(0);
+    expect(stopApproved.json.continue).toBe(true);
+    expect(stopApproved.json.decision).toBeUndefined();
+    expect(stopApproved.json.systemMessage).toContain('retry limit');
+  });
 });

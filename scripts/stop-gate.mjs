@@ -11,8 +11,25 @@ import { readFileSync } from 'node:fs';
 
 const MAX_STOP_RETRIES = 2;
 
+const isClaudeHost =
+  process.env.TAKUMI_HOOK_HOST === 'claude' ||
+  process.argv.includes('--host=claude') ||
+  (process.argv.includes('--host') &&
+    process.argv[process.argv.indexOf('--host') + 1] === 'claude');
+
 function respond(payload) {
-  process.stdout.write(JSON.stringify(payload) + '\n');
+  let out = payload;
+  if (isClaudeHost) {
+    if (payload.decision === 'block') {
+      out = { decision: 'block', reason: payload.reason };
+    } else if (payload.decision === 'approve') {
+      out = {
+        continue: true,
+        ...(payload.reason ? { systemMessage: payload.reason } : {}),
+      };
+    }
+  }
+  process.stdout.write(JSON.stringify(out) + '\n');
   process.exit(0);
 }
 

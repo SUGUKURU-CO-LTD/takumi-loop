@@ -25,6 +25,8 @@
 | Antigravity Electron チャットUI 実機実行（S1b 5ケース） | `takumi_verify_case`（MCPツール実呼出） | 実機MCP | PASS | 全5ケースで期待ステータスおよび一意な実行IDを確認：`inv01-gecs-with-geps-fail` (`FAIL`, `run-1798054304907-cfee21eb`, 比較 `FAIL→PASS`) / `inv01-gecs-fixed-pass` (`PASS`, `run-1798054305016-e2987ea6`) / `inv01-destination-unspecified-review` (`REVIEW`, `run-1798054305124-20ab4691`) / `inv01-missing-result-error` (`ERROR`, `run-1798054305231-404a8f0c`) / `issuer-future-expire-confirmed-fail` (`FAIL`, `run-1798054305350-b6006f9e`) |
 | `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
 | ADR-0004 実装（`RULE_SET_VERSION = 1.2.0`）& 境界テスト補強 | `pnpm typecheck` / `lint` / `build` / `test` / `mutate:domain` / `benchmark` | 静的・結合 | PASS | `JP-INV-03-PINT-120`（`public_spec` / `approved`）・`JP-INV-04-TEMP-1PCT`（`statute` / `pending_review`）を追加し、Stryker 境界補強5テスト＋ADR-0004テスト3件を追加（計62テスト全件合格） |
+| PR #1 マージ（`main` = `26b505a`） | `gh pr view 1` | GitHub | **MERGED** | `JP-ISSUER-07-FUTURE-REG` (v1.3.0 / ADR-0005) 反映済。`workflow_dispatch` Run `51519808579` は `queued` のまま（実ランナー実行結果 `UNVERIFIED`） |
+| クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（4ツール・13規則）、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |
 | 秘密情報スキャン | PowerShell regex scan | 静的 | PASS | 既知シークレット形式一致0件 |
 
