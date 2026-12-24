@@ -92,6 +92,7 @@ No API keys, no network calls, no file paths, and no build step are required —
 - Privacy Policy & Disclaimer: [PRIVACY.md](./PRIVACY.md)
 - Security Policy: [SECURITY.md](./SECURITY.md)
 - Overview Guide (`v0.5.0`, Japanese): [docs/overview.md](./docs/overview.md)
+- Quality Roadmap & 2-Stage Marketplace Proposal (Antigravity → GCP, Japanese): [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)
 - Discovery & Official Docs Audit: [docs/discovery.md](./docs/discovery.md)
