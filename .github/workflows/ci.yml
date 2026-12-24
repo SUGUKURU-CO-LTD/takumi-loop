@@ -54,3 +54,14 @@ jobs:
 
       - name: Run domain-specific mutation tests
         run: pnpm mutate:domain
+      - name: Dogfood takumi-verify Composite Action (advisory + SARIF)
+        id: takumi_dogfood
+        uses: ./.github/actions/takumi-verify
+        with:
+          profile: jp-invoice
+          input: examples/jp-invoice/xml/geps-valid.xml
+          destination: GEPS
+          expected-id: "2026-00012345"
+          rounding: round_half_up
+          sarif: "true"
+          mode: advisory
