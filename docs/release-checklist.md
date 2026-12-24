@@ -29,7 +29,7 @@
 | G1 | **実データ・PII 非混入** | 実在の登録番号・個人情報・給与・実請求データ・秘密鍵・APIトークンがリポジトリ・プラグイン・ログ・ドキュメントに含まれていないこと | ☑ PASS（2026-12-24 最終スキャン `SECRET_SCAN=CLEAN`） |
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
-| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ⛔ ブロック（`kabebe` に `SUGUKURU-CO-LTD` の `CreateRepository` 権限なし。空の private リポジトリ作成待ち） |
+| G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（2026-12-24 人間承認済・private リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop へ push） |
 | G5 | **外部公開・Marketplace 申請の人間承認** | 計画書上は初期範囲外。公開時は別決裁（S13相当）、ライセンス・`logo`・`author`・利用規約・サポート窓口を確定すること | ⏳ 人間承認待ち |
 | G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ **`MERGED`**（https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188 — `test` / `CodeQL` / `analyze` / `dependency-review` 全4チェック合格） |
 

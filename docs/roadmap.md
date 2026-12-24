@@ -12,7 +12,7 @@
 - 28×3独立ベンチマーク・6故障試験・ドメイン変異7種・3ファイル StrykerJS（`logicNoCov = 0`）
 
 ## 次フェーズ（承認後）
-1. **プライベートリポジトリ作成・初回 push**: `SUGUKURU-CO-LTD/takumi-loop`（private）作成または権限付与後に `git push -u origin main` を実行し、GitHub Actions 初回実行を確認。
+1. **初回 CI 確認（private リポジトリ反映済）**: https://github.com/SUGUKURU-CO-LTD/takumi-loop（`PRIVATE`）への `main` 初回 push を完了。GitHub Actions（[.github/workflows/ci.yml](../.github/workflows/ci.yml)）の継続緑維持を確認。
 2. **ネイティブ Hooks 実発火確認**: 実エージェントセッションでの `PreToolUse` / `PostToolUse` / `Stop` 発火ログを確認（[verification-log.md](./verification-log.md)）。
 3. **人間による工数タイムトライアル**: 手順書・記録表は [time-trial-protocol.md](./time-trial-protocol.md) に作成済み。B（通常表形式テスト）とC（`takumi-loop`）で「2経路目適用」と「規則1件更新」の実作業時間を計測し、30%削減基準（選択基準2）を定量確認。
 4. **`JP-ISSUER-07`（将来登録日309件）の仕様判断**: 別PR化の要否を判断（[pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) §4）。
