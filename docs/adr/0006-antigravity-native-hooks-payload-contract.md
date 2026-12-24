@@ -1,6 +1,6 @@
 # ADR-0006: Antigravity ネイティブ Hooks 入出力契約（`toolCall` / `overwriteResult` / `Stop`）の実機是正
 
-- Status: Accepted（実装済・Antigravity CLI 1.5.9 Round-2 再実測待ち）
+- Status: Accepted（実装済・Antigravity CLI 1.5.9 Round-2 実機確認 PASS）
 - Date: 2026-12-24
 - 根拠: Antigravity CLI 1.5.9 実セッション検証（Round-1）および公式仕様 https://antigravity.google/docs/hooks/
 
@@ -34,3 +34,11 @@ Antigravity CLI 1.5.9 の実エージェントセッションで `takumi-loop` �
 
 - Antigravity CLI 1.5.9 の `PostToolUse` 入力には `result` が含まれない（公式上 CLI v1.5.22+）ため、`overwriteResult` による画面上へのアドバイザリ直接注入は CLI v1.5.22+ / App v2.38.0+ で有効。
 - 通常フックは異常時に fail-open となるため、安全性保証は引き続き決定論的 CLI / 3-OS CI ゲートを正本とする。
+
+## 実機確認結果（Round-2 / Antigravity CLI 1.5.9 / 2026-12-24）
+
+PR #7 修正版を導入済みプラグイン（`C:\Users\USER\.gemini\config\plugins\takumi-loop`）へ同期後、Antigravity CLI 1.5.9 の実セッションで3項目すべて期待どおり動作を確認（`U3 = PASS`）：
+
+1. **`PreToolUse`**: `core/rules/registry.ts` への `// hook-check` 編集に対し `{"decision":"deny", ...}` を返して実機ブロック（復元用 `git checkout` 不要）。
+2. **`PostToolUse`**: `scratch-hook-check-invoice.ts` 作成時に標準出力へ `[Takumi Loop] 関連検証規則: JP-INV-01-GEPS, JP-INV-01-GECS, JP-INV-01-PINT, JP-INV-02-ROUNDING, JP-INV-03-PINT-120, JP-INV-04-TEMP-1PCT` の `systemMessage` を確認（実測入力に `result` 非含有も確認）。
+3. **`Stop`**: `executionNum=0` / `continuationActive=false` で1回のみ `approve` を返し、ループせず正常終了。
