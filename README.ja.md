@@ -71,7 +71,7 @@ agy plugin disable takumi-loop
 ## 実行権限とセキュリティ制約
 
 - MCPツール（`takumi_verify_case`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は許可リストIDのみ受け付け、任意のコマンド・ファイルパス・URL・期待値注入を拒否します。
-- ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
+- ネイティブフック（`PreToolUse` / `PostToolUse` / `Stop`）は `cwd` を plugin-root、`stdin.cwd` を対象ワークスペースとして扱い、exit code `0` + JSON で応答します。Marketplace 安全設計として、**ブロック系フック（`PreToolUse`）と完了時アドバイザリ（`Stop`）は `takumi-loop` 自身またはオプトインしたプロジェクト（`.takumi-loop.json` / `takumi.config.json` / `@sugukuru/takumi-loop` 依存 / `TAKUMI_HOOKS_SCOPE=all`）のみに限定**され、無関係なプロジェクトではサイレントに素通りします。通常フックは異常時に fail-open となり得るため、安全性保証をフック単独に依存させません。
 - GitHub Actions 3-OS マトリクス CI（`macos-latest` / `ubuntu-latest` / `windows-latest`）全件合格。Antigravity App GUI 上のインラインカード描画・動作、および Antigravity CLI 1.5.9 実セッションでのネイティブ Hooks 3種発火（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回正常終了、PR #7 / [ADR-0006](./docs/adr/0006-antigravity-native-hooks-payload-contract.md)）を確認済（2026-12-24）。`overwriteResult` ツール出力直接注入は CLI v1.5.22+ / App v2.38.0+ で有効。
 
 ## ドキュメント

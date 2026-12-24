@@ -8,6 +8,7 @@
  * - 無限ループ防止のため stop_hook_active / 再試行上限を必ず尊重する。
  */
 import { readFileSync } from 'node:fs';
+import { isTakumiManagedWorkspace } from './hook-scope.mjs';
 
 const MAX_STOP_RETRIES = 2;
 
@@ -53,6 +54,12 @@ try {
     });
   }
 
+  const agentCwd = String(event?.cwd ?? '');
+  const hasIndependentFailures = Boolean(event?.unresolved_critical_failures);
+  if (!isTakumiManagedWorkspace(agentCwd) && !hasIndependentFailures) {
+    respond({ decision: 'approve' });
+  }
+
   const retryCount = Number(
     event?.executionNum ?? event?.retry_count ?? event?.stop_retry_count ?? 0,
   );
@@ -67,7 +74,6 @@ try {
   }
 
   // 独立実行証拠が渡されていない場合は「未検証の自己申告を合格扱いしない」旨を案内
-  const hasIndependentFailures = Boolean(event?.unresolved_critical_failures);
   if (hasIndependentFailures) {
     const decision = !isClaudeHost && event?.hookEventName === 'Stop' ? 'continue' : 'block';
     respond({
