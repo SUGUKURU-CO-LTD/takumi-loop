@@ -1,6 +1,6 @@
 # 公開前チェックリスト（Release Checklist）
 
-- **対象**: `takumi-loop` v0.2.0（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース）
+- **対象**: `takumi-loop` v0.2.1（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.3.0`・13規則 / 22デモケース）
 - **作成日**: 2026-12-24
 - **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
 
@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト（94件） | `pnpm test` | ☑ PASS | 10ファイル / 94テスト全件合格（2026-12-24 確認済・JP PINT XML ネスト `<ID>` 回帰テスト / `takumi init` 含む） |
+| T4 | 全自動テスト（95件） | `pnpm test` | ☑ PASS | 10ファイル / 95テスト全件合格（2026-12-24 確認済・PR #11 Action / `--host=claude` / `--report` / `TaxScheme` 回帰テスト含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | 2026-12-24 再実行確認済（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`node --preserve-symlinks dist/server/index.js` で `initialize` 応答 | ☑ PASS | 導入済み・開発元リポジトリ双方に反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` 除外確認済 |

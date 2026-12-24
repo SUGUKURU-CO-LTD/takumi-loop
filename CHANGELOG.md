@@ -5,6 +5,17 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-24
+
+### Fixed
+- **`.github/actions/takumi-verify/action.yml`** (PR #11): bootstrap `pnpm install --frozen-lockfile --ignore-scripts && pnpm build` when `dist/core/cli.js` is absent for external consumers (failing closed to `ERROR` / exit `3` on build failure), and isolate per-step reports with `mktemp "${RUNNER_TEMP}/takumi-report-XXXXXX.json"`.
+- **`core/cli.ts`** (PR #11): replace POSIX-only `TAKUMI_HOOK_HOST=claude node ...` with cross-platform `node ... --host=claude` in `takumi init --host claude`, and call `mkdirSync(dirname(resolve(reportPath)), { recursive: true })` before writing `--report` in both `jp-invoice` and `jp-issuer` modes.
+- **`core/adapters/jp-pint-xml.ts`** (PR #11): strip nested `<TaxScheme>...</TaxScheme>` before extracting tax category `<cbc:ID>` in both `ClassifiedTaxCategory` and `TaxCategory` so missing category IDs return `null` instead of `'VAT'` (suite now **10 files / 95 tests PASS**).
+
+### Changed
+- Bumped `package.json`, `plugin.json`, and `takumi init --host github-actions` default Action ref to `v0.2.1`.
+- Synced `docs/roadmap.md`, `README.ja.md`, and `README.md` with `v0.2.0` completion status, 4-file StrykerJS coverage, and `jp-pint-xml` adapter listing.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added
