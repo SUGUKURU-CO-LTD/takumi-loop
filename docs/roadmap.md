@@ -19,6 +19,10 @@
   - S8/D10 技術判定書（[technical-decision.md](./technical-decision.md)）＆ S9 送り先別デモ・面談設計書（[demo-draft.md](./demo-draft.md)）
   - 再利用可能 GitHub Action（`.github/actions/takumi-verify/action.yml`・既定 `mode: advisory`）＋`takumi init` CLI（`cursor` / `claude` / `github-actions`）
   - StrykerJS 4ファイル拡張（**61.03%** / 2,068変異 / 全4ファイル `logicNoCov = 0`）、ネスト `<InvoiceLine><cbc:ID>` 誤取得バグ修正・回帰テスト追加（10ファイル / 94テスト全件合格）、`v0.2.0` Git タグ・Private GitHub Release 発行、導入済みプラグイン `0.2.0` 再同期完了
+- **`v0.3.0` 品質強化リリース完了（PR #14・#15）**:
+  - macOS BSD `mktemp` 修正＋3-OS 自動 `action.yml` ドッグフーディングテスト（`tests/integration/action-dogfood.test.ts`）
+  - ERP XML 耐性強化（UTF-8 BOM / CDATA / 自己終了タグ）＋合成フィクスチャ計9種（10%+8%混在・1.2.0 `S+O`・臨時1% `AAA`）
+  - ゼロ依存 SARIF 2.1.0 出力（`--format sarif`）＋`--batch <xml_dir>` 一括検証＋380px UI 微調整＋StrykerJS 5ファイル **62.60%**（2,297変異 / `logicNoCov = 0` / **12ファイル・103テスト**）
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。

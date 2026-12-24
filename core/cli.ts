@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import {
@@ -16,7 +16,10 @@ import {
   formatReportAsText,
   formatVerificationReportAsSarif,
   formatXmlReportAsSarif,
+  formatBatchXmlReportAsSarif,
+  type JpPintXmlBatchReport,
 } from './engine/index.js';
+import { RULE_SET_VERSION } from './rules/index.js';
 import type { JpPintSpecVersion, ProcurementDestination } from './adapters/jp-invoice.js';
 import { verifyJpPintInvoiceXml, type JpPintXmlVerificationReport } from './adapters/jp-pint-xml.js';
 import {
@@ -43,6 +46,7 @@ function printUsage(): void {
 使い方:
   takumi verify --case <case_id> [--compare <case_id>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
+  takumi verify --profile jp-invoice --batch <xml_dir> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-issuer --input <observed.ndjson> [--report <report.json>]
   takumi verify-all [--format text|json|sarif]
   takumi list-rules [--profile all|jp-invoice|jp-issuer] [--format text|json]
@@ -158,6 +162,26 @@ function formatXmlReportAsText(report: JpPintXmlVerificationReport): string {
   return lines.join('\n');
 }
 
+function formatBatchXmlReportAsText(batch: JpPintXmlBatchReport): string {
+  const lines: string[] = [
+    `Batch Verification Status: ${batch.overall_status} (exit=${batch.exit_code})`,
+    `Profile: ${batch.profile} | Files: ${batch.file_count} | Rules: v${batch.rule_set_version}`,
+    `Counts: PASS=${batch.counts.pass} FAIL=${batch.counts.fail} REVIEW=${batch.counts.review} ERROR=${batch.counts.error} N/A=${batch.counts.not_applicable}`,
+  ];
+  for (const entry of batch.files) {
+    lines.push(`- [${entry.report.overall_status}] ${entry.file} (exit=${entry.report.exit_code})`);
+    if (entry.report.error_code) {
+      lines.push(`    Error: [${entry.report.error_code}] ${entry.report.error_message ?? ''}`);
+    }
+    for (const r of entry.report.results) {
+      if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+      lines.push(`    [${r.status}] ${r.rule_id}: ${r.reason}`);
+    }
+  }
+  lines.push('未検証の範囲: 実際のGEPS/GECS配送・受付結果、適法性・税務判断は対象外です。');
+  return lines.join('\n');
+}
+
 function buildInitSnippet(host: 'cursor' | 'claude' | 'github-actions'): string {
   const thisDir = dirname(fileURLToPath(import.meta.url));
   const repoRoot = resolve(thisDir, '..', '..');
@@ -249,7 +273,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Takumi Loop (advisory mode — does not block merge)
-        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.2.1
+        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.3.0
         with:
           profile: jp-invoice
           input: examples/jp-invoice/xml/geps-valid.xml
@@ -321,8 +345,142 @@ function main(): void {
   }
 
   if (cmd === 'verify') {
+    const batchDir = getArg(args, '--batch');
     const inputPath = getArg(args, '--input');
     const profile = getArg(args, '--profile');
+    if (batchDir && profile === 'jp-invoice') {
+      const reportPath = getArg(args, '--report');
+      const destRaw = getArg(args, '--destination') ?? 'UNSPECIFIED';
+      const parsedDest = DestinationSchema.safeParse(destRaw);
+      if (!parsedDest.success) {
+        console.error(
+          JSON.stringify({
+            profile: 'jp-invoice',
+            overall_status: 'ERROR',
+            exit_code: 3,
+            error: `Invalid --destination: ${destRaw} (allowed: GEPS, GECS, PRIVATE_COMPANY, UNSPECIFIED)`,
+          }),
+        );
+        process.exit(3);
+      }
+      const specRaw = getArg(args, '--spec');
+      let specVersion: JpPintSpecVersion | undefined;
+      if (specRaw !== undefined) {
+        const parsedSpec = SpecVersionSchema.safeParse(specRaw);
+        if (!parsedSpec.success) {
+          console.error(
+            JSON.stringify({
+              profile: 'jp-invoice',
+              overall_status: 'ERROR',
+              exit_code: 3,
+              error: `Invalid --spec: ${specRaw} (allowed: 1.1.3, 1.2.0)`,
+            }),
+          );
+          process.exit(3);
+        }
+        specVersion = parsedSpec.data;
+      }
+      const roundingRaw = getArg(args, '--rounding');
+      let roundingMode: 'round_half_up' | 'floor' | 'ceil' | 'unspecified' | undefined;
+      if (roundingRaw !== undefined) {
+        const parsedRounding = RoundingModeSchema.safeParse(roundingRaw);
+        if (!parsedRounding.success) {
+          console.error(
+            JSON.stringify({
+              profile: 'jp-invoice',
+              overall_status: 'ERROR',
+              exit_code: 3,
+              error: `Invalid --rounding: ${roundingRaw} (allowed: round_half_up, floor, ceil, unspecified)`,
+            }),
+          );
+          process.exit(3);
+        }
+        roundingMode = parsedRounding.data;
+      }
+      const resolvedDir = resolve(batchDir);
+      let xmlFiles: string[];
+      try {
+        if (!statSync(resolvedDir).isDirectory()) {
+          throw new Error('Path is not a directory');
+        }
+        xmlFiles = readdirSync(resolvedDir)
+          .filter((name) => name.toLowerCase().endsWith('.xml'))
+          .sort((a, b) => a.localeCompare(b))
+          .map((name) => join(resolvedDir, name));
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            profile: 'jp-invoice',
+            overall_status: 'ERROR',
+            exit_code: 3,
+            error: `Failed to scan --batch directory: ${err instanceof Error ? err.message : String(err)}`,
+          }),
+        );
+        process.exit(3);
+      }
+      if (xmlFiles.length === 0) {
+        console.error(
+          JSON.stringify({
+            profile: 'jp-invoice',
+            overall_status: 'ERROR',
+            exit_code: 3,
+            error: `No .xml files found in --batch directory: ${resolvedDir}`,
+          }),
+        );
+        process.exit(3);
+      }
+      const expectedId = getArg(args, '--expected-id') ?? null;
+      const entries = xmlFiles.map((filePath) => {
+        const xmlRaw = readFileSync(filePath, 'utf8');
+        const report = verifyJpPintInvoiceXml(xmlRaw, {
+          buyer_designated_destination: parsedDest.data as ProcurementDestination,
+          expected_id: expectedId,
+          ...(specVersion !== undefined ? { spec_version: specVersion } : {}),
+          ...(roundingMode !== undefined ? { rounding_mode: roundingMode } : {}),
+        });
+        return {
+          file: relative(process.cwd(), filePath).replace(/\\/g, '/'),
+          report,
+        };
+      });
+      const counts = countResults(entries.map((e) => e.report.overall_status));
+      const { status, exitCode } = resolveOverallStatus(counts, {
+        planned_count: entries.length,
+        executed_count: entries.length,
+        missing_result_ids: [],
+        duplicate_result_ids: [],
+        stale_commit_detected: false,
+        rule_version_mismatch: false,
+        timed_out: false,
+        interrupted: false,
+        applicability_undetermined: counts.review > 0,
+      });
+      const batchReport: JpPintXmlBatchReport = {
+        profile: 'jp-invoice',
+        input_format: 'jp_pint_ubl_xml_batch',
+        batch_dir: batchDir.replace(/\\/g, '/'),
+        rule_set_version: RULE_SET_VERSION,
+        file_count: entries.length,
+        overall_status: status,
+        exit_code: exitCode,
+        counts,
+        files: entries,
+        llm_calls: 0,
+      };
+      if (reportPath) {
+        mkdirSync(dirname(resolve(reportPath)), { recursive: true });
+        writeFileSync(reportPath, JSON.stringify(batchReport, null, 2), 'utf8');
+      }
+      console.log(
+        format === 'json'
+          ? JSON.stringify(batchReport, null, 2)
+          : format === 'sarif'
+            ? JSON.stringify(formatBatchXmlReportAsSarif(batchReport), null, 2)
+            : formatBatchXmlReportAsText(batchReport),
+      );
+      process.exit(batchReport.exit_code);
+    }
+
     if (inputPath && profile === 'jp-invoice') {
       const reportPath = getArg(args, '--report');
       const destRaw = getArg(args, '--destination') ?? 'UNSPECIFIED';

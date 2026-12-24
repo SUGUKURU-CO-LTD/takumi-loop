@@ -150,6 +150,79 @@ export function formatVerificationReportAsSarif(report: VerificationRunReport): 
   };
 }
 
+export interface JpPintXmlBatchFileEntry {
+  file: string;
+  report: JpPintXmlVerificationReport;
+}
+
+export interface JpPintXmlBatchReport {
+  profile: 'jp-invoice';
+  input_format: 'jp_pint_ubl_xml_batch';
+  batch_dir: string;
+  rule_set_version: string;
+  file_count: number;
+  overall_status: 'PASS' | 'FAIL' | 'REVIEW' | 'ERROR';
+  exit_code: 0 | 1 | 2 | 3;
+  counts: {
+    pass: number;
+    fail: number;
+    review: number;
+    error: number;
+    not_applicable: number;
+  };
+  files: JpPintXmlBatchFileEntry[];
+  llm_calls: 0;
+}
+
+export function formatBatchXmlReportAsSarif(batch: JpPintXmlBatchReport): SarifLog {
+  const rulesMap = new Map<string, SarifRuleDescriptor>();
+  const results: SarifResult[] = [];
+
+  for (const entry of batch.files) {
+    const fileSarif = formatXmlReportAsSarif(entry.report, entry.file);
+    const run = fileSarif.runs[0];
+    if (!run) continue;
+    for (const rule of run.tool.driver.rules) {
+      if (!rulesMap.has(rule.id)) {
+        rulesMap.set(rule.id, rule);
+      }
+    }
+    results.push(...run.results);
+  }
+
+  return {
+    $schema: SARIF_SCHEMA_URL,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'Takumi Loop',
+            semanticVersion: ENGINE_VERSION,
+            informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+        invocations: [
+          {
+            executionSuccessful: batch.overall_status !== 'ERROR',
+            exitCode: batch.exit_code,
+          },
+        ],
+        properties: {
+          overall_status: batch.overall_status,
+          rule_set_version: batch.rule_set_version,
+          batch_dir: batch.batch_dir.replace(/\\/g, '/'),
+          file_count: batch.file_count,
+          llm_calls: 0,
+          unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
+        },
+      },
+    ],
+  };
+}
+
 export function formatXmlReportAsSarif(
   report: JpPintXmlVerificationReport,
   artifactUri?: string,

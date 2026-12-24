@@ -2432,4 +2432,68 @@ describe('Stryker high-signal domain boundary hardening', () => {
     });
     expect(errorLookup.status).toBe('NOT_APPLICABLE');
   });
+
+  it('catches IBT-010 cardinality contradictions, negative/float counts, and UNSPECIFIED null summaries', () => {
+    const zero010WithVal = evaluateInvoiceDestination({
+      case_id: 'm-010-zero-val',
+      label: 'IBT-010 count=0 with value',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: {
+        ibt_010_buyer_reference: 'GEPS',
+        ibt_011_project_reference: '2026-01',
+        ibt_010_count: 0,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(zero010WithVal.status).toBe('FAIL');
+    expect(zero010WithVal.rule_id).toBe('JP-INV-01-PINT');
+    expect(zero010WithVal.diffs[0]?.actual).toContain('count=0');
+    expect(zero010WithVal.diffs[0]?.reason).toContain('矛盾');
+
+    const neg010 = evaluateInvoiceDestination({
+      case_id: 'm-010-neg',
+      label: 'IBT-010 count=-1',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: {
+        ibt_010_buyer_reference: null,
+        ibt_011_project_reference: null,
+        ibt_010_count: -1,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(neg010.status).toBe('FAIL');
+    expect(neg010.rule_id).toBe('JP-INV-01-PINT');
+
+    const float010 = evaluateInvoiceDestination({
+      case_id: 'm-010-float',
+      label: 'IBT-010 count=1.2',
+      buyer_designated_destination: 'GEPS',
+      expected_fulfillment_number: '2026-01',
+      expected_gecs_invoice_id: null,
+      observed: {
+        ibt_010_buyer_reference: 'GEPS',
+        ibt_011_project_reference: null,
+        ibt_010_count: 1.2,
+      },
+      data_as_of: '2026-12-24',
+    });
+    expect(float010.status).toBe('FAIL');
+    expect(float010.rule_id).toBe('JP-INV-01-PINT');
+
+    const unspecNull = evaluateInvoiceDestination({
+      case_id: 'm-unspec-null',
+      label: 'UNSPECIFIED with null values',
+      buyer_designated_destination: 'UNSPECIFIED',
+      expected_fulfillment_number: null,
+      expected_gecs_invoice_id: null,
+      observed: { ibt_010_buyer_reference: null, ibt_011_project_reference: null },
+      data_as_of: '2026-12-24',
+    });
+    expect(unspecNull.status).toBe('REVIEW');
+    expect(unspecNull.actual_summary).toContain('(空)');
+  });
 });

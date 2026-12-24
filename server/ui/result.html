@@ -129,10 +129,12 @@
 
     .brand {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
       font-weight: 600;
       font-size: 13px;
+      min-width: 0;
     }
 
     .mode-pill {
@@ -143,6 +145,8 @@
       border: 1px solid var(--border-strong);
       color: var(--text-muted);
       background: var(--bg);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .badge {
@@ -184,7 +188,13 @@
       border-radius: 5px;
       padding: 5px 9px;
     }
-    select { flex: 1 1 220px; min-width: 160px; }
+    select {
+      flex: 1 1 220px;
+      min-width: 160px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     button {
       cursor: pointer;
       font-weight: 500;
@@ -334,7 +344,9 @@
     @media (max-width: 520px) {
       body { padding: 6px; }
       .header, .controls, .body { padding: 8px 10px; }
+      .header > div:last-child { flex-shrink: 0; }
       .controls select { flex: 1 1 100%; width: 100%; }
+      .controls select { min-width: 0; }
       .kv-table th { width: 84px; }
     }
   </style>

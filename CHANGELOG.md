@@ -5,6 +5,26 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-24
+
+### Added
+- **Zero-dependency SARIF 2.1.0 output (`core/engine/sarif.ts`, `--format sarif`)** (PR #14 / #15): emit GitHub Code Scanning / VS Code-compatible SARIF 2.1.0 JSON for `verify`, `verify-all`, `compare`, single XML, and batch XML modes (including `XML_XXE_FORBIDDEN` parse errors and rule deduplication).
+- **Batch XML verification (`--batch <xml_dir>`)** (PR #15): deterministically sort and verify all `*.xml` files in a directory with fail-closed `ERROR(3)` on missing/unreadable/empty directories, supporting `--format text|json|sarif` and `--report <path>`.
+- **Expanded synthetic JP PINT XML fixtures (9 total)** (PR #14 / #15):
+  - `mixed-rates-10-8-pass.xml` (mixed 10% + 8% invoice)
+  - `pint120-valid-pass.xml` (JP PINT 1.2.0 `S` 10% + `O` no tax rate)
+  - `temp1pct-aaa-category-pass.xml` (JP PINT 1.2.0 `2027-04-01` temporary 1% category `AAA`)
+- **Cross-OS Composite Action dogfooding test (`tests/integration/action-dogfood.test.ts`)** (PR #14): executes the real `action.yml` `run:` script natively on `macos-latest`, `ubuntu-latest`, and `windows-latest` CI runners (advisory FAIL, strict PASS, strict FAIL, `verify-all`, unique `mktemp` paths).
+
+### Fixed
+- **macOS BSD `mktemp` portability in `.github/actions/takumi-verify/action.yml`** (PR #14): generate unique report paths using trailing `XXXXXX` + `.json` suffix so BSD `mktemp` on macOS expands cleanly.
+- **Japanese ERP XML hardening in `core/adapters/jp-pint-xml.ts`** (PR #14): strip leading UTF-8 BOM (`\uFEFF`), unwrap `<![CDATA[...]]>` verbatim without double-decoding XML entities (ignoring CDATA during tag-balance scanning), and handle self-closing `<cbc:BuyerReference/>` safely while preserving strict `<!DOCTYPE`/`<!ENTITY` rejection.
+- **Narrow-viewport (380px) UI polish in `server/ui/result.html`** (PR #15): prevent `.mode-pill` / action badge wrapping and keep `<select>` overflow ellipsis clean on narrow screens.
+
+### Changed
+- Expanded StrykerJS (`stryker.config.mjs`) from 4 to 5 files (adding `core/engine/sarif.ts`) and reinforced `jp-invoice.ts` / `jp-pint-xml.ts` / `sarif.ts` tests: **62.60%** total (**63.43%** covered, `2,297` mutants, `1,436` killed, `2` benign regex-empty timeouts, `829` survived, `30` no cov, `0` runtime errors, **`logicNoCov = 0`** across all 5 files). Suite now **12 files / 103 tests PASS**.
+- Bumped `package.json`, `plugin.json`, and `takumi init --host github-actions` default Action ref to `v0.3.0`.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed
