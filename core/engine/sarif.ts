@@ -1,0 +1,233 @@
+/**
+ * Zero-dependency SARIF 2.1.0 formatter for Takumi Loop（匠）verification reports.
+ * Enables seamless GitHub Code Scanning / VS Code / CI ingestion without external packages.
+ */
+import type { VerificationRunReport, FieldDiff, RuleCitation } from '../schemas/index.js';
+import type { JpPintXmlVerificationReport } from '../adapters/jp-pint-xml.js';
+import { ENGINE_VERSION, getRuleById } from '../rules/index.js';
+
+export const SARIF_SCHEMA_URL = 'https://json.schemastore.org/sarif-2.1.0.json';
+
+export interface SarifRuleDescriptor {
+  id: string;
+  name: string;
+  shortDescription: { text: string };
+  fullDescription?: { text: string };
+  helpUri?: string;
+  properties: Record<string, unknown>;
+}
+
+export interface SarifResult {
+  ruleId: string;
+  level: 'error' | 'warning' | 'note';
+  message: { text: string };
+  locations?: Array<{
+    physicalLocation: {
+      artifactLocation: { uri: string };
+    };
+  }>;
+  properties: Record<string, unknown>;
+}
+
+export interface SarifLog {
+  $schema: string;
+  version: '2.1.0';
+  runs: Array<{
+    tool: {
+      driver: {
+        name: string;
+        semanticVersion: string;
+        informationUri: string;
+        rules: SarifRuleDescriptor[];
+      };
+    };
+    results: SarifResult[];
+    invocations: Array<{
+      executionSuccessful: boolean;
+      exitCode: 0 | 1 | 2 | 3;
+    }>;
+    properties: Record<string, unknown>;
+  }>;
+}
+
+const DEFAULT_UNVERIFIED_NOTICE =
+  '送信前の値・XML構造の決定論的検証結果です。実際のGEPS/GECS配送・受付結果、適法性・税務判断は対象外です。';
+
+function toRuleDescriptor(ruleId: string, citation: RuleCitation): SarifRuleDescriptor {
+  const registered = getRuleById(ruleId);
+  return {
+    id: ruleId,
+    name: registered?.title ?? ruleId,
+    shortDescription: { text: registered?.title ?? citation.source_reference },
+    fullDescription: { text: citation.applicability },
+    helpUri: citation.source_url,
+    properties: {
+      source_type: citation.source_type,
+      source_reference: citation.source_reference,
+      rule_version: citation.rule_version,
+      approved_status: citation.approved_status,
+      ...(registered ? { sha256: registered.sha256 } : {}),
+    },
+  };
+}
+
+function mapStatusToLevel(status: 'FAIL' | 'REVIEW' | 'ERROR'): 'error' | 'warning' {
+  return status === 'REVIEW' ? 'warning' : 'error';
+}
+
+function buildResultMessage(
+  status: 'FAIL' | 'REVIEW' | 'ERROR',
+  reason: string,
+  diffs: ReadonlyArray<FieldDiff>,
+): string {
+  if (diffs.length === 0) return `[${status}] ${reason}`;
+  const diffSummary = diffs
+    .map((d) => `${d.field}: expected=${d.expected ?? '(null)'} actual=${d.actual ?? '(null)'}`)
+    .join('; ');
+  return `[${status}] ${reason} (${diffSummary})`;
+}
+
+export function formatVerificationReportAsSarif(report: VerificationRunReport): SarifLog {
+  const rulesMap = new Map<string, SarifRuleDescriptor>();
+  const results: SarifResult[] = [];
+
+  for (const r of report.results) {
+    if (!rulesMap.has(r.rule_id)) {
+      rulesMap.set(r.rule_id, toRuleDescriptor(r.rule_id, r.citation));
+    }
+    if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+    results.push({
+      ruleId: r.rule_id,
+      level: mapStatusToLevel(r.status),
+      message: { text: buildResultMessage(r.status, r.reason, r.diffs) },
+      locations: [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: `takumi-case://${r.case_id}` },
+          },
+        },
+      ],
+      properties: {
+        status: r.status,
+        case_id: r.case_id,
+        expected: r.expected_summary,
+        actual: r.actual_summary,
+        diffs: r.diffs,
+        source_url: r.citation.source_url,
+      },
+    });
+  }
+
+  return {
+    $schema: SARIF_SCHEMA_URL,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'Takumi Loop',
+            semanticVersion: report.engine_version,
+            informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+        invocations: [
+          {
+            executionSuccessful: report.overall_status !== 'ERROR',
+            exitCode: report.exit_code,
+          },
+        ],
+        properties: {
+          overall_status: report.overall_status,
+          rule_set_version: report.rule_set_version,
+          run_id: report.run_id,
+          llm_calls: 0,
+          unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
+        },
+      },
+    ],
+  };
+}
+
+export function formatXmlReportAsSarif(
+  report: JpPintXmlVerificationReport,
+  artifactUri?: string,
+): SarifLog {
+  const rulesMap = new Map<string, SarifRuleDescriptor>();
+  const results: SarifResult[] = [];
+  const normalizedUri = artifactUri ? artifactUri.replace(/\\/g, '/') : undefined;
+  const locations = normalizedUri
+    ? [{ physicalLocation: { artifactLocation: { uri: normalizedUri } } }]
+    : undefined;
+
+  if (report.error_code) {
+    const errRuleId = report.error_code;
+    rulesMap.set(errRuleId, {
+      id: errRuleId,
+      name: errRuleId,
+      shortDescription: { text: report.error_message ?? errRuleId },
+      properties: { source_type: 'public_spec', category: 'xml_parse_error' },
+    });
+    results.push({
+      ruleId: errRuleId,
+      level: 'error',
+      message: { text: `[ERROR] ${report.error_message ?? errRuleId}` },
+      ...(locations ? { locations } : {}),
+      properties: {
+        status: 'ERROR',
+        error_code: report.error_code,
+      },
+    });
+  } else {
+    for (const r of report.results) {
+      if (!rulesMap.has(r.rule_id)) {
+        rulesMap.set(r.rule_id, toRuleDescriptor(r.rule_id, r.citation));
+      }
+      if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+      results.push({
+        ruleId: r.rule_id,
+        level: mapStatusToLevel(r.status),
+        message: { text: buildResultMessage(r.status, r.reason, r.diffs) },
+        ...(locations ? { locations } : {}),
+        properties: {
+          status: r.status,
+          expected: r.expected_summary,
+          actual: r.actual_summary,
+          diffs: r.diffs,
+          source_url: r.citation.source_url,
+        },
+      });
+    }
+  }
+
+  return {
+    $schema: SARIF_SCHEMA_URL,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'Takumi Loop',
+            semanticVersion: ENGINE_VERSION,
+            informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+        invocations: [
+          {
+            executionSuccessful: report.overall_status !== 'ERROR',
+            exitCode: report.exit_code,
+          },
+        ],
+        properties: {
+          overall_status: report.overall_status,
+          rule_set_version: report.rule_set_version,
+          llm_calls: 0,
+          unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
+        },
+      },
+    ],
+  };
+}

@@ -13,3 +13,11 @@ export {
   formatReportAsText,
   type RunOptions,
 } from './verifier.js';
+export {
+  SARIF_SCHEMA_URL,
+  formatVerificationReportAsSarif,
+  formatXmlReportAsSarif,
+  type SarifLog,
+  type SarifResult,
+  type SarifRuleDescriptor,
+} from './sarif.js';

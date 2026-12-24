@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"
+         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"
+         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+  <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID>
+  <cbc:ID>SYN-MIXED-XML-001</cbc:ID>
+  <cbc:IssueDate>2026-12-24</cbc:IssueDate>
+  <cbc:BuyerReference>GEPS</cbc:BuyerReference>
+  <cac:ProjectReference>
+    <cbc:ID>2026-00055555</cbc:ID>
+  </cac:ProjectReference>
+  <cac:TaxTotal>
+    <cbc:TaxAmount currencyID="JPY">38</cbc:TaxAmount>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="JPY">208</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="JPY">21</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>10</cbc:Percent>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+    <cac:TaxSubtotal>
+      <cbc:TaxableAmount currencyID="JPY">208</cbc:TaxableAmount>
+      <cbc:TaxAmount currencyID="JPY">17</cbc:TaxAmount>
+      <cac:TaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>8</cbc:Percent>
+      </cac:TaxCategory>
+    </cac:TaxSubtotal>
+  </cac:TaxTotal>
+  <cac:InvoiceLine>
+    <cbc:ID>1</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">104</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成標準税率10%明細A</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>10</cbc:Percent>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+  <cac:InvoiceLine>
+    <cbc:ID>2</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">104</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成標準税率10%明細B</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>10</cbc:Percent>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+  <cac:InvoiceLine>
+    <cbc:ID>3</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">104</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成軽減税率8%明細A</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>8</cbc:Percent>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+  <cac:InvoiceLine>
+    <cbc:ID>4</cbc:ID>
+    <cbc:LineExtensionAmount currencyID="JPY">104</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Name>合成軽減税率8%明細B</cbc:Name>
+      <cac:ClassifiedTaxCategory>
+        <cbc:ID>S</cbc:ID>
+        <cbc:Percent>8</cbc:Percent>
+      </cac:ClassifiedTaxCategory>
+    </cac:Item>
+  </cac:InvoiceLine>
+</Invoice>

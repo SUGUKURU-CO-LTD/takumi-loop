@@ -113,6 +113,28 @@ describe('CLI JP PINT XML verification & takumi init', () => {
     ]);
     expect(failRound.status).toBe(1);
     expect(JSON.parse(failRound.stdout).overall_status).toBe('FAIL');
+
+    const sarifFail = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/gecs-with-geps-fail.xml',
+      '--destination',
+      'GECS',
+      '--expected-id',
+      '123456789',
+      '--format',
+      'sarif',
+    ]);
+    expect(sarifFail.status).toBe(1);
+    const sarifJson = JSON.parse(sarifFail.stdout) as {
+      version: string;
+      runs: Array<{ results: Array<{ ruleId: string; level: string }> }>;
+    };
+    expect(sarifJson.version).toBe('2.1.0');
+    expect(sarifJson.runs[0]?.results[0]?.ruleId).toBe('JP-INV-01-GECS');
+    expect(sarifJson.runs[0]?.results[0]?.level).toBe('error');
   });
 
   it('generates safe dry-run configs for cursor / claude / github-actions and refuses overwriting', () => {
