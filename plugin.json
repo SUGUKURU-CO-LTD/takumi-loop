@@ -2,7 +2,7 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "takumi-loop",
   "displayName": "Takumi Loop（匠）",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "日本の法令・公的仕様・商習慣の境界条件を決定論的に独立検証するAntigravityネイティブプラグイン。公式根拠・適用期間・期待値と実測値の差分をインラインカードで確認できます。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

@@ -9,7 +9,7 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 10ファイル / 94テスト全件合格 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 10ファイル / 95テスト全件合格 |
 | MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
@@ -20,7 +20,7 @@
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
 | StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 4ファイル 2,068変異（1,260 killed / 2 timeout / 776 survived / 30 no cov / 0 error、**61.03%**、全4ファイル `logicNoCov = 0`、`jp-pint-xml.ts` 追加＋ネスト `<ID>` バグ修正済、詳細: [benchmark.md](./benchmark.md)） |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
-| Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.2.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入・再同期（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
+| Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.2.1)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入・再同期（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
 | Antigravity Electron チャットUI 実機実行（S1b 5ケース） | `takumi_verify_case`（MCPツール実呼出） | 実機MCP | PASS | 全5ケースで期待ステータスおよび一意な実行IDを確認：`inv01-gecs-with-geps-fail` (`FAIL`, `run-1798054304907-cfee21eb`, 比較 `FAIL→PASS`) / `inv01-gecs-fixed-pass` (`PASS`, `run-1798054305016-e2987ea6`) / `inv01-destination-unspecified-review` (`REVIEW`, `run-1798054305124-20ab4691`) / `inv01-missing-result-error` (`ERROR`, `run-1798054305231-404a8f0c`) / `issuer-future-expire-confirmed-fail` (`FAIL`, `run-1798054305350-b6006f9e`) |
 | `nodeLinker: hoisted` シンボリックリンク耐性検証 | `node --preserve-symlinks dist/server/index.js` / `pnpm test` | 実機・回帰 | PASS | `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記後、`initialize` JSON-RPC 正常応答および `pnpm test` 54/54 合格を確認 |
@@ -44,6 +44,8 @@
   - 修正: 導入済みプラグインと開発元リポジトリ双方の `pnpm-workspace.yaml` に `nodeLinker: hoisted` を追記し、フラットな `node_modules` 構成に変更。
   - 検証: `node --preserve-symlinks dist/server/index.js` で MCP `initialize` 応答正常、プラグイン側 `pnpm test` 7ファイル・54テスト全件合格。
 
+- **PR #11 リリース後監査の5件是正（`cdc5cc8`）**:
+  - `.github/actions/takumi-verify/action.yml` に外部利用時の `dist/core/cli.js` 自動ビルド＆`mktemp` 一意レポートパスを追加、`core/cli.ts` の Claude Hook 雛形をクロスプラットフォームな `--host=claude` へ変更＋`--report` 親ディレクトリ自動作成、`core/adapters/jp-pint-xml.ts` の `<TaxScheme><cbc:ID>VAT</cbc:ID>` 漏洩修正、`roadmap.md`/`README*.md` 整合（10ファイル / 95テスト全件合格）。
 - **`core/adapters/jp-pint-xml.ts` の `<InvoiceLine><cbc:ID>` 欠落時ネスト誤取得バグ（StrykerJS 4ファイル拡張で検出）**:
   - 症状: `<cac:InvoiceLine>` が自身の `<cbc:ID>` を省略した場合、`extractFirstText(block, 'ID')` が子要素 `<cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID>` を誤取得し、フォールバック `line-1`/`line-2` が到達不能となっていた。
   - 修正: 明細 `ID` 抽出前に `<Item>` / `<ClassifiedTaxCategory>` / `<TaxScheme>` を除外し、数値文字参照（境界値含む）・フォールバック `line-1`/`line-2`・軽減税率8%丸めの回帰テストを追加（10ファイル / 94テスト全件合格、全4ファイル `logicNoCov = 0`）。
