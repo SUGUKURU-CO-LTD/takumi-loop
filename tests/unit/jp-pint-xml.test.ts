@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -512,5 +513,237 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
     expect(res.parsed_summary?.document_currency_code).toBe('JPY');
     expect(res.parsed_summary?.tax_currency_code).toBe('USD');
     expect(res.results.some((r) => r.rule_id === 'JP-INV-02-ROUNDING')).toBe(false);
+  });
+
+  it('computes SHA-256 input_sha256 for valid invoices and all parse error codes', () => {
+    const validXml = loadFixture('geps-valid.xml');
+    const validRes = verifyJpPintInvoiceXml(validXml, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+      rounding_mode: 'round_half_up',
+    });
+    expect(validRes.input_sha256).toBe(createHash('sha256').update(validXml, 'utf8').digest('hex'));
+
+    const emptyXml = '   ';
+    const emptyRes = verifyJpPintInvoiceXml(emptyXml, {
+      buyer_designated_destination: 'GEPS',
+    });
+    expect(emptyRes.error_code).toBe('XML_EMPTY');
+    expect(emptyRes.input_sha256).toBe(createHash('sha256').update(emptyXml, 'utf8').digest('hex'));
+    expect(emptyRes.error_location).toEqual({ startLine: 1, startColumn: 1 });
+
+    const oversizedXml = `<Invoice>${'x'.repeat(MAX_JP_PINT_XML_BYTES)}</Invoice>`;
+    const oversizedRes = verifyJpPintInvoiceXml(oversizedXml, {
+      buyer_designated_destination: 'GEPS',
+    });
+    expect(oversizedRes.error_code).toBe('XML_TOO_LARGE');
+    expect(oversizedRes.input_sha256).toBe(
+      createHash('sha256').update(oversizedXml, 'utf8').digest('hex'),
+    );
+    expect(oversizedRes.error_location).toEqual({ startLine: 1, startColumn: 1 });
+
+    const xxeXml = loadFixture('xxe-doctype-error.xml');
+    const xxeRes = verifyJpPintInvoiceXml(xxeXml, {
+      buyer_designated_destination: 'GEPS',
+    });
+    expect(xxeRes.error_code).toBe('XML_XXE_FORBIDDEN');
+    expect(xxeRes.input_sha256).toBe(createHash('sha256').update(xxeXml, 'utf8').digest('hex'));
+    expect(xxeRes.error_location?.startLine).toBeGreaterThanOrEqual(2);
+    expect(xxeRes.error_location?.startColumn).toBe(1);
+
+    const malformedXml = '<Invoice>\n  <!-- comment line -->\n  <InvoiceLine>\n    <ID>1</ID>\n</Invoice>';
+    const malformedRes = verifyJpPintInvoiceXml(malformedXml, {
+      buyer_designated_destination: 'GEPS',
+    });
+    expect(malformedRes.error_code).toBe('XML_MALFORMED');
+    expect(malformedRes.input_sha256).toBe(
+      createHash('sha256').update(malformedXml, 'utf8').digest('hex'),
+    );
+    expect(malformedRes.error_location).toMatchObject({ startLine: 5, startColumn: 1 });
+    expect(malformedRes.error_message).toContain('行 5');
+  });
+
+  it('tracks accurate 1-based line and column locations across comments, multiline formatting, and nested elements', () => {
+    const xml = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!-- leading comment',
+      '     spanning two lines -->',
+      '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">',
+      '  <CustomizationID>urn:peppol:pint:billing-1@jp-1.2.0</CustomizationID>',
+      '  <BuyerReference>',
+      '    GEPS',
+      '  </BuyerReference>',
+      '  <ProjectReference>',
+      '    <ID>2026-00012345</ID>',
+      '  </ProjectReference>',
+      '  <TaxTotal>',
+      '    <TaxAmount currencyID="JPY">100</TaxAmount>',
+      '    <TaxSubtotal>',
+      '      <TaxableAmount currencyID="JPY">1000</TaxableAmount>',
+      '      <TaxAmount currencyID="JPY">100</TaxAmount>',
+      '      <TaxCategory><ID>S</ID><Percent>10</Percent></TaxCategory>',
+      '    </TaxSubtotal>',
+      '  </TaxTotal>',
+      '  <InvoiceLine>',
+      '    <ID>L1</ID>',
+      '    <LineExtensionAmount currencyID="JPY">1000</LineExtensionAmount>',
+      '    <ClassifiedTaxCategory><ID>S</ID><Percent>10</Percent></ClassifiedTaxCategory>',
+      '  </InvoiceLine>',
+      '</Invoice>',
+    ].join('\n');
+
+    const res = verifyJpPintInvoiceXml(xml, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+      rounding_mode: 'round_half_up',
+    });
+    expect(res.overall_status).toBe('PASS');
+    expect(res.parsed_summary?.default_namespace).toBe(
+      'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
+    );
+    expect(res.parsed_summary?.locations.customization_id).toMatchObject({
+      startLine: 5,
+      startColumn: 3,
+    });
+    expect(res.parsed_summary?.locations.ibt_010_buyer_reference).toMatchObject({
+      startLine: 6,
+      startColumn: 3,
+      endLine: 8,
+      endColumn: 20,
+    });
+    expect(res.parsed_summary?.locations.ibt_011_project_reference).toMatchObject({
+      startLine: 10,
+      startColumn: 5,
+    });
+    expect(res.parsed_summary?.locations.tax_subtotals[0]).toMatchObject({
+      startLine: 14,
+      startColumn: 5,
+      endLine: 18,
+      endColumn: 19,
+    });
+    expect(res.parsed_summary?.locations.invoice_lines[0]).toMatchObject({
+      startLine: 20,
+      startColumn: 3,
+      endLine: 24,
+      endColumn: 17,
+    });
+  });
+
+  it('parses default-namespace XML and multiple TaxTotal blocks (document + JPY tax currency)', () => {
+    const fxXml = loadFixture('foreign-currency-tax-acct-pass.xml');
+    const parsed = parseJpPintInvoiceXml(fxXml);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.default_namespace).toBe(
+        'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
+      );
+      expect(parsed.data.document_currency_code).toBe('EUR');
+      expect(parsed.data.tax_currency_code).toBe('JPY');
+      expect(parsed.data.tax_totals).toHaveLength(2);
+      expect(parsed.data.tax_totals[0]).toMatchObject({
+        tax_amount: 250,
+        currency_id: 'EUR',
+        subtotal_count: 1,
+      });
+      expect(parsed.data.tax_totals[1]).toMatchObject({
+        tax_amount: 32500,
+        currency_id: 'JPY',
+        subtotal_count: 0,
+      });
+      expect(parsed.data.tax_totals[0]?.location?.startLine).toBe(10);
+      expect(parsed.data.tax_totals[1]?.location?.startLine).toBe(24);
+    }
+
+    const unprefixedDefaultNs = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">',
+      '  <CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</CustomizationID>',
+      '  <IssueDate>2026-12-24</IssueDate>',
+      '  <BuyerReference>GECS</BuyerReference>',
+      '  <ProjectReference><ID>123456789</ID></ProjectReference>',
+      '  <InvoiceLine>',
+      '    <ID>1</ID>',
+      '    <LineExtensionAmount currencyID="JPY">1000</LineExtensionAmount>',
+      '    <ClassifiedTaxCategory><ID>S</ID><Percent>10</Percent></ClassifiedTaxCategory>',
+      '  </InvoiceLine>',
+      '  <TaxTotal>',
+      '    <TaxAmount currencyID="JPY">100</TaxAmount>',
+      '    <TaxSubtotal>',
+      '      <TaxableAmount currencyID="JPY">1000</TaxableAmount>',
+      '      <TaxAmount currencyID="JPY">100</TaxAmount>',
+      '      <TaxCategory><ID>S</ID><Percent>10</Percent></TaxCategory>',
+      '    </TaxSubtotal>',
+      '  </TaxTotal>',
+      '</Invoice>',
+    ].join('\n');
+    const res = verifyJpPintInvoiceXml(unprefixedDefaultNs, {
+      buyer_designated_destination: 'GECS',
+      expected_id: '123456789',
+      rounding_mode: 'round_half_up',
+    });
+    expect(res.overall_status).toBe('PASS');
+    expect(res.exit_code).toBe(0);
+    expect(res.parsed_summary?.default_namespace).toBe(
+      'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2',
+    );
+  });
+
+  it('reports location-aware Japanese diagnostics for full-width chars, full-width spaces, and lowercase typos', () => {
+    const makeXml = (buyerRef: string, projectId = '2026-00012345') =>
+      [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2"',
+        '         xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2"',
+        '         xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">',
+        '  <cbc:CustomizationID>urn:peppol:pint:billing-1@jp-1.1.3</cbc:CustomizationID>',
+        `  <cbc:BuyerReference>${buyerRef}</cbc:BuyerReference>`,
+        `  <cac:ProjectReference><cbc:ID>${projectId}</cbc:ID></cac:ProjectReference>`,
+        '</Invoice>',
+      ].join('\n');
+
+    const fwGeps = verifyJpPintInvoiceXml(makeXml('ＧＥＰＳ'), {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+    });
+    expect(fwGeps.overall_status).toBe('FAIL');
+    expect(fwGeps.results[0]?.reason).toContain('全角英数字');
+    expect(fwGeps.results[0]?.reason).toContain('行 6, 列 3');
+    expect(fwGeps.results[0]?.location).toMatchObject({ startLine: 6, startColumn: 3 });
+
+    const fwGecs = verifyJpPintInvoiceXml(makeXml('ＧＥＣＳ', '123456789'), {
+      buyer_designated_destination: 'GECS',
+      expected_id: '123456789',
+    });
+    expect(fwGecs.overall_status).toBe('FAIL');
+    expect(fwGecs.results[0]?.reason).toContain('全角英数字');
+    expect(fwGecs.results[0]?.reason).toContain('GECS');
+    expect(fwGecs.results[0]?.reason).toContain('行 6, 列 3');
+
+    const fwSpace = verifyJpPintInvoiceXml(makeXml('GEPS\u3000'), {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+    });
+    expect(fwSpace.overall_status).toBe('FAIL');
+    expect(fwSpace.parsed_summary?.ibt_010_buyer_reference).toBe('GEPS\u3000');
+    expect(fwSpace.results[0]?.reason).toContain('全角空白');
+    expect(fwSpace.results[0]?.reason).toContain('行 6, 列 3');
+
+    const lower = verifyJpPintInvoiceXml(makeXml('geps'), {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+    });
+    expect(lower.overall_status).toBe('FAIL');
+    expect(lower.results[0]?.reason).toContain('大文字・小文字');
+    expect(lower.results[0]?.reason).toContain('行 6, 列 3');
+
+    const fwProjectId = verifyJpPintInvoiceXml(makeXml('GEPS', '２０２６－０００１２３４５'), {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+    });
+    expect(fwProjectId.overall_status).toBe('FAIL');
+    expect(fwProjectId.results[0]?.reason).toContain('IBT-011');
+    expect(fwProjectId.results[0]?.reason).toContain('全角英数字');
+    expect(fwProjectId.results[0]?.reason).toContain('行 7, 列 25');
+    expect(fwProjectId.results[0]?.location).toMatchObject({ startLine: 7, startColumn: 25 });
   });
 });

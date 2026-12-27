@@ -3,9 +3,10 @@
  * Enables seamless GitHub Code Scanning / VS Code / CI ingestion without external packages.
  */
 import type { VerificationRunReport, FieldDiff, RuleCitation } from '../schemas/index.js';
-import type { JpPintXmlVerificationReport } from '../adapters/jp-pint-xml.js';
+import type { JpPintXmlVerificationReport, XmlSourceLocation } from '../adapters/jp-pint-xml.js';
 import type { AdapterEvaluationResult } from '../adapters/jp-invoice.js';
-import { ENGINE_VERSION, RULE_SET_VERSION, getRuleById } from '../rules/index.js';
+import { RULE_SET_VERSION, getRuleById } from '../rules/index.js';
+import { TAKUMI_VERSION } from '../version.js';
 
 export const SARIF_SCHEMA_URL = 'https://json.schemastore.org/sarif-2.1.0.json';
 
@@ -18,6 +19,13 @@ export interface SarifRuleDescriptor {
   properties: Record<string, unknown>;
 }
 
+export interface SarifRegion {
+  startLine: number;
+  startColumn: number;
+  endLine?: number;
+  endColumn?: number;
+}
+
 export interface SarifResult {
   ruleId: string;
   level: 'error' | 'warning' | 'note';
@@ -25,6 +33,7 @@ export interface SarifResult {
   locations?: Array<{
     physicalLocation: {
       artifactLocation: { uri: string };
+      region?: SarifRegion;
     };
   }>;
   properties: Record<string, unknown>;
@@ -127,7 +136,7 @@ export function formatVerificationReportAsSarif(report: VerificationRunReport): 
         tool: {
           driver: {
             name: 'Takumi Loop',
-            semanticVersion: report.engine_version,
+            semanticVersion: TAKUMI_VERSION,
             informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
             rules: [...rulesMap.values()],
           },
@@ -199,7 +208,7 @@ export function formatBatchXmlReportAsSarif(batch: JpPintXmlBatchReport): SarifL
         tool: {
           driver: {
             name: 'Takumi Loop',
-            semanticVersion: ENGINE_VERSION,
+            semanticVersion: TAKUMI_VERSION,
             informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
             rules: [...rulesMap.values()],
           },
@@ -224,6 +233,30 @@ export function formatBatchXmlReportAsSarif(batch: JpPintXmlBatchReport): SarifL
   };
 }
 
+function buildPhysicalLocations(
+  normalizedUri: string | undefined,
+  location: XmlSourceLocation | undefined,
+): SarifResult['locations'] {
+  if (!normalizedUri) return undefined;
+  return [
+    {
+      physicalLocation: {
+        artifactLocation: { uri: normalizedUri },
+        ...(location
+          ? {
+              region: {
+                startLine: location.startLine,
+                startColumn: location.startColumn,
+                ...(location.endLine !== undefined ? { endLine: location.endLine } : {}),
+                ...(location.endColumn !== undefined ? { endColumn: location.endColumn } : {}),
+              },
+            }
+          : {}),
+      },
+    },
+  ];
+}
+
 export function formatXmlReportAsSarif(
   report: JpPintXmlVerificationReport,
   artifactUri?: string,
@@ -231,12 +264,10 @@ export function formatXmlReportAsSarif(
   const rulesMap = new Map<string, SarifRuleDescriptor>();
   const results: SarifResult[] = [];
   const normalizedUri = artifactUri ? artifactUri.replace(/\\/g, '/') : undefined;
-  const locations = normalizedUri
-    ? [{ physicalLocation: { artifactLocation: { uri: normalizedUri } } }]
-    : undefined;
 
   if (report.error_code) {
     const errRuleId = report.error_code;
+    const locations = buildPhysicalLocations(normalizedUri, report.error_location);
     rulesMap.set(errRuleId, {
       id: errRuleId,
       name: errRuleId,
@@ -259,6 +290,7 @@ export function formatXmlReportAsSarif(
         rulesMap.set(r.rule_id, toRuleDescriptor(r.rule_id, r.citation));
       }
       if (r.status === 'PASS' || r.status === 'NOT_APPLICABLE') continue;
+      const locations = buildPhysicalLocations(normalizedUri, r.location);
       results.push({
         ruleId: r.rule_id,
         level: mapStatusToLevel(r.status),
@@ -283,7 +315,7 @@ export function formatXmlReportAsSarif(
         tool: {
           driver: {
             name: 'Takumi Loop',
-            semanticVersion: ENGINE_VERSION,
+            semanticVersion: TAKUMI_VERSION,
             informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
             rules: [...rulesMap.values()],
           },
@@ -298,6 +330,7 @@ export function formatXmlReportAsSarif(
         properties: {
           overall_status: report.overall_status,
           rule_set_version: report.rule_set_version,
+          input_sha256: report.input_sha256,
           llm_calls: 0,
           unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
         },
@@ -361,7 +394,7 @@ export function formatIssuerReportAsSarif(
         tool: {
           driver: {
             name: 'Takumi Loop',
-            semanticVersion: ENGINE_VERSION,
+            semanticVersion: TAKUMI_VERSION,
             informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
             rules: [...rulesMap.values()],
           },

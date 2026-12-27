@@ -8,7 +8,8 @@ import type {
   VerifyXmlInput,
 } from '../schemas/index.js';
 import { VerificationRunReportSchema } from '../schemas/index.js';
-import { ENGINE_VERSION, RULE_SET_VERSION, requireRuleById, toRuleCitation } from '../rules/index.js';
+import { RULE_SET_VERSION, requireRuleById, toRuleCitation } from '../rules/index.js';
+import { TAKUMI_VERSION } from '../version.js';
 import {
   evaluateInvoiceDestination,
   evaluateInvoiceTaxRounding,
@@ -329,7 +330,7 @@ export function runSyntheticVerification(
   const completedAt = options.clock ? options.clock() : new Date();
   const report: VerificationRunReport = {
     run_id: runId,
-    engine_version: ENGINE_VERSION,
+    engine_version: TAKUMI_VERSION,
     rule_set_version: RULE_SET_VERSION,
     target_commit_sha: targetSha,
     expected_commit_sha: expectedSha,
@@ -446,7 +447,7 @@ export function runInlineXmlVerification(
   const completedAt = options.clock ? options.clock() : new Date();
   const report: VerificationRunReport = {
     run_id: runId,
-    engine_version: ENGINE_VERSION,
+    engine_version: TAKUMI_VERSION,
     rule_set_version: RULE_SET_VERSION,
     target_commit_sha: 'inline-xml',
     expected_commit_sha: 'inline-xml',
