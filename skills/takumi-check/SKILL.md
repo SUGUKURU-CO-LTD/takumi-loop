@@ -1,6 +1,6 @@
 ---
 name: takumi-check
-description: Takumi Loop（匠）の合成デモを実行し、日本の業務仕様（INV-01〜04 / JP-ISSUER-01〜07・RULE_SET_VERSION 1.3.0 / 13規則 / 22ケース）の検証結果・公式根拠・修正例比較・未検証範囲を日本語で提示するスキル。
+description: Takumi Loop（匠）の合成デモを実行し、日本の業務仕様（INV-01〜05 / JP-ISSUER-01〜07・RULE_SET_VERSION 1.4.0 / 14規則 / 22ケース）の検証結果・公式根拠・修正例比較・未検証範囲を日本語で提示するスキル。
 ---
 
 # Takumi Loop 検証スキル（`/takumi-check`）
@@ -8,7 +8,7 @@ description: Takumi Loop（匠）の合成デモを実行し、日本の業務�
 日本の法令・公的仕様・商習慣の境界条件を決定論的に検証し、根拠付きで結果を報告する。
 
 ## 手順
-1. まず `takumi_verify_case` ツールを呼び出す（許可済み22ケース・`RULE_SET_VERSION = 1.3.0`）。
+1. まず `takumi_verify_case` ツールを呼び出す（許可済み22ケース・`RULE_SET_VERSION = 1.4.0`・14規則。`JP-INV-05-T-NUMBER` は `takumi_verify_xml` / `takumi_get_evidence` / `PostToolUse` フック連携で参照可能）。
    - **INV-01（送信先別・8件）**:
      - `inv01-gecs-with-geps-fail`（GECS指定にGEPS誤出力・FAIL） / `inv01-gecs-fixed-pass`（修正例・PASS）
      - `inv01-geps-with-gecs-fail`（GEPS指定にGECS誤出力・FAIL） / `inv01-geps-fixed-pass`（修正例・PASS）
