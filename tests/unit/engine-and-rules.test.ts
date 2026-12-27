@@ -1424,14 +1424,27 @@ describe('Stryker boundary mutation reinforcement', () => {
 });
 
 describe('ADR-0004: JP PINT 1.2.0 parallel & temporary 1% tax rate', () => {
-  it('registers JP-INV-03-PINT-120 and JP-INV-04-TEMP-1PCT with RULE_SET_VERSION 1.3.0', () => {
-    expect(RULE_SET_VERSION).toBe('1.3.0');
+  it('registers JP-INV-03-PINT-120, JP-INV-04-TEMP-1PCT, and JP-INV-05-T-NUMBER with RULE_SET_VERSION 1.4.0', () => {
+    expect(RULE_SET_VERSION).toBe('1.4.0');
     const pint120 = getRuleById('JP-INV-03-PINT-120');
     expect(pint120?.source_type).toBe('public_spec');
     expect(pint120?.approved_status).toBe('approved');
     const temp1pct = getRuleById('JP-INV-04-TEMP-1PCT');
     expect(temp1pct?.source_type).toBe('statute');
     expect(temp1pct?.approved_status).toBe('pending_review');
+    const tNumber = getRuleById('JP-INV-05-T-NUMBER');
+    expect(tNumber?.version).toBe('1.0.0');
+    expect(tNumber?.profile).toBe('jp-invoice');
+    expect(tNumber?.source_type).toBe('public_spec');
+    expect(tNumber?.approved_status).toBe('approved');
+    expect(tNumber?.retrieved_at).toBe('2026-12-27');
+    expect(tNumber?.exceptions.length).toBeGreaterThanOrEqual(2);
+    expect(tNumber?.evidence.map((e) => e.id)).toEqual([
+      'EV-NTA-INVOICE-T-NUMBER-ABOUT',
+      'EV-NTA-HOUJIN-MOD9-FORMULA',
+      'EV-PINT-JP-ALIGNED-IBR-JP-01',
+    ]);
+    expect(tNumber?.evidence.every((e) => e.retrieved_at === '2026-12-27')).toBe(true);
   });
 
   it('distinguishes JP PINT 1.1.3 vs 1.2.0 behavior for ALIGNED-IBRP-050-JP and category O', () => {

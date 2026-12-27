@@ -1,6 +1,6 @@
-# Takumi Loop（匠）解説ガイド（`v0.5.2`）
+# Takumi Loop（匠）解説ガイド（`v0.6.0`）
 
-**最終更新**: 2026-12-27 / **現行版**: `v0.5.2`（`RULE_SET_VERSION = 1.3.0`・13規則 / 22合成デモケース / 12 XMLフィクスチャ / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PUBLIC`（`SUGUKURU-CO-LTD/takumi-loop`）
+**最終更新**: 2026-12-27 / **現行版**: `v0.6.0`（`RULE_SET_VERSION = 1.4.0`・14規則 / 22合成デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL / 5 MCPツール / ゼロビルド単一バンドル） / **リポジトリ**: `PUBLIC`（`SUGUKURU-CO-LTD/takumi-loop`）
 
 ---
 
@@ -11,7 +11,7 @@
 ### ここまでで証明できたこと
 1. **Antigravity 実機での一気通貫体験**: プラグイン発見 → インラインカード表示（Light / Dark / 380px狭幅） → 根拠確認 → 修正例再検証（`FAIL → PASS`） → ネイティブ Hooks 3種（`PreToolUse` `deny` / `PostToolUse` 6規則通知 / `Stop` 1回終了）まで実機確認済み。
 2. **自社プロダクトでの実不具合発見と上流反映**: 国税庁 `2026-11-30` 月末全件CSV（匿名集計のみ）で将来失効予定 **1,030件**・将来登録予定 **309件** を一次確認し、`SUGUKURU-CO-LTD/mcp-houjin-bangou` の実不具合を再現・修正（[PR #188](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/188) / [PR #189](https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189)、ともに `MERGED` / 4/4 CI `SUCCESS`）。
-3. **検証エンジン自体の信頼性**: 28ケース×3方式（84評価）で **重大不具合見逃し 0・正常誤失敗 0・不足時誤合格 0・再現性差分 0**、故障試験 **6/6 で誤合格 0**、StrykerJS 5ファイル **2,447変異で全5ファイル `logicNoCov = 0`**（かつパーサー実バグ2件を発見・修正）、OpenPeppol公式 JP PINT サンプル **9/9 PASS**、根拠URL鮮度監視 **17/17 HTTP `200`**。
+3. **検証エンジン自体の信頼性**: 28ケース×3方式（84評価）で **重大不具合見逃し 0・正常誤失敗 0・不足時誤合格 0・再現性差分 0**、故障試験 **6/6 で誤合格 0**、StrykerJS 5ファイル **2,447変異で全5ファイル `logicNoCov = 0`**（かつパーサー実バグ2件を発見・修正）、OpenPeppol公式 JP PINT サンプル **9/9 PASS**・Schematron公式サンプル **18/18 PASS**、根拠URL鮮度監視 **19ユニークURL**（`v0.4.0` 時点 17/17、`v0.6.0` で `JP-INV-05-T-NUMBER` 昇格に伴い19URLへ拡張）。
 4. **マルチホスト対応とゼロ外部支出**: Node.js CLI（実 XML 検証・`takumi init`）、再利用可能 GitHub Action（既定 `mode: advisory`）、3-OS GitHub Actions CI（`macos` / `ubuntu` / `windows`）まで動作済み。初回外部支出 **0円**。
 
 > [!WARNING]
@@ -40,7 +40,7 @@ flowchart LR
   end
 
   subgraph Core["ホスト非依存エンジン（core/・LLM呼出0回）"]
-    RULES["規則レジストリ\n(13規則・SHA-256固定・4分類)"]
+    RULES["規則レジストリ\n(14規則・SHA-256固定・4分類)"]
     INV["jp-invoice.ts &\njp-pint-xml.ts"]
     ISS["jp-issuer.ts"]
     STAT["status.ts\n(4状態 Fail-Closed)"]
@@ -74,20 +74,20 @@ flowchart LR
 
 ---
 
-## 3. 実装済みの機能一覧（`v0.5.2`）
+## 3. 実装済みの機能一覧（`v0.6.0`）
 
 | 機能 | 主なファイル | 内容 |
 |---|---|---|
-| **Antigravity / Cursor プラグイン** | `plugin.json`, `.cursor-plugin/`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (0.5.2)`。Hex-Seal 刷新ロゴ・日英 `description`・`homepage`・`author.url` (`https://sugu-kuru.co.jp`)・`validate --strict` PASS・`npm pack` `.cursor-plugin` 同梱済 |
+| **Antigravity / Cursor プラグイン** | `plugin.json`, `.cursor-plugin/`, `mcp_config.json`, `hooks.json`, `assets/logo.svg` | `takumi-loop (0.6.0)`。Hex-Seal 刷新ロゴ・日英 `description`・`homepage`・`author.url` (`https://sugu-kuru.co.jp`)・`validate --strict` PASS・`npm pack` `.cursor-plugin` 同梱済 |
 | **ゼロビルド MCP バンドル** | `bundle/server.mjs`, `bundle/ui/result.html`, `scripts/build-bundle.mjs` | `esbuild` 非難読化単一ファイル（`node_modules/` / `dist/` 不要、macOS `realpathSync` 済） |
-| **サプライチェーン完全性・情シスFAQ** | `scripts/generate-sbom.mjs`, `scripts/verify-reproducible-bundle.mjs`, `tests/contract/enterprise-security.test.ts`, `docs/enterprise-security-faq.md` | ゼロ依存 CycloneDX 1.5 SBOM・2回連続ビルド SHA-256 再現検証・ゼロ外部通信＆`npm pack` 契約テスト・日本企業情シス/法務審査向け FAQ |
-| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 読取専用5ツール（`takumi_verify_xml` 追加）、単一HTMLカード（`ui://takumi-loop/result.html`）、テキスト＋`structuredContent` 併記、`tool-input` XML再実行・`ping`・`ui/resource-teardown`・機能検出付き `ui/update-model-context` |
+| **サプライチェーン完全性・情シスFAQ** | `scripts/generate-sbom.mjs`, `scripts/verify-reproducible-bundle.mjs`, `.github/workflows/ci.yml`, `tests/contract/enterprise-security.test.ts`, `docs/enterprise-security-faq.md` | ゼロ依存 CycloneDX 1.5 SBOM・2回連続ビルド SHA-256 再現検証（`v0.6.0` で CI 組込済）・ゼロ外部通信＆`npm pack` 契約テスト・日本企業情シス/法務審査向け FAQ |
+| **MCP Server + インラインUI** | `server/index.ts`, `server/ui/result.html` | 読取専用5ツール（`takumi_verify_xml` / `takumi_get_evidence` 含む）、単一HTMLカード（`ui://takumi-loop/result.html`）、テキスト＋`structuredContent` 併記、`tool-input` XML再実行・`ping`・`ui/resource-teardown`・機能検出付き `ui/update-model-context` |
 | **Marketplace 安全文書** | `PRIVACY.md`, `SECURITY.md`, `docs/marketplace-submission.md` | テレメトリゼロ・外部通信ゼロ・免責・脆弱性報告手順・3分審査ウォークスルー |
-| **規則レジストリ（13規則 / 22デモ）** | `core/rules/registry.ts` | `INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-ISSUER-01..07` |
-| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ空白耐性・文書レベル値引加算・外貨/会計通貨 `TaxCurrencyCode` ガード・負数返品対応）。**OpenPeppol公式9/9 PASS**、合成フィクスチャ12種（`v0.5.2` でオフライン `IBT-031` T番号検証＆ADR-0007 を追加） |
-| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`（`v0.5.2` で版整合・行/列 `region`・入力XML `input_sha256` 強化）、`init --host cursor\|claude\|github-actions`（`@v0.5.2`） |
+| **規則レジストリ（14規則 / 22デモ）** | `core/rules/registry.ts` | `RULE_SET_VERSION = 1.4.0`。`INV-01`（GEPS / GECS / PINT 0..1）、`INV-02`（税率別端数処理）、`INV-03`（JP PINT 1.1.3 / 1.2.0）、`JP-INV-04`（臨時1%返品）、`JP-INV-05-T-NUMBER`（`IBT-031` オフライン構文・法人 Mod-9 検証、個人事業者誤排除防止 `REVIEW` 原則）、`JP-ISSUER-01..07` |
+| **JP PINT UBL 2.1 実 XML 検証** | `core/adapters/jp-pint-xml.ts`, `core/adapters/jp-pint-schematron.ts`, `examples/jp-invoice/xml/` | ゼロ依存・オフライン・XXE安全（BOM・CDATA・自己終了タグ空白耐性・文書レベル値引加算・外貨/会計通貨 `TaxCurrencyCode` ガード・負数返品・`IBT-031` T番号検証対応）。**OpenPeppol公式9/9 PASS**・**Schematron公式18/18 PASS**、合成フィクスチャ17種 |
+| **CLI & SARIF 2.1.0 & 一括検証** | `core/cli.ts`, `core/engine/sarif.ts` | `verify`（合成・単一XML・`--batch <dir>`・NDJSON）、`verify-all --report`、`--format text\|json\|sarif`（`0.6.0` 版整合・行/列 `region`・入力XML `input_sha256`）、`init --host cursor\|claude\|github-actions`（`@v0.6.0`） |
 | **再利用可能 GitHub Action** | `.github/actions/takumi-verify/action.yml` | 既定 `mode: advisory`、`batch` 入力・`sarif` 入力/`sarif-path` 出力・`input`+`batch` 排他拒否、BSD/GNU 両対応 `mktemp`、3-OS 自動ドッグフーディング8ケース |
-| **根拠URL鮮度監視** | `scripts/check-sources.mjs` | `pnpm check:sources`（`--offline-dry-run` 対応）。全13規則のユニークURL **17/17 HTTP `200`** をゼロ依存で監視 |
+| **根拠URL鮮度監視** | `scripts/check-sources.mjs` | `pnpm check:sources`（`--offline-dry-run` 対応、User-Agent `0.6.0`）。全14規則のユニーク公開URL **19件**をゼロ依存で監視 |
 | **マルチホスト Hooks** | `scripts/pre-tool-guard.mjs`, `post-edit-check.mjs`, `stop-gate.mjs`, `hook-scope.mjs` | ワークスペース・スコープ制限付き。Antigravity ネイティブ camelCase（ADR-0006）および Claude Code モード（`--host=claude` / `TAKUMI_HOOK_HOST=claude`）両対応 |
 | **S8/D10 判定・S9 台本** | `docs/technical-decision.md`, `docs/demo-draft.md` | 「限定継続」技術判定書、5分ライブデモ台本、公式根拠 公1〜公9、顧客面談質問4項目（PIIゼロ） |
 
@@ -133,7 +133,7 @@ flowchart LR
 
 ---
 
-## 6. 開発の歩み（PR #1〜#28）
+## 6. 開発の歩み（PR #1〜`v0.6.0`）
 
 | 節目 | 内容 |
 |---|---|
@@ -145,6 +145,7 @@ flowchart LR
 | `v0.5.0`（PR #18〜#22） | S9 デモランナー＆U4 集計＆補助エージェント指示書（PR #18）、Marketplace 安全ワークスペース制限フック（PR #19）、`takumi_verify_xml` MCP ツール追加（PR #20）、ゼロビルド単一ファイル `bundle/server.mjs`（PR #21）、macOS `realpathSync` 修正・128×128 ロゴ・`PRIVACY.md` / `SECURITY.md` / `docs/marketplace-submission.md`・日英 `plugin.json`/`README.md`（PR #22）、12ファイル / 110テスト全件合格 |
 | `v0.5.1`（PR #23〜#24） | 申請前最終レビュー（XML 自己終了タグ空白＆外貨 `TaxCurrencyCode` 修正、`jp-issuer` SARIF 2.1.0 / `text` 出力、`takumi_verify_xml` 再検証修正＆SEP-1865 `ping`/`teardown`/`update-model-context`、`author.url` を `https://sugu-kuru.co.jp` へ変更、`info@sugu-kuru.co.jp` 窓口・日英4点免責・`rules/AGENTS.md` スコープ限定、MCP サーバー版整合、`docs/quality-and-gcp-marketplace-proposal.md` 追加）、**12ファイル / 117テスト全件合格** |
 | `v0.5.2`（PR #25〜#28 ＆ 本強化） | CI Action ドッグフーディング（PR #25 / `DRP-333`）、Cursor `3.34.8` Windows GUI 実機確認（PR #26 / `DRP-332`）、`.cursor-plugin` マニフェスト（PR #27 / `DRP-336`）＆ `npm pack` 同梱修正、Hex-Seal ロゴ刷新（PR #28）、CycloneDX 1.5 SBOM 生成・再現ビルド検証・ゼロ外部通信契約テスト（`[DEP0190]` 解消）・情シス/法務 FAQ（`docs/enterprise-security-faq.md`）、SARIF `0.5.2` 版整合/行・列 `region`/入力 `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト、**OpenPeppol JP PINT Schematron オフライン整合検証器（`1.1.3` / `1.2.0` 公式サンプル 18/18 PASS）** |
+| `v0.6.0`（2026-12-27） | **`JP-INV-05-T-NUMBER` を `core/rules/registry.ts` へ正式昇格（`RULE_SET_VERSION = 1.4.0`・14規則 / 22合成デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL）**、`takumi_get_evidence` / `PostToolUse` フック連携、`.github/workflows/ci.yml` への再現ビルド検証＆CycloneDX 1.5 SBOM 検証ステップ組込、製品版 `0.6.0` 一括同期（`U4`・macOS/Claude/Codex GUI・`overwriteResult` ホスト依存は引き続き `UNVERIFIED`） |
 
 ---
 

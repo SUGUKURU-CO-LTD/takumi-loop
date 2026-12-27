@@ -37723,6 +37723,7 @@ var ALLOWED_RULE_IDS = [
   "JP-INV-02-ROUNDING",
   "JP-INV-03-PINT-120",
   "JP-INV-04-TEMP-1PCT",
+  "JP-INV-05-T-NUMBER",
   "JP-ISSUER-01-BOUNDARY",
   "JP-ISSUER-02-REREGISTRATION",
   "JP-ISSUER-03-FUTURE-EXPIRE",
@@ -37765,7 +37766,7 @@ var VerifyXmlInputSchema = external_exports.object({
 
 // core/rules/registry.ts
 import { createHash } from "node:crypto";
-var RULE_SET_VERSION = "1.3.0";
+var RULE_SET_VERSION = "1.4.0";
 var RETRIEVED_AT_DATE = "2026-12-24";
 function stableStringify(value) {
   if (value === null || typeof value !== "object") {
@@ -38240,6 +38241,57 @@ var RAW_RULES = [
       }
     ],
     approved_status: "pending_review",
+    owner: "SUGUKURU Takumi Loop Rules Committee"
+  },
+  {
+    rule_id: "JP-INV-05-T-NUMBER",
+    version: "1.0.0",
+    profile: "jp-invoice",
+    title: "\u9069\u683C\u8ACB\u6C42\u66F8\u767A\u884C\u4E8B\u696D\u8005\u767B\u9332\u756A\u53F7\uFF08IBT-031 / T\u756A\u53F7\uFF09\u30AA\u30D5\u30E9\u30A4\u30F3\u69CB\u6587\u30FB\u6CD5\u4EBAMod-9\u691C\u8A3C",
+    summary: 'JP PINT \u58F2\u308A\u624B\u7A0E\u8B58\u5225\u5B50\uFF08IBT-031\uFF09\u306E "T"+\u534A\u89D2\u6570\u5B5713\u6841\u69CB\u6587\u304A\u3088\u3073\u30DE\u30A4\u30CA\u30F3\u30D0\u30FC\u6CD5\u65BD\u884C\u4EE4\u7B2C35\u6761\u306E\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u691C\u67FB\u7528\u6570\u5B57\u3092\u30AA\u30D5\u30E9\u30A4\u30F3\u691C\u8A3C\u3059\u308B\u3002\u500B\u4EBA\u4E8B\u696D\u8005\u30FB\u4EBA\u683C\u306E\u306A\u3044\u793E\u56E3\u7B49\u306E\u65B0\u898F\u63A1\u756A\u756A\u53F7\u306F Mod-9 \u975E\u4FDD\u8A3C\u306E\u305F\u3081\u3001\u72EC\u7ACB\u5165\u529B issuer_entity_type="corporation" \u6307\u5B9A\u6642\u306E\u307F Mod-9 \u4E0D\u4E00\u81F4\u3092 FAIL \u3068\u3057\u3001\u672A\u6307\u5B9A\u30FB\u975E\u6CD5\u4EBA\u6642\u306F\u8AA4\u6392\u9664\u9632\u6B62\u306E\u305F\u3081 REVIEW \u3092\u8FD4\u3059\u3002',
+    jurisdiction: "JP",
+    source_type: "public_spec",
+    source_url: "https://www.invoice-kohyo.nta.go.jp/about-toroku/index.html",
+    source_reference: "\u56FD\u7A0E\u5E81 \u9069\u683C\u8ACB\u6C42\u66F8\u767A\u884C\u4E8B\u696D\u8005\u516C\u8868\u30B5\u30A4\u30C8\u300C\u767B\u9332\u756A\u53F7\u3068\u306F\u300D / \u30DE\u30A4\u30CA\u30F3\u30D0\u30FC\u6CD5\u65BD\u884C\u4EE4\u7B2C35\u6761 / OpenPeppol JP PINT IBT-031 (aligned-ibr-jp-01)",
+    published_at: "2023-10-01",
+    retrieved_at: "2026-12-27",
+    effective_from: "2023-10-01",
+    effective_until: null,
+    applicability: "JP PINT \u6E96\u62E0\u30C7\u30B8\u30BF\u30EB\u30A4\u30F3\u30DC\u30A4\u30B9\u306E\u58F2\u308A\u624B\u7A0E\u8B58\u5225\u5B50\uFF08IBT-031 / AccountingSupplierParty/Party/PartyTaxScheme/CompanyID\uFF09\u306E\u30AA\u30D5\u30E9\u30A4\u30F3\u691C\u8A3C",
+    exceptions: [
+      '\u500B\u4EBA\u4E8B\u696D\u8005\u30FB\u4EBA\u683C\u306E\u306A\u3044\u793E\u56E3\u7B49\u306B\u65B0\u898F\u63A1\u756A\u3055\u308C\u308B13\u6841\u767B\u9332\u756A\u53F7\u306F\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u306E\u6210\u7ACB\u304C\u516C\u7684\u4ED5\u69D8\u3067\u4FDD\u8A3C\u3055\u308C\u306A\u3044\u305F\u3081\u3001issuer_entity_type \u304C "corporation" \u4EE5\u5916\u306E\u5834\u5408\u306F Mod-9 \u4E0D\u4E00\u81F4\u3092 FAIL \u3068\u305B\u305A REVIEW \u3092\u8FD4\u3059',
+      "\u514D\u7A0E\u4E8B\u696D\u8005\u30FB\u533A\u5206\u8A18\u8F09\u8ACB\u6C42\u66F8\u7B49\u3001\u767B\u9332\u756A\u53F7\u8A18\u8F09\u304C\u4E0D\u8981\u307E\u305F\u306F\u4F8B\u5916\u3068\u306A\u308B\u53D6\u5F15\u306F\u672C\u898F\u5247\u306E\u5BFE\u8C61\u5916\u3068\u3059\u308B",
+      "\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u4E0A\u306E\u5B9F\u767B\u9332\u6709\u7121\u30FB\u53D6\u5F15\u65E5\u6642\u70B9\u306E\u6709\u52B9\u6027\u30FB\u5546\u53F7\u4E00\u81F4\u306F\u30AA\u30D5\u30E9\u30A4\u30F3\u691C\u8A3C\u306E\u672A\u691C\u8A3C\u7BC4\u56F2\u3068\u3059\u308B"
+    ],
+    expected_behavior: 'IBT-031 \u304C\u534A\u89D2\u5927\u6587\u5B57 "T" + \u534A\u89D2\u6570\u5B5713\u6841\uFF08^T\\d{13}$\u3001\u5168\u68410\u4E0D\u53EF\uFF09\u3092\u6E80\u305F\u3059\u3053\u3068\u3002\u72EC\u7ACB\u5165\u529B issuer_entity_type="corporation" \u6307\u5B9A\u6642\u306F\u30DE\u30A4\u30CA\u30F3\u30D0\u30FC\u6CD5\u65BD\u884C\u4EE4\u7B2C35\u6761\u306E\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u691C\u67FB\u7528\u6570\u5B57\uFF081\u301C9\uFF09\u306B\u4E00\u81F4\u3059\u308B\u3053\u3068\u3002\u672A\u6307\u5B9A\u30FB\u975E\u6CD5\u4EBA\u6642\u306E Mod-9 \u4E0D\u4E00\u81F4\u306F\u8AA4\u6392\u9664\u9632\u6B62\u306E\u305F\u3081 REVIEW \u3068\u3057\u3001\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u7167\u5408\u3092\u6848\u5185\u3059\u308B\u3053\u3068\u3002',
+    evidence: [
+      {
+        id: "EV-NTA-INVOICE-T-NUMBER-ABOUT",
+        title: "\u56FD\u7A0E\u5E81 \u9069\u683C\u8ACB\u6C42\u66F8\u767A\u884C\u4E8B\u696D\u8005\u516C\u8868\u30B5\u30A4\u30C8\u300C\u767B\u9332\u756A\u53F7\u3068\u306F\u300D",
+        source_url: "https://www.invoice-kohyo.nta.go.jp/about-toroku/index.html",
+        source_reference: "\u767B\u9332\u756A\u53F7\u306E\u69CB\u6210\uFF08\u6CD5\u4EBA: T+13\u6841\u6CD5\u4EBA\u756A\u53F7 / \u500B\u4EBA\u4E8B\u696D\u8005\u7B49: T+13\u6841\u65B0\u898F\u756A\u53F7\uFF09",
+        excerpt_summary: '\u767B\u9332\u756A\u53F7\u306F "T" \u306813\u6841\u306E\u6570\u5B57\u3067\u69CB\u6210\u3055\u308C\u3001\u6CD5\u4EBA\u306F\u6CD5\u4EBA\u756A\u53F7\u3001\u500B\u4EBA\u4E8B\u696D\u8005\u7B49\u306F\u65B0\u898F\u306B\u6307\u5B9A\u3055\u308C\u308B13\u6841\u756A\u53F7\u3068\u306A\u308B\u3002',
+        retrieved_at: "2026-12-27",
+        verification_note: "\u30AA\u30D5\u30E9\u30A4\u30F3\u691C\u8A3C\u306E\u305F\u3081\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u4E0A\u306E\u5B9F\u767B\u9332\u6709\u7121\u30FB\u6709\u52B9\u6027\u306F\u672A\u691C\u8A3C\u3002"
+      },
+      {
+        id: "EV-NTA-HOUJIN-MOD9-FORMULA",
+        title: "\u56FD\u7A0E\u5E81 \u6CD5\u4EBA\u756A\u53F7\u516C\u8868\u30B5\u30A4\u30C8\u300C\u6CD5\u4EBA\u756A\u53F7\u306B\u3064\u3044\u3066\u300D\uFF08\u30DE\u30A4\u30CA\u30F3\u30D0\u30FC\u6CD5\u65BD\u884C\u4EE4\u7B2C35\u6761\uFF09",
+        source_url: "https://www.houjin-bangou.nta.go.jp/setsumei/",
+        source_reference: "\u30DE\u30A4\u30CA\u30F3\u30D0\u30FC\u6CD5\u65BD\u884C\u4EE4\u7B2C35\u6761\uFF08\u691C\u67FB\u7528\u6570\u5B57\u306E\u7B97\u51FA\u7B97\u5F0F\uFF09",
+        excerpt_summary: "12\u6841\u57FA\u790E\u756A\u53F7\u306B\u5BFE\u3057\u53F3\u7AEF\u304B\u3089\u5947\u6570\u6841\xD71\u30FB\u5076\u6570\u6841\xD72\u306E\u7DCF\u548C\u30929\u3067\u5272\u3063\u305F\u4F59\u308A\u30929\u304B\u3089\u5F15\u3044\u305F\u5024\uFF081\u301C9\uFF09\u3092\u5148\u982D\u691C\u67FB\u7528\u6570\u5B57\u3068\u3059\u308B\u3002",
+        retrieved_at: "2026-12-27"
+      },
+      {
+        id: "EV-PINT-JP-ALIGNED-IBR-JP-01",
+        title: "OpenPeppol JP PINT Semantic Model (IBT-031 / aligned-ibr-jp-01)",
+        source_url: "https://docs.peppol.eu/poac/jp/pint-jp/trn-invoice/semantic-model/",
+        source_reference: "IBT-031 Seller tax identifier / aligned-ibr-jp-01",
+        excerpt_summary: "\u58F2\u308A\u624B\u7A0E\u8B58\u5225\u5B50 IBT-031 \u306F AccountingSupplierParty/Party/PartyTaxScheme/CompanyID \u306B\u914D\u7F6E\u3057\u3001\u8CB7\u3044\u624B\u3084 PartyLegalEntity \u3068\u5206\u96E2\u3057\u3066\u62BD\u51FA\u3059\u308B\u3002",
+        retrieved_at: "2026-12-27"
+      }
+    ],
+    approved_status: "approved",
     owner: "SUGUKURU Takumi Loop Rules Committee"
   }
 ];
@@ -39028,7 +39080,7 @@ function listAvailableCasesSummary() {
 import { randomUUID } from "node:crypto";
 
 // core/version.ts
-var TAKUMI_VERSION = "0.5.2";
+var TAKUMI_VERSION = "0.6.0";
 
 // core/adapters/jp-t-number.ts
 var MAX_T_NUMBER_XML_BYTES = 1024 * 1024;
@@ -40788,7 +40840,7 @@ function formatReportAsText(report) {
 }
 
 // server/index.ts
-var PLUGIN_VERSION = "0.5.2";
+var PLUGIN_VERSION = "0.6.0";
 var UI_RESOURCE_URI = "ui://takumi-loop/result.html";
 function resolveUiHtmlPath() {
   const here = dirname(fileURLToPath(import.meta.url));

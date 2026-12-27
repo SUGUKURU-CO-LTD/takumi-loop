@@ -273,11 +273,11 @@ describe('SARIF 2.1.0 formatter', () => {
     expect(withoutUri.runs[0]?.results[0]?.locations).toBeUndefined();
   });
 
-  it('outputs semanticVersion 0.5.2 across all 4 formatters, input_sha256, and SARIF physicalLocation.region', () => {
+  it('outputs semanticVersion 0.6.0 across all 4 formatters, input_sha256, and SARIF physicalLocation.region', () => {
     const syntheticReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
-    expect(syntheticReport.engine_version).toBe('0.5.2');
+    expect(syntheticReport.engine_version).toBe('0.6.0');
     const syntheticSarif = formatVerificationReportAsSarif(syntheticReport);
-    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
 
     const failXml = readFileSync(join(XML_DIR, 'gecs-with-geps-fail.xml'), 'utf8');
     const failReport = verifyJpPintInvoiceXml(failXml, {
@@ -285,7 +285,7 @@ describe('SARIF 2.1.0 formatter', () => {
       expected_id: '123456789',
     });
     const xmlSarif = formatXmlReportAsSarif(failReport, 'examples/jp-invoice/xml/gecs-with-geps-fail.xml');
-    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
     expect(xmlSarif.runs[0]?.properties['input_sha256']).toBe(
       createHash('sha256').update(failXml, 'utf8').digest('hex'),
     );
@@ -316,7 +316,7 @@ describe('SARIF 2.1.0 formatter', () => {
       files: [{ file: 'examples/jp-invoice/xml/gecs-with-geps-fail.xml', report: failReport }],
       llm_calls: 0,
     });
-    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
     expect(batchSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region).toMatchObject({
       startLine: 8,
       startColumn: 3,
@@ -330,6 +330,6 @@ describe('SARIF 2.1.0 formatter', () => {
       results: [],
       llm_calls: 0,
     });
-    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
   });
 });
