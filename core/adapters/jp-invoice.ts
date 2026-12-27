@@ -1,5 +1,29 @@
 import type { FieldDiff, RuleCitation } from '../schemas/index.js';
 import { requireRuleById, toRuleCitation } from '../rules/index.js';
+import {
+  evaluateSupplierTNumber,
+  type IssuerEntityType,
+} from './jp-t-number.js';
+
+export {
+  MAX_T_NUMBER_XML_BYTES,
+  T_NUMBER_UNVERIFIED_SCOPE,
+  T_NUMBER_UNVERIFIED_SCOPE_LIST,
+  computeCorporateCheckDigit,
+  diagnoseTNumberSyntaxIssues,
+  evaluateSupplierTNumber,
+  evaluateSupplierTNumberFromXml,
+  extractSupplierTNumberFromXml,
+  isValidCorporateNumberMod9,
+  validateTNumber,
+  type IssuerEntityType,
+  type SupplierTNumberExtraction,
+  type SupplierTNumberXmlErrorCode,
+  type SupplierTNumberXmlExtractResult,
+  type TNumberValidationOptions,
+  type TNumberValidationResult,
+  type TNumberValidationStatus,
+} from './jp-t-number.js';
 
 export type ProcurementDestination = 'GEPS' | 'GECS' | 'PRIVATE_COMPANY' | 'UNSPECIFIED';
 
@@ -26,7 +50,23 @@ export interface InvoiceVerificationInput {
   expected_gecs_invoice_id: string | null;
   /** 検査対象システムが実際に出力した値 */
   observed: InvoiceObservedOutput;
+  /** 売り手登録番号（IBT-031、任意。既存の送信先判定挙動には影響しない） */
+  supplier_t_number?: string | null;
+  /** 発注者/呼び出し側指定の発行者種別（登録番号値からの推定禁止） */
+  issuer_entity_type?: IssuerEntityType;
   data_as_of: string;
+}
+
+/**
+ * 既存の InvoiceVerificationInput に含まれる任意項目（IBT-031 / issuer_entity_type）を
+ * 非破壊でオフライン検証する補助評価関数。
+ */
+export function evaluateInvoiceSupplierTNumber(
+  input: Pick<InvoiceVerificationInput, 'supplier_t_number' | 'issuer_entity_type'>,
+): AdapterEvaluationResult {
+  return evaluateSupplierTNumber(input.supplier_t_number, {
+    issuer_entity_type: input.issuer_entity_type,
+  });
 }
 
 export interface InvoiceRoundingInput {

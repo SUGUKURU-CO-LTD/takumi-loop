@@ -37766,7 +37766,6 @@ var VerifyXmlInputSchema = external_exports.object({
 // core/rules/registry.ts
 import { createHash } from "node:crypto";
 var RULE_SET_VERSION = "1.3.0";
-var ENGINE_VERSION = "0.1.0";
 var RETRIEVED_AT_DATE = "2026-12-24";
 function stableStringify(value) {
   if (value === null || typeof value !== "object") {
@@ -39028,6 +39027,12 @@ function listAvailableCasesSummary() {
 // core/engine/verifier.ts
 import { randomUUID } from "node:crypto";
 
+// core/version.ts
+var TAKUMI_VERSION = "0.5.2";
+
+// core/adapters/jp-t-number.ts
+var MAX_T_NUMBER_XML_BYTES = 1024 * 1024;
+
 // core/adapters/jp-invoice.ts
 function applyRoundingScaled(scaledValue, mode) {
   if (mode === "floor") {
@@ -39851,6 +39856,12 @@ function evaluateFutureRegistration(input2) {
 }
 
 // core/adapters/jp-pint-xml.ts
+import { createHash as createHash2 } from "node:crypto";
+
+// core/adapters/jp-pint-schematron.ts
+var MAX_BYTES = 1024 * 1024;
+
+// core/adapters/jp-pint-xml.ts
 var MAX_JP_PINT_XML_BYTES = 1024 * 1024;
 var KEY_CONTAINERS = /* @__PURE__ */ new Set([
   "Invoice",
@@ -39882,12 +39893,82 @@ function decodeXmlEntities(raw) {
   out += decodePlain(raw.slice(lastIdx));
   return out;
 }
+function computeSha256(input2) {
+  return createHash2("sha256").update(input2, "utf8").digest("hex");
+}
+function buildLineStarts(text) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    if (ch === 10) {
+      starts.push(i + 1);
+    } else if (ch === 13) {
+      if (i + 1 < text.length && text.charCodeAt(i + 1) === 10) {
+        i++;
+      }
+      starts.push(i + 1);
+    }
+  }
+  return starts;
+}
+function offsetToLineColumn(lineStarts, offset) {
+  const clamped = Math.max(0, offset);
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo < hi) {
+    const mid = lo + hi + 1 >> 1;
+    if (lineStarts[mid] <= clamped) {
+      lo = mid;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return {
+    line: lo + 1,
+    column: clamped - lineStarts[lo] + 1
+  };
+}
+function spanToLocation(lineStarts, startOffset, endOffset) {
+  const start = offsetToLineColumn(lineStarts, startOffset);
+  if (endOffset !== void 0 && endOffset > startOffset) {
+    const end = offsetToLineColumn(lineStarts, endOffset);
+    return {
+      startLine: start.line,
+      startColumn: start.column,
+      endLine: end.line,
+      endColumn: end.column
+    };
+  }
+  return {
+    startLine: start.line,
+    startColumn: start.column
+  };
+}
+function maskPreservingNewlines(text) {
+  return text.replace(/[^\r\n]/g, " ");
+}
+function maskNonContentPreservingLayout(input2) {
+  return input2.replace(
+    /<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g,
+    (m2) => m2.startsWith("<![CDATA[") ? m2 : maskPreservingNewlines(m2)
+  );
+}
+function maskElementBlocksPreservingLayout(text, elementNamePattern) {
+  const re = new RegExp(
+    `<(?:[a-zA-Z_][\\w.-]*:)?(?:${elementNamePattern})\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>[\\s\\S]*?<\\/(?:[a-zA-Z_][\\w.-]*:)?(?:${elementNamePattern})\\s*>`,
+    "g"
+  );
+  return text.replace(re, (m2) => maskPreservingNewlines(m2));
+}
+function trimXmlWhitespace(value) {
+  return value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
+}
 function localName(tag) {
   const idx = tag.indexOf(":");
   return idx >= 0 ? tag.slice(idx + 1) : tag;
 }
-function hasBalancedKeyTags(xml) {
-  const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
+function findUnbalancedKeyTag(xml, lineStarts) {
+  const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, (m2) => maskPreservingNewlines(m2));
   const stack = [];
   const tagRe = /<\/?([a-zA-Z_][\w.-]*(?::[a-zA-Z_][\w.-]*)?)(?:\s[^<>]*?)?(\/?)>/g;
   let match;
@@ -39896,41 +39977,72 @@ function hasBalancedKeyTags(xml) {
     const name = localName(match[1] ?? "");
     const selfClosing = match[2] === "/";
     if (!KEY_CONTAINERS.has(name)) continue;
+    const tagStart = match.index;
+    const tagEnd = match.index + full.length;
     if (full.startsWith("</")) {
       const top = stack.pop();
-      if (top !== name) return false;
+      if (!top || top.name !== name) {
+        return {
+          unbalanced: true,
+          location: spanToLocation(lineStarts, tagStart, tagEnd),
+          detail: top ? `\u9589\u3058\u30BF\u30B0 </${name}> \u304C\u5BFE\u5FDC\u3059\u308B\u958B\u59CB\u30BF\u30B0 <${top.name}> \u3068\u4E00\u81F4\u3057\u307E\u305B\u3093` : `\u958B\u59CB\u30BF\u30B0\u306E\u306A\u3044\u9589\u3058\u30BF\u30B0 </${name}> \u304C\u898B\u3064\u304B\u308A\u307E\u3057\u305F`
+        };
+      }
     } else if (!selfClosing) {
-      stack.push(name);
+      stack.push({ name, start: tagStart, end: tagEnd });
     }
   }
-  return stack.length === 0;
+  if (stack.length > 0) {
+    const unclosed = stack[stack.length - 1];
+    return {
+      unbalanced: true,
+      location: spanToLocation(lineStarts, unclosed.start, unclosed.end),
+      detail: `\u958B\u59CB\u30BF\u30B0 <${unclosed.name}> \u304C\u9589\u3058\u3089\u308C\u3066\u3044\u307E\u305B\u3093`
+    };
+  }
+  return { unbalanced: false };
 }
-function extractAllBlocks(xml, elementName) {
+function extractAllBlocksWithLocation(xml, baseOffset, elementName) {
   const re = new RegExp(
-    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
+    `(<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>)([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
     "g"
   );
   const out = [];
   let m2;
   while ((m2 = re.exec(xml)) !== null) {
-    out.push(m2[1] ?? "");
+    const openTag = m2[1] ?? "";
+    out.push({
+      content: m2[2] ?? "",
+      tagStart: baseOffset + m2.index,
+      tagEnd: baseOffset + m2.index + m2[0].length,
+      contentStart: baseOffset + m2.index + openTag.length
+    });
   }
   return out;
 }
+function extractFirstTextWithLocation(xml, baseOffset, elementName, lineStarts) {
+  const blocks = extractAllBlocksWithLocation(xml, baseOffset, elementName);
+  if (blocks.length === 0) return { value: null };
+  const first = blocks[0];
+  return {
+    value: decodeXmlEntities(trimXmlWhitespace(first.content)),
+    location: spanToLocation(lineStarts, first.tagStart, first.tagEnd)
+  };
+}
 function extractFirstText(xml, elementName) {
-  const blocks = extractAllBlocks(xml, elementName);
+  const blocks = extractAllBlocksWithLocation(xml, 0, elementName);
   if (blocks.length === 0) return null;
-  return decodeXmlEntities(blocks[0].trim());
+  return decodeXmlEntities(trimXmlWhitespace(blocks[0].content));
 }
 function extractFirstAttr(xml, elementName, attrName) {
   const re = new RegExp(`<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b([^<>]*?)>`);
   const m2 = re.exec(xml);
   if (!m2) return null;
   const attrs = m2[1] ?? "";
-  const attrRe = new RegExp(`\\b${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
+  const attrRe = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
   const am = attrRe.exec(attrs);
   if (!am) return null;
-  return decodeXmlEntities((am[1] ?? am[2] ?? "").trim());
+  return decodeXmlEntities(trimXmlWhitespace(am[1] ?? am[2] ?? ""));
 }
 function parseFiniteNumber(raw) {
   if (raw === null || raw.trim() === "") return null;
@@ -39948,13 +40060,42 @@ function isRecognizedPintJpProfile(customizationId, detectedSpecVersion) {
   if (!customizationId) return false;
   return /^urn:peppol:pint:(?:billing|selfbilling|nontaxinvoice)-1@jp-1/i.test(customizationId);
 }
+function formatLocationSuffix(location) {
+  if (!location) return "";
+  return ` [\u884C ${location.startLine}, \u5217 ${location.startColumn}]`;
+}
+function diagnoseReferenceValue(fieldName, value, expectedValue, location) {
+  if (value === null || value === "") return null;
+  const issues = [];
+  const hasFullWidthAlnum = /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF0D]/.test(value);
+  const hasFullWidthSpace = value.includes("\u3000");
+  const normalizedHalf = value.replace(
+    /[\uFF10-\uFF19\uFF21-\uFF3A\uFF41-\uFF5A\uFF0D]/g,
+    (ch) => String.fromCharCode(ch.charCodeAt(0) - 65248)
+  ).replace(/\u3000/g, "").trim();
+  if (hasFullWidthAlnum) {
+    issues.push("\u5168\u89D2\u82F1\u6570\u5B57\u304C\u6DF7\u5165\u3057\u3066\u3044\u307E\u3059\uFF08\u534A\u89D2\u6587\u5B57\u3078\u4FEE\u6B63\u3057\u3066\u304F\u3060\u3055\u3044\uFF09");
+  }
+  if (hasFullWidthSpace) {
+    issues.push("\u5168\u89D2\u7A7A\u767D\uFF08U+3000\uFF09\u304C\u6DF7\u5165\u3057\u3066\u3044\u307E\u3059\uFF08\u9664\u53BB\u3057\u3066\u304F\u3060\u3055\u3044\uFF09");
+  }
+  if (expectedValue !== null && expectedValue !== "" && value !== expectedValue && !hasFullWidthAlnum && !hasFullWidthSpace && value.toUpperCase() === expectedValue.toUpperCase() && value !== value.toUpperCase()) {
+    issues.push(`\u5927\u6587\u5B57\u30FB\u5C0F\u6587\u5B57\u304C\u4E00\u81F4\u3057\u3066\u3044\u307E\u305B\u3093\uFF08\u534A\u89D2\u5927\u6587\u5B57 "${expectedValue}" \u304C\u5FC5\u8981\u3067\u3059\uFF09`);
+  } else if (expectedValue !== null && expectedValue !== "" && value !== expectedValue && (hasFullWidthAlnum || hasFullWidthSpace) && normalizedHalf.toUpperCase() === expectedValue.toUpperCase()) {
+    issues.push(`\u6B63\u898F\u5316\u3059\u308B\u3068 "${expectedValue}" \u306B\u4E00\u81F4\u3059\u308B\u5165\u529B\u3067\u3059`);
+  }
+  if (issues.length === 0) return null;
+  return `${fieldName}${formatLocationSuffix(location)}: ${issues.join("\u30FB")}\u3002`;
+}
 function parseJpPintInvoiceXml(xmlRaw) {
+  const defaultLoc = { startLine: 1, startColumn: 1 };
   const byteLength = Buffer.byteLength(xmlRaw, "utf8");
   if (byteLength > MAX_JP_PINT_XML_BYTES) {
     return {
       ok: false,
       error_code: "XML_TOO_LARGE",
-      message: `XML \u5165\u529B\u30B5\u30A4\u30BA\uFF08${byteLength} bytes\uFF09\u304C\u4E0A\u9650\uFF08${MAX_JP_PINT_XML_BYTES} bytes\uFF09\u3092\u8D85\u3048\u3066\u3044\u307E\u3059\u3002`
+      message: `XML \u5165\u529B\u30B5\u30A4\u30BA\uFF08${byteLength} bytes\uFF09\u304C\u4E0A\u9650\uFF08${MAX_JP_PINT_XML_BYTES} bytes\uFF09\u3092\u8D85\u3048\u3066\u3044\u307E\u3059\u3002`,
+      location: defaultLoc
     };
   }
   const withoutBom = xmlRaw.replace(/^\uFEFF/, "");
@@ -39962,56 +40103,63 @@ function parseJpPintInvoiceXml(xmlRaw) {
     return {
       ok: false,
       error_code: "XML_EMPTY",
-      message: "XML \u5165\u529B\u304C\u7A7A\u3067\u3059\u3002"
+      message: "XML \u5165\u529B\u304C\u7A7A\u3067\u3059\u3002",
+      location: defaultLoc
     };
   }
-  if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(withoutBom)) {
+  const lineStarts = buildLineStarts(withoutBom);
+  const xxeMatch = /<!\s*(DOCTYPE|ENTITY)\b/i.exec(withoutBom);
+  if (xxeMatch) {
+    const loc = spanToLocation(lineStarts, xxeMatch.index, xxeMatch.index + xxeMatch[0].length);
     return {
       ok: false,
       error_code: "XML_XXE_FORBIDDEN",
-      message: "\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u4E0A\u306E\u7406\u7531\u306B\u3088\u308A DOCTYPE / ENTITY \u5BA3\u8A00\u3092\u542B\u3080 XML \u306F\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\uFF08XXE \u9632\u6B62\uFF09\u3002"
+      message: `\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u4E0A\u306E\u7406\u7531\u306B\u3088\u308A DOCTYPE / ENTITY \u5BA3\u8A00\u3092\u542B\u3080 XML \u306F\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\uFF08XXE \u9632\u6B62\uFF09\u3002${formatLocationSuffix(loc)}`,
+      location: loc
     };
   }
-  const cleaned = withoutBom.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?[\s\S]*?\?>/g, "").trim();
+  const masked = maskNonContentPreservingLayout(withoutBom);
   const invoiceOpenRe = /<(?:[a-zA-Z_][\w.-]*:)?Invoice\b(?:\s[^<>]*?)?>/;
   const invoiceCloseRe = /<\/(?:[a-zA-Z_][\w.-]*:)?Invoice\s*>/;
-  if (!invoiceOpenRe.test(cleaned) || !invoiceCloseRe.test(cleaned)) {
+  const openMatch = invoiceOpenRe.exec(masked);
+  const closeMatch = invoiceCloseRe.exec(masked);
+  if (!openMatch || !closeMatch) {
+    const loc = openMatch ? spanToLocation(lineStarts, openMatch.index, openMatch.index + openMatch[0].length) : closeMatch ? spanToLocation(lineStarts, closeMatch.index, closeMatch.index + closeMatch[0].length) : defaultLoc;
     return {
       ok: false,
       error_code: "XML_MALFORMED",
-      message: "UBL 2.1 <Invoice> \u30EB\u30FC\u30C8\u8981\u7D20\u304C\u898B\u3064\u304B\u3089\u306A\u3044\u304B\u9589\u3058\u3089\u308C\u3066\u3044\u307E\u305B\u3093\u3002"
+      message: `UBL 2.1 <Invoice> \u30EB\u30FC\u30C8\u8981\u7D20\u304C\u898B\u3064\u304B\u3089\u306A\u3044\u304B\u9589\u3058\u3089\u308C\u3066\u3044\u307E\u305B\u3093\u3002${formatLocationSuffix(loc)}`,
+      location: loc
     };
   }
-  if (!hasBalancedKeyTags(cleaned)) {
+  const balanceCheck = findUnbalancedKeyTag(masked, lineStarts);
+  if (balanceCheck.unbalanced) {
     return {
       ok: false,
       error_code: "XML_MALFORMED",
-      message: "XML \u306E\u4E3B\u8981\u8981\u7D20\u30BF\u30B0\uFF08Invoice / InvoiceLine / TaxTotal / TaxSubtotal \u7B49\uFF09\u304C\u6B63\u3057\u304F\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093\u3002"
+      message: `XML \u306E\u4E3B\u8981\u8981\u7D20\u30BF\u30B0\uFF08Invoice / InvoiceLine / TaxTotal / TaxSubtotal \u7B49\uFF09\u304C\u6B63\u3057\u304F\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093\uFF08${balanceCheck.detail}\uFF09\u3002${formatLocationSuffix(balanceCheck.location)}`,
+      location: balanceCheck.location
     };
   }
-  const customizationId = extractFirstText(cleaned, "CustomizationID");
+  const defaultNamespace = extractFirstAttr(masked, "Invoice", "xmlns");
+  const customizationExtracted = extractFirstTextWithLocation(masked, 0, "CustomizationID", lineStarts);
+  const customizationId = customizationExtracted.value;
   const detectedSpecVersion = detectSpecVersion(customizationId);
-  const issueDate = extractFirstText(cleaned, "IssueDate");
-  const docWithoutLines = cleaned.replace(
-    /<(?:[a-zA-Z_][\w.-]*:)?InvoiceLine\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?InvoiceLine\s*>/g,
-    ""
-  );
+  const issueDate = extractFirstText(masked, "IssueDate");
+  const docWithoutLines = maskElementBlocksPreservingLayout(masked, "InvoiceLine");
   const documentCurrencyCode = extractFirstText(docWithoutLines, "DocumentCurrencyCode");
   const taxCurrencyCode = extractFirstText(docWithoutLines, "TaxCurrencyCode");
-  const allowanceChargeBlocks = extractAllBlocks(docWithoutLines, "AllowanceCharge");
+  const allowanceChargeBlocks = extractAllBlocksWithLocation(docWithoutLines, 0, "AllowanceCharge");
   const documentAllowanceCharges = allowanceChargeBlocks.map(
     (acBlock) => {
-      const chargeIndRaw = extractFirstText(acBlock, "ChargeIndicator");
+      const chargeIndRaw = extractFirstText(acBlock.content, "ChargeIndicator");
       const chargeIndicator = chargeIndRaw?.toLowerCase() === "true";
-      const amount = parseFiniteNumber(extractFirstText(acBlock, "Amount"));
-      const catBlocks = extractAllBlocks(acBlock, "TaxCategory");
-      const catBlock = catBlocks[0] ?? "";
-      const catHeader = catBlock.replace(
-        /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
-        ""
-      );
+      const amount = parseFiniteNumber(extractFirstText(acBlock.content, "Amount"));
+      const catBlocks = extractAllBlocksWithLocation(acBlock.content, acBlock.contentStart, "TaxCategory");
+      const catContent = catBlocks[0]?.content ?? "";
+      const catHeader = maskElementBlocksPreservingLayout(catContent, "TaxScheme");
       const taxCategoryCode = catHeader ? extractFirstText(catHeader, "ID") : null;
-      const taxRatePercent = catBlock ? parseFiniteNumber(extractFirstText(catBlock, "Percent")) : null;
+      const taxRatePercent = catContent ? parseFiniteNumber(extractFirstText(catContent, "Percent")) : null;
       return {
         charge_indicator: chargeIndicator,
         amount,
@@ -40020,26 +40168,36 @@ function parseJpPintInvoiceXml(xmlRaw) {
       };
     }
   );
-  const buyerRefBlocks = extractAllBlocks(cleaned, "BuyerReference");
-  const ibt010Val = buyerRefBlocks.length > 0 ? decodeXmlEntities(buyerRefBlocks[0].trim()) : null;
-  const projectRefBlocks = extractAllBlocks(cleaned, "ProjectReference");
-  const ibt011Val = projectRefBlocks.length > 0 ? extractFirstText(projectRefBlocks[0], "ID") : null;
-  const lineBlocks = extractAllBlocks(cleaned, "InvoiceLine");
+  const buyerRefBlocks = extractAllBlocksWithLocation(masked, 0, "BuyerReference");
+  const ibt010Val = buyerRefBlocks.length > 0 ? decodeXmlEntities(trimXmlWhitespace(buyerRefBlocks[0].content)) : null;
+  const ibt010AllLocations = buyerRefBlocks.map(
+    (b) => spanToLocation(lineStarts, b.tagStart, b.tagEnd)
+  );
+  const projectRefBlocks = extractAllBlocksWithLocation(masked, 0, "ProjectReference");
+  const ibt011Val = projectRefBlocks.length > 0 ? extractFirstText(projectRefBlocks[0].content, "ID") : null;
+  const ibt011AllLocations = projectRefBlocks.map((b) => {
+    const idBlock = extractAllBlocksWithLocation(b.content, b.contentStart, "ID")[0];
+    return idBlock ? spanToLocation(lineStarts, idBlock.tagStart, idBlock.tagEnd) : spanToLocation(lineStarts, b.tagStart, b.tagEnd);
+  });
+  const lineBlocks = extractAllBlocksWithLocation(masked, 0, "InvoiceLine");
+  const invoiceLineLocations = [];
   const invoiceLines = lineBlocks.map((block, idx) => {
-    const lineHeader = block.replace(
-      /<(?:[a-zA-Z_][\w.-]*:)?(Item|ClassifiedTaxCategory|TaxScheme)\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?\1\s*>/g,
-      ""
+    invoiceLineLocations.push(spanToLocation(lineStarts, block.tagStart, block.tagEnd));
+    const lineHeader = maskElementBlocksPreservingLayout(
+      block.content,
+      "Item|ClassifiedTaxCategory|TaxScheme"
     );
     const id = extractFirstText(lineHeader, "ID") ?? `line-${idx + 1}`;
-    const lineExtAmount = parseFiniteNumber(extractFirstText(block, "LineExtensionAmount"));
-    const catBlocks = extractAllBlocks(block, "ClassifiedTaxCategory");
-    const catBlock = catBlocks[0] ?? "";
-    const catHeader = catBlock.replace(
-      /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
-      ""
+    const lineExtAmount = parseFiniteNumber(extractFirstText(block.content, "LineExtensionAmount"));
+    const catBlocks = extractAllBlocksWithLocation(
+      block.content,
+      block.contentStart,
+      "ClassifiedTaxCategory"
     );
+    const catContent = catBlocks[0]?.content ?? "";
+    const catHeader = maskElementBlocksPreservingLayout(catContent, "TaxScheme");
     const taxCategoryCode = catHeader ? extractFirstText(catHeader, "ID") : null;
-    const taxRatePercent = catBlock ? parseFiniteNumber(extractFirstText(catBlock, "Percent")) : null;
+    const taxRatePercent = catContent ? parseFiniteNumber(extractFirstText(catContent, "Percent")) : null;
     return {
       id,
       line_extension_amount: lineExtAmount,
@@ -40047,23 +40205,38 @@ function parseJpPintInvoiceXml(xmlRaw) {
       tax_rate_percent: taxRatePercent
     };
   });
-  const taxTotalBlocks = extractAllBlocks(cleaned, "TaxTotal");
+  const taxTotalBlocks = extractAllBlocksWithLocation(masked, 0, "TaxTotal");
+  const taxTotals = [];
   const taxSubtotals = [];
+  const taxSubtotalLocations = [];
   for (const totalBlock of taxTotalBlocks) {
-    const subtotalBlocks = extractAllBlocks(totalBlock, "TaxSubtotal");
+    const subtotalBlocks = extractAllBlocksWithLocation(
+      totalBlock.content,
+      totalBlock.contentStart,
+      "TaxSubtotal"
+    );
+    const totalHeader = maskElementBlocksPreservingLayout(totalBlock.content, "TaxSubtotal");
+    taxTotals.push({
+      tax_amount: parseFiniteNumber(extractFirstText(totalHeader, "TaxAmount")),
+      currency_id: extractFirstAttr(totalHeader, "TaxAmount", "currencyID"),
+      subtotal_count: subtotalBlocks.length,
+      location: spanToLocation(lineStarts, totalBlock.tagStart, totalBlock.tagEnd)
+    });
     for (const subBlock of subtotalBlocks) {
-      const catBlocks = extractAllBlocks(subBlock, "TaxCategory");
-      const catBlock = catBlocks[0] ?? "";
-      const catHeader = catBlock.replace(
-        /<(?:[a-zA-Z_][\w.-]*:)?TaxScheme\b[^>]*>[\s\S]*?<\/(?:[a-zA-Z_][\w.-]*:)?TaxScheme\s*>/g,
-        ""
+      taxSubtotalLocations.push(spanToLocation(lineStarts, subBlock.tagStart, subBlock.tagEnd));
+      const catBlocks = extractAllBlocksWithLocation(
+        subBlock.content,
+        subBlock.contentStart,
+        "TaxCategory"
       );
+      const catContent = catBlocks[0]?.content ?? "";
+      const catHeader = maskElementBlocksPreservingLayout(catContent, "TaxScheme");
       taxSubtotals.push({
-        taxable_amount: parseFiniteNumber(extractFirstText(subBlock, "TaxableAmount")),
-        tax_amount: parseFiniteNumber(extractFirstText(subBlock, "TaxAmount")),
-        currency_id: extractFirstAttr(subBlock, "TaxAmount", "currencyID"),
+        taxable_amount: parseFiniteNumber(extractFirstText(subBlock.content, "TaxableAmount")),
+        tax_amount: parseFiniteNumber(extractFirstText(subBlock.content, "TaxAmount")),
+        currency_id: extractFirstAttr(subBlock.content, "TaxAmount", "currencyID"),
         tax_category_code: catHeader ? extractFirstText(catHeader, "ID") : null,
-        tax_rate_percent: catBlock ? parseFiniteNumber(extractFirstText(catBlock, "Percent")) : null
+        tax_rate_percent: catContent ? parseFiniteNumber(extractFirstText(catContent, "Percent")) : null
       });
     }
   }
@@ -40071,6 +40244,7 @@ function parseJpPintInvoiceXml(xmlRaw) {
     ok: true,
     data: {
       customization_id: customizationId,
+      default_namespace: defaultNamespace,
       detected_spec_version: detectedSpecVersion,
       recognized_pint_jp_profile: isRecognizedPintJpProfile(customizationId, detectedSpecVersion),
       document_currency_code: documentCurrencyCode,
@@ -40082,11 +40256,22 @@ function parseJpPintInvoiceXml(xmlRaw) {
       ibt_011_count: projectRefBlocks.length,
       invoice_lines: invoiceLines,
       document_allowance_charges: documentAllowanceCharges,
-      tax_subtotals: taxSubtotals
+      tax_totals: taxTotals,
+      tax_subtotals: taxSubtotals,
+      locations: {
+        ...customizationExtracted.location ? { customization_id: customizationExtracted.location } : {},
+        ...ibt010AllLocations[0] ? { ibt_010_buyer_reference: ibt010AllLocations[0] } : {},
+        ...ibt010AllLocations.length > 0 ? { ibt_010_all: ibt010AllLocations } : {},
+        ...ibt011AllLocations[0] ? { ibt_011_project_reference: ibt011AllLocations[0] } : {},
+        ...ibt011AllLocations.length > 0 ? { ibt_011_all: ibt011AllLocations } : {},
+        invoice_lines: invoiceLineLocations,
+        tax_subtotals: taxSubtotalLocations
+      }
     }
   };
 }
 function verifyJpPintInvoiceXml(xmlRaw, options) {
+  const inputSha256 = computeSha256(xmlRaw);
   const parsed = parseJpPintInvoiceXml(xmlRaw);
   if (!parsed.ok) {
     const emptyCounts = {
@@ -40100,6 +40285,7 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
       profile: "jp-invoice",
       input_format: "jp_pint_ubl_xml",
       rule_set_version: RULE_SET_VERSION,
+      input_sha256: inputSha256,
       overall_status: "ERROR",
       exit_code: 3,
       counts: emptyCounts,
@@ -40107,6 +40293,7 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
       results: [],
       error_code: parsed.error_code,
       error_message: parsed.message,
+      error_location: parsed.location,
       llm_calls: 0
     };
   }
@@ -40114,37 +40301,75 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
   const dataAsOf = options.data_as_of ?? data.issue_date ?? "2026-12-24";
   const specVersion = options.spec_version ?? (data.detected_spec_version !== "unknown" ? data.detected_spec_version : "1.1.3");
   const results = [];
-  results.push(
-    evaluateInvoiceDestination({
-      case_id: "xml-inv01",
-      label: `JP PINT XML (spec=${specVersion})`,
-      buyer_designated_destination: options.buyer_designated_destination,
-      expected_fulfillment_number: options.buyer_designated_destination === "GEPS" ? options.expected_id ?? null : null,
-      expected_gecs_invoice_id: options.buyer_designated_destination === "GECS" ? options.expected_id ?? null : null,
-      observed: {
-        ibt_010_buyer_reference: data.ibt_010_buyer_reference,
-        ibt_011_project_reference: data.ibt_011_project_reference,
-        ibt_010_count: data.ibt_010_count,
-        ibt_011_count: data.ibt_011_count
-      },
-      data_as_of: dataAsOf
-    })
-  );
-  for (const line of data.invoice_lines) {
+  const inv01Base = evaluateInvoiceDestination({
+    case_id: "xml-inv01",
+    label: `JP PINT XML (spec=${specVersion})`,
+    buyer_designated_destination: options.buyer_designated_destination,
+    expected_fulfillment_number: options.buyer_designated_destination === "GEPS" ? options.expected_id ?? null : null,
+    expected_gecs_invoice_id: options.buyer_designated_destination === "GECS" ? options.expected_id ?? null : null,
+    observed: {
+      ibt_010_buyer_reference: data.ibt_010_buyer_reference,
+      ibt_011_project_reference: data.ibt_011_project_reference,
+      ibt_010_count: data.ibt_010_count,
+      ibt_011_count: data.ibt_011_count
+    },
+    data_as_of: dataAsOf
+  });
+  const ibt010Loc = data.ibt_010_count > 1 ? data.locations.ibt_010_all?.[1] ?? data.locations.ibt_010_buyer_reference : data.locations.ibt_010_buyer_reference;
+  const ibt011Loc = data.ibt_011_count > 1 ? data.locations.ibt_011_all?.[1] ?? data.locations.ibt_011_project_reference : data.locations.ibt_011_project_reference;
+  const has010Diff = inv01Base.diffs.some((d2) => d2.field === "IBT-010");
+  const has011Diff = inv01Base.diffs.some((d2) => d2.field === "IBT-011");
+  const inv01Location = has010Diff ? ibt010Loc ?? data.locations.customization_id : has011Diff ? ibt011Loc ?? ibt010Loc ?? data.locations.customization_id : ibt010Loc ?? ibt011Loc ?? data.locations.customization_id;
+  const expected010 = options.buyer_designated_destination === "GEPS" ? "GEPS" : options.buyer_designated_destination === "GECS" ? "GECS" : null;
+  const expected011 = options.buyer_designated_destination === "GEPS" || options.buyer_designated_destination === "GECS" ? options.expected_id ?? null : null;
+  let inv01Reason = inv01Base.reason;
+  let inv01Diffs = inv01Base.diffs;
+  if (inv01Base.status === "FAIL" || inv01Base.status === "REVIEW") {
+    const diag010 = has010Diff ? diagnoseReferenceValue("IBT-010", data.ibt_010_buyer_reference, expected010, ibt010Loc) : null;
+    const diag011 = has011Diff ? diagnoseReferenceValue("IBT-011", data.ibt_011_project_reference, expected011, ibt011Loc) : null;
+    const extras = [diag010, diag011].filter((s) => s !== null);
+    if (extras.length > 0) {
+      inv01Diffs = inv01Base.diffs.map((d2) => {
+        if (d2.field === "IBT-010" && diag010) {
+          return { ...d2, reason: `${d2.reason}\uFF08${diag010}\uFF09` };
+        }
+        if (d2.field === "IBT-011" && diag011) {
+          return { ...d2, reason: `${d2.reason}\uFF08${diag011}\uFF09` };
+        }
+        return d2;
+      });
+      inv01Reason = `${inv01Base.reason} / ${extras.join(" ")}`;
+    } else if (inv01Location) {
+      inv01Reason = `${inv01Base.reason}${formatLocationSuffix(inv01Location)}`;
+    }
+  }
+  results.push({
+    ...inv01Base,
+    reason: inv01Reason,
+    diffs: inv01Diffs,
+    ...inv01Location ? { location: inv01Location } : {}
+  });
+  for (let lineIdx = 0; lineIdx < data.invoice_lines.length; lineIdx++) {
+    const line = data.invoice_lines[lineIdx];
     if (!line.tax_category_code) continue;
-    results.push(
-      evaluatePintLineTaxRule({
-        case_id: `xml-line-${line.id}`,
-        label: `\u660E\u7D30 ${line.id} (spec=${specVersion})`,
-        spec_version: specVersion,
-        tax_category_code: line.tax_category_code,
-        tax_rate_percent: line.tax_rate_percent,
-        data_as_of: dataAsOf
-      })
-    );
+    const lineLoc = data.locations.invoice_lines[lineIdx];
+    const lineRes = evaluatePintLineTaxRule({
+      case_id: `xml-line-${line.id}`,
+      label: `\u660E\u7D30 ${line.id} (spec=${specVersion})`,
+      spec_version: specVersion,
+      tax_category_code: line.tax_category_code,
+      tax_rate_percent: line.tax_rate_percent,
+      data_as_of: dataAsOf
+    });
+    results.push({
+      ...lineRes,
+      reason: lineLoc && (lineRes.status === "FAIL" || lineRes.status === "REVIEW") ? `${lineRes.reason}${formatLocationSuffix(lineLoc)}` : lineRes.reason,
+      ...lineLoc ? { location: lineLoc } : {}
+    });
   }
   if (options.rounding_mode !== void 0 && (data.document_currency_code === null || data.document_currency_code === "JPY") && (data.tax_currency_code === null || data.tax_currency_code === "JPY")) {
-    for (const sub of data.tax_subtotals) {
+    for (let subIdx = 0; subIdx < data.tax_subtotals.length; subIdx++) {
+      const sub = data.tax_subtotals[subIdx];
       if (sub.tax_rate_percent !== 10 && sub.tax_rate_percent !== 8) continue;
       if (sub.tax_amount === null) continue;
       if (sub.currency_id !== null && sub.currency_id !== "JPY") continue;
@@ -40157,17 +40382,21 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
       if (matchingLines.some((v2) => v2 < 0) || sub.tax_amount < 0 || netTaxableBase < 0) {
         continue;
       }
-      results.push(
-        evaluateInvoiceTaxRounding({
-          case_id: `xml-rounding-${sub.tax_rate_percent}`,
-          label: `\u7A0E\u7387 ${sub.tax_rate_percent}% \u7AEF\u6570\u51E6\u7406`,
-          tax_rate_percent: sub.tax_rate_percent,
-          configured_rounding_mode: options.rounding_mode,
-          line_amounts_excl_tax: rateAllowanceDelta === 0 ? matchingLines : [netTaxableBase],
-          observed_tax_amount_yen: sub.tax_amount,
-          data_as_of: dataAsOf
-        })
-      );
+      const subLoc = data.locations.tax_subtotals[subIdx];
+      const roundingRes = evaluateInvoiceTaxRounding({
+        case_id: `xml-rounding-${sub.tax_rate_percent}`,
+        label: `\u7A0E\u7387 ${sub.tax_rate_percent}% \u7AEF\u6570\u51E6\u7406`,
+        tax_rate_percent: sub.tax_rate_percent,
+        configured_rounding_mode: options.rounding_mode,
+        line_amounts_excl_tax: rateAllowanceDelta === 0 ? matchingLines : [netTaxableBase],
+        observed_tax_amount_yen: sub.tax_amount,
+        data_as_of: dataAsOf
+      });
+      results.push({
+        ...roundingRes,
+        reason: subLoc && (roundingRes.status === "FAIL" || roundingRes.status === "REVIEW") ? `${roundingRes.reason}${formatLocationSuffix(subLoc)}` : roundingRes.reason,
+        ...subLoc ? { location: subLoc } : {}
+      });
     }
   }
   const counts = countResults(results.map((r2) => r2.status));
@@ -40186,6 +40415,7 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
     profile: "jp-invoice",
     input_format: "jp_pint_ubl_xml",
     rule_set_version: RULE_SET_VERSION,
+    input_sha256: inputSha256,
     overall_status: status,
     exit_code: exitCode,
     counts,
@@ -40394,7 +40624,7 @@ function runSyntheticVerification(caseIds, compareWithCaseId, options = {}) {
   const completedAt = options.clock ? options.clock() : /* @__PURE__ */ new Date();
   const report = {
     run_id: runId,
-    engine_version: ENGINE_VERSION,
+    engine_version: TAKUMI_VERSION,
     rule_set_version: RULE_SET_VERSION,
     target_commit_sha: targetSha,
     expected_commit_sha: expectedSha,
@@ -40493,7 +40723,7 @@ function runInlineXmlVerification(input2, options = {}) {
   const completedAt = options.clock ? options.clock() : /* @__PURE__ */ new Date();
   const report = {
     run_id: runId,
-    engine_version: ENGINE_VERSION,
+    engine_version: TAKUMI_VERSION,
     rule_set_version: RULE_SET_VERSION,
     target_commit_sha: "inline-xml",
     expected_commit_sha: "inline-xml",
@@ -40558,7 +40788,7 @@ function formatReportAsText(report) {
 }
 
 // server/index.ts
-var PLUGIN_VERSION = "0.5.1";
+var PLUGIN_VERSION = "0.5.2";
 var UI_RESOURCE_URI = "ui://takumi-loop/result.html";
 function resolveUiHtmlPath() {
   const here = dirname(fileURLToPath(import.meta.url));

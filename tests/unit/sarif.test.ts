@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -270,5 +271,65 @@ describe('SARIF 2.1.0 formatter', () => {
     const withoutUri = formatIssuerReportAsSarif({ ...report, overall_status: 'FAIL', exit_code: 1 });
     expect(withoutUri.runs[0]?.invocations[0]).toEqual({ executionSuccessful: true, exitCode: 1 });
     expect(withoutUri.runs[0]?.results[0]?.locations).toBeUndefined();
+  });
+
+  it('outputs semanticVersion 0.5.2 across all 4 formatters, input_sha256, and SARIF physicalLocation.region', () => {
+    const syntheticReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
+    expect(syntheticReport.engine_version).toBe('0.5.2');
+    const syntheticSarif = formatVerificationReportAsSarif(syntheticReport);
+    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+
+    const failXml = readFileSync(join(XML_DIR, 'gecs-with-geps-fail.xml'), 'utf8');
+    const failReport = verifyJpPintInvoiceXml(failXml, {
+      buyer_designated_destination: 'GECS',
+      expected_id: '123456789',
+    });
+    const xmlSarif = formatXmlReportAsSarif(failReport, 'examples/jp-invoice/xml/gecs-with-geps-fail.xml');
+    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(xmlSarif.runs[0]?.properties['input_sha256']).toBe(
+      createHash('sha256').update(failXml, 'utf8').digest('hex'),
+    );
+    expect(xmlSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region).toMatchObject({
+      startLine: 8,
+      startColumn: 3,
+    });
+
+    const xxeXml = readFileSync(join(XML_DIR, 'xxe-doctype-error.xml'), 'utf8');
+    const xxeReport = verifyJpPintInvoiceXml(xxeXml, {
+      buyer_designated_destination: 'GEPS',
+    });
+    const xxeSarif = formatXmlReportAsSarif(xxeReport, 'examples/jp-invoice/xml/xxe-doctype-error.xml');
+    expect(xxeSarif.runs[0]?.properties['input_sha256']).toBe(
+      createHash('sha256').update(xxeXml, 'utf8').digest('hex'),
+    );
+    expect(xxeSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region?.startLine).toBeGreaterThanOrEqual(2);
+
+    const batchSarif = formatBatchXmlReportAsSarif({
+      profile: 'jp-invoice',
+      input_format: 'jp_pint_ubl_xml_batch',
+      batch_dir: 'examples/jp-invoice/xml',
+      rule_set_version: '1.3.0',
+      file_count: 1,
+      overall_status: 'FAIL',
+      exit_code: 1,
+      counts: { pass: 0, fail: 1, review: 0, error: 0, not_applicable: 0 },
+      files: [{ file: 'examples/jp-invoice/xml/gecs-with-geps-fail.xml', report: failReport }],
+      llm_calls: 0,
+    });
+    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
+    expect(batchSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region).toMatchObject({
+      startLine: 8,
+      startColumn: 3,
+    });
+
+    const issuerSarif = formatIssuerReportAsSarif({
+      profile: 'jp-issuer',
+      overall_status: 'PASS',
+      exit_code: 0,
+      counts: { pass: 0, fail: 0, review: 0, error: 0, not_applicable: 0 },
+      results: [],
+      llm_calls: 0,
+    });
+    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.5.2');
   });
 });
