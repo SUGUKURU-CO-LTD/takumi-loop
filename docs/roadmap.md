@@ -32,12 +32,17 @@
   - ワークスペース・スコープ制限フック（`scripts/hook-scope.mjs`）、インライン XML 検証ツール **`takumi_verify_xml`**（計5ツール）
   - ゼロビルド単一ファイル MCP バンドル（`bundle/server.mjs` + `bundle/ui/result.html`）＋macOS `realpathSync` 起動修正（**12ファイル・110テスト**）
   - 128×128 ロゴ・日英 `plugin.json`・`PRIVACY.md`・`SECURITY.md`・`docs/marketplace-submission.md`・英語審査ウォークスルー（公開切替・フォーム送信のみ人間決裁待ち）
+- **`v0.5.2` 品質・サプライチェーン・マルチホスト強化（PR #25〜#28 ＆ 本強化）**:
+  - `.github/workflows/ci.yml` での `takumi-verify` Composite Action ドッグフーディング（advisory + SARIF、PR #25 / `DRP-333`）
+  - Cursor `3.34.8` Windows x64 GUI 実機 MCP 接続確認（`takumi_verify_case` FAIL + `takumi_compare_results` FAIL → PASS、PR #26 / `DRP-332`）
+  - `.cursor-plugin/plugin.json` + `.cursor-plugin/mcp.json` 追加（PR #27 / `DRP-336`）および `package.json` `"files"` 同梱漏れ修正、`assets/logo.svg` Hex-Seal ロゴ刷新（PR #28）
+  - ゼロ依存 **CycloneDX 1.5** SBOM 生成・検証（`scripts/generate-sbom.mjs`）、2回連続ビルドSHA-256再現検証（`scripts/verify-reproducible-bundle.mjs`）、ゼロ外部通信・`npm pack` 契約テスト（`tests/contract/enterprise-security.test.ts`）、情シス・法務審査向け FAQ（[enterprise-security-faq.md](./enterprise-security-faq.md)）
+  - 並列強化: SARIF `0.5.2` 版整合・行/列 `region`・入力 XML `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
-2. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI は合格済。macOS native `agy` GUI および Claude Code / Codex / Cursor（ローカル `3.34.8` 検出済）実機UIでの接続確認（[multi-host-integration.md](./multi-host-integration.md)）。
+2. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI および Cursor `3.34.8` Windows GUI（PR #26 / `DRP-332`）は合格済。macOS native `agy` GUI および Claude Code / Codex 実機UIでの接続確認は `UNVERIFIED`（[multi-host-integration.md](./multi-host-integration.md)）。
 3. **S9 レビュー・S10 壁承認判断**: [demo-draft.md](./demo-draft.md) の別担当照合・代表決裁後にのみ社外打診を実施。
-4. **`.github/workflows/ci.yml` での Action ドッグフーディング追記（任意）**: 導入済み `PreToolUse` フックが `.github/workflows/` を保護しているため、別人間適用 CI PR で実施。
 
 ## 見送り項目（初期範囲外）
 Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace申請、課金機能。
