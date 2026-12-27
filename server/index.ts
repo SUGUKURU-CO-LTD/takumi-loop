@@ -26,7 +26,7 @@ import {
   runSyntheticVerification,
 } from '../core/engine/index.js';
 
-export const PLUGIN_VERSION = '0.5.1';
+export const PLUGIN_VERSION = '0.5.2';
 export const UI_RESOURCE_URI = 'ui://takumi-loop/result.html';
 
 function resolveUiHtmlPath(): string {

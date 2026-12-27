@@ -1,6 +1,6 @@
 {
   "name": "@sugukuru/takumi-loop",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Takumi Loop (匠) — Antigravity native plugin & host-independent deterministic verification engine for Japanese statutory, public specification, and business logic rules.",
   "license": "Apache-2.0",
   "author": {
@@ -14,6 +14,7 @@
     "plugin.json",
     "mcp_config.json",
     "hooks.json",
+    ".cursor-plugin",
     "assets",
     "rules",
     "agents",
@@ -59,6 +60,8 @@
     "benchmark": "tsx evaluator/run-benchmark.ts",
     "benchmark:effort": "tsx evaluator/run-effort-comparison.ts",
     "check:sources": "node scripts/check-sources.mjs",
+    "sbom": "node scripts/generate-sbom.mjs",
+    "verify:reproducible": "node scripts/verify-reproducible-bundle.mjs",
     "demo:s9": "node scripts/run-s9-demo.mjs",
     "trial:calc": "node scripts/calc-time-trial.mjs",
     "verify:all": "pnpm typecheck && pnpm lint && pnpm build && pnpm test && pnpm benchmark && pnpm mutate:domain",
