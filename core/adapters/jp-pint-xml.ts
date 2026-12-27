@@ -10,7 +10,7 @@
  * - Strictly isolated from unseen benchmark suites.
  */
 import { createHash } from 'node:crypto';
-import { RULE_SET_VERSION } from '../rules/index.js';
+import { requireRuleById, RULE_SET_VERSION, toRuleCitation } from '../rules/index.js';
 import { countResults, resolveOverallStatus } from '../engine/status.js';
 import type { ResultCounts, VerificationStatus } from '../schemas/index.js';
 import {
@@ -21,6 +21,12 @@ import {
   type JpPintSpecVersion,
   type ProcurementDestination,
 } from './jp-invoice.js';
+import {
+  evaluateSupplierTNumberFromXml,
+  extractSupplierTNumberFromXml,
+  type IssuerEntityType,
+} from './jp-t-number.js';
+import { verifyJpPintSchematronConformance } from './jp-pint-schematron.js';
 
 export const MAX_JP_PINT_XML_BYTES = 1024 * 1024;
 
@@ -37,6 +43,7 @@ export interface ParsedJpPintXmlLocations {
   ibt_010_all?: XmlSourceLocation[];
   ibt_011_project_reference?: XmlSourceLocation;
   ibt_011_all?: XmlSourceLocation[];
+  ibt_031_supplier_tax_id?: XmlSourceLocation;
   invoice_lines: XmlSourceLocation[];
   tax_subtotals: XmlSourceLocation[];
 }
@@ -115,6 +122,12 @@ export interface JpPintXmlVerifyOptions {
   rounding_mode?: 'round_half_up' | 'floor' | 'ceil' | 'unspecified';
   /** Data reference date (defaults to XML IssueDate or '2026-12-24'). */
   data_as_of?: string;
+  /** Independent caller-supplied issuer entity type for IBT-031 Mod-9 checking. */
+  issuer_entity_type?: IssuerEntityType;
+  /** Explicitly enable/disable IBT-031 (JP-INV-05-T-NUMBER) validation. Defaults to auto-on when supplier PartyTaxScheme/CompanyID is present or issuer_entity_type is given. */
+  check_t_number?: boolean;
+  /** When true, also run OpenPeppol JP PINT Schematron conformance rules (aligned-ibr-* / ibr-co-*). */
+  schematron?: boolean;
 }
 
 export interface JpPintXmlEvaluationResult extends AdapterEvaluationResult {
@@ -575,6 +588,38 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
       : spanToLocation(lineStarts, b.tagStart, b.tagEnd);
   });
 
+  // Locate supplier IBT-031 (<AccountingSupplierParty> -> <PartyTaxScheme> -> <CompanyID>)
+  let ibt031Location: XmlSourceLocation | undefined;
+  let ibt031FirstFallback: XmlSourceLocation | undefined;
+  const supplierBlocks = extractAllBlocksWithLocation(masked, 0, 'AccountingSupplierParty');
+  for (const supBlock of supplierBlocks) {
+    const ptsBlocks = extractAllBlocksWithLocation(
+      supBlock.content,
+      supBlock.contentStart,
+      'PartyTaxScheme',
+    );
+    for (const ptsBlock of ptsBlocks) {
+      const cidBlock = extractAllBlocksWithLocation(
+        ptsBlock.content,
+        ptsBlock.contentStart,
+        'CompanyID',
+      )[0];
+      if (!cidBlock) continue;
+      const cidLoc = spanToLocation(lineStarts, cidBlock.tagStart, cidBlock.tagEnd);
+      if (!ibt031FirstFallback) ibt031FirstFallback = cidLoc;
+      const taxSchemeInner = extractAllBlocksWithLocation(
+        ptsBlock.content,
+        ptsBlock.contentStart,
+        'TaxScheme',
+      )[0];
+      const schemeId = taxSchemeInner ? extractFirstText(taxSchemeInner.content, 'ID')?.trim() : null;
+      if (schemeId?.toUpperCase() === 'VAT' && !ibt031Location) {
+        ibt031Location = cidLoc;
+      }
+    }
+  }
+  ibt031Location = ibt031Location ?? ibt031FirstFallback;
+
   const lineBlocks = extractAllBlocksWithLocation(masked, 0, 'InvoiceLine');
   const invoiceLineLocations: XmlSourceLocation[] = [];
   const invoiceLines: ParsedJpPintInvoiceLine[] = lineBlocks.map((block, idx) => {
@@ -668,6 +713,7 @@ export function parseJpPintInvoiceXml(xmlRaw: string): JpPintXmlParseResult {
         ...(ibt010AllLocations.length > 0 ? { ibt_010_all: ibt010AllLocations } : {}),
         ...(ibt011AllLocations[0] ? { ibt_011_project_reference: ibt011AllLocations[0] } : {}),
         ...(ibt011AllLocations.length > 0 ? { ibt_011_all: ibt011AllLocations } : {}),
+        ...(ibt031Location ? { ibt_031_supplier_tax_id: ibt031Location } : {}),
         invoice_lines: invoiceLineLocations,
         tax_subtotals: taxSubtotalLocations,
       },
@@ -872,6 +918,99 @@ export function verifyJpPintInvoiceXml(
             : roundingRes.reason,
         ...(subLoc ? { location: subLoc } : {}),
       });
+    }
+  }
+
+  // 4. JP-INV-05-T-NUMBER (IBT-031): auto-run when supplier PartyTaxScheme/CompanyID is present,
+  // or when caller explicitly sets check_t_number: true / issuer_entity_type.
+  // Minimal snippets omitting AccountingSupplierParty remain backward-compatible under default options.
+  if (options.check_t_number !== false) {
+    const extractedT = extractSupplierTNumberFromXml(xmlRaw);
+    const shouldEvaluateTNumber =
+      options.check_t_number === true ||
+      options.issuer_entity_type !== undefined ||
+      !extractedT.ok ||
+      extractedT.data.found;
+    if (shouldEvaluateTNumber) {
+      const tRes = evaluateSupplierTNumberFromXml(xmlRaw, {
+        ...(options.issuer_entity_type !== undefined
+          ? { issuer_entity_type: options.issuer_entity_type }
+          : {}),
+      });
+      const tLoc = data.locations.ibt_031_supplier_tax_id;
+      const shouldAppendLoc =
+        tLoc !== undefined &&
+        (tRes.status === 'FAIL' || tRes.status === 'REVIEW') &&
+        !tRes.reason.includes('[行 ');
+      results.push({
+        ...tRes,
+        reason: shouldAppendLoc ? `${tRes.reason}${formatLocationSuffix(tLoc)}` : tRes.reason,
+        ...(tLoc ? { location: tLoc } : {}),
+      });
+    }
+  }
+
+  // 5. Optional OpenPeppol JP PINT Schematron conformance check (aligned-ibr-* / ibr-co-*).
+  if (options.schematron === true) {
+    const sch = verifyJpPintSchematronConformance(xmlRaw, { spec_version: specVersion });
+    const pintRule = requireRuleById('JP-INV-01-PINT');
+    const pintCitation = toRuleCitation(pintRule);
+    if (sch.overall_status === 'ERROR') {
+      const errCode = sch.error_code ?? 'XML_ERROR';
+      const errMsg = sch.error_message ?? 'Schematron XML解析エラー';
+      results.push({
+        status: 'ERROR',
+        rule_id: pintRule.rule_id,
+        expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron 解析可能な UBL 2.1 Invoice XML`,
+        actual_summary: errCode,
+        reason: errMsg,
+        diffs: [
+          {
+            field: errCode,
+            label: 'JP PINT Schematron 解析',
+            expected: '妥当な UBL 2.1 Invoice XML',
+            actual: errCode,
+            reason: errMsg,
+            severity: 'critical',
+          },
+        ],
+        citation: pintCitation,
+        unverified_scope: sch.unverified_scope,
+      });
+    } else if (sch.overall_status === 'PASS') {
+      results.push({
+        status: 'PASS',
+        rule_id: pintRule.rule_id,
+        expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron 整合性（${sch.checked_rule_count}規則）`,
+        actual_summary: `違反 0件（${sch.checked_rule_count}規則検査済）`,
+        reason: `OpenPeppol JP PINT ${sch.spec_version} Schematron 主要整合性（${sch.checked_rule_count}規則：aligned-ibr-*・ibr-co-* 金額バランス等）に適合しています。`,
+        diffs: [],
+        citation: pintCitation,
+        unverified_scope: sch.unverified_scope,
+      });
+    } else {
+      for (const v of sch.violations) {
+        results.push({
+          status: 'FAIL',
+          rule_id: pintRule.rule_id,
+          expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron 規則 [${v.rule_id}] 適合`,
+          actual_summary: `Schematron 違反 [${v.rule_id}]`,
+          reason: `[${v.rule_id}] ${v.message}${v.location ? formatLocationSuffix(v.location) : ''}`,
+          diffs: [
+            {
+              field: v.rule_id,
+              label: `JP PINT Schematron (${v.rule_id})`,
+              expected: '適合（fatal違反なし）',
+              actual: v.message,
+              reason: v.message,
+              severity: 'critical',
+            },
+          ],
+          citation: pintCitation,
+          unverified_scope: sch.unverified_scope,
+          ...(v.location ? { location: v.location } : {}),
+        });
+      }
     }
   }
 

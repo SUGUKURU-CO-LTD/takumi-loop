@@ -41,9 +41,11 @@ pnpm trial:calc --template # U4 人間実作業時間計測の入力テンプレ
 pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate:domain 一括検証
 npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 
-# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch 対応・OpenPeppol公式9/9互換・Schematron公式18/18互換・合成17種）
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch / IBT-031 T番号 / --schematron 対応・OpenPeppol公式9/9互換・Schematron公式18/18互換・合成17種）
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
 node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
+node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/t-number-corp-checksum-fail.xml --destination PRIVATE_COMPANY --issuer-type corporation --format json
+node dist/core/cli.js verify --profile jp-pint-schematron --input examples/jp-invoice/xml/peppol-schematron-full-valid.xml --format sarif
 
 # 他ホスト・GitHub Actions 雛形生成（既存ファイル無断上書き禁止）
 node dist/core/cli.js init --host cursor --dry-run
@@ -84,7 +86,7 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
-- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.6.0`・構成図・実証結果・残作業）**
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.6.1`・構成図・実証結果・残作業）**
 - [docs/marketplace-submission.md](./docs/marketplace-submission.md) — **Google Marketplace 申請キット（英語審査手順・申告文）**
 - [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md) — **品質強化・UX改善・2段階マーケットプレイス展開提案（Antigravity → GCP）**
 - [PRIVACY.md](./PRIVACY.md) / [SECURITY.md](./SECURITY.md) — プライバシーポリシー・免責事項・セキュリティ方針

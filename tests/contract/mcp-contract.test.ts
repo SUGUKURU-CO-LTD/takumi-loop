@@ -26,7 +26,7 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
   it('exposes the 5 required tools and binds inline UI resource URI', async () => {
     await withMcpClient(async (client) => {
       const list = await client.listTools();
-      expect(client.getServerVersion()?.version).toBe('0.6.0');
+      expect(client.getServerVersion()?.version).toBe('0.6.1');
       const names = list.tools.map((t) => t.name).sort();
       expect(names).toEqual([
         'takumi_compare_results',
@@ -72,7 +72,7 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       expect(html).toContain('ui/update-model-context');
       expect(html).toContain("msg.method === 'ping'");
       expect(html).toContain('takumi_verify_xml');
-      expect(html).toContain("version: '0.6.0'");
+      expect(html).toContain("version: '0.6.1'");
       expect(html).not.toContain('clientCapabilities');
       expect(html).not.toMatch(/<script[^>]+src=/i);
     });
@@ -285,6 +285,70 @@ describe('MCP Server & MCP Apps contract (real stdio transport)', () => {
       expect(acRes.isError).toBeFalsy();
       expect((acRes.structuredContent as { overall_status: string }).overall_status).toBe('PASS');
       expect((acRes.structuredContent as { exit_code: number }).exit_code).toBe(0);
+
+      // v0.6.1: JP-INV-05-T-NUMBER wiring through takumi_verify_xml
+      const tCorpFail = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('t-number-corp-checksum-fail.xml'),
+          buyer_designated_destination: 'PRIVATE_COMPANY',
+          issuer_entity_type: 'corporation',
+        },
+      });
+      expect(tCorpFail.isError).toBeFalsy();
+      const tCorpFailObj = tCorpFail.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        results: Array<{ rule_id: string; status: string }>;
+      };
+      expect(tCorpFailObj.overall_status).toBe('FAIL');
+      expect(tCorpFailObj.exit_code).toBe(1);
+      expect(
+        tCorpFailObj.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'FAIL'),
+      ).toBe(true);
+
+      const tReview = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('t-number-non-mod9-unspecified-review.xml'),
+          buyer_designated_destination: 'PRIVATE_COMPANY',
+        },
+      });
+      expect(tReview.isError).toBeFalsy();
+      const tReviewObj = tReview.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        results: Array<{ rule_id: string; status: string }>;
+      };
+      expect(tReviewObj.overall_status).toBe('REVIEW');
+      expect(tReviewObj.exit_code).toBe(2);
+      expect(
+        tReviewObj.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'REVIEW'),
+      ).toBe(true);
+
+      // v0.6.1: optional OpenPeppol JP PINT Schematron wiring through takumi_verify_xml
+      const schPass = await client.callTool({
+        name: 'takumi_verify_xml',
+        arguments: {
+          xml: loadXml('peppol-schematron-full-valid.xml'),
+          buyer_designated_destination: 'PRIVATE_COMPANY',
+          schematron: true,
+        },
+      });
+      expect(schPass.isError).toBeFalsy();
+      const schPassObj = schPass.structuredContent as {
+        overall_status: string;
+        exit_code: number;
+        results: Array<{ rule_id: string; status: string }>;
+      };
+      expect(schPassObj.overall_status).toBe('PASS');
+      expect(schPassObj.exit_code).toBe(0);
+      expect(
+        schPassObj.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'PASS'),
+      ).toBe(true);
+      expect(
+        schPassObj.results.some((r) => r.rule_id === 'JP-INV-01-PINT' && r.status === 'PASS'),
+      ).toBe(true);
     });
   });
 });

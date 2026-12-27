@@ -6,13 +6,17 @@ import {
   SARIF_SCHEMA_URL,
   formatBatchXmlReportAsSarif,
   formatIssuerReportAsSarif,
+  formatSchematronReportAsSarif,
   formatVerificationReportAsSarif,
   formatXmlReportAsSarif,
   runSyntheticVerification,
   type IssuerVerificationReport,
   type JpPintXmlBatchReport,
 } from '../../core/engine/index.js';
-import { verifyJpPintInvoiceXml } from '../../core/adapters/jp-pint-xml.js';
+import {
+  verifyJpPintInvoiceXml,
+  verifyJpPintSchematronConformance,
+} from '../../core/adapters/jp-pint-xml.js';
 import { requireRuleById, toRuleCitation } from '../../core/rules/index.js';
 
 const XML_DIR = join(process.cwd(), 'examples', 'jp-invoice', 'xml');
@@ -273,11 +277,11 @@ describe('SARIF 2.1.0 formatter', () => {
     expect(withoutUri.runs[0]?.results[0]?.locations).toBeUndefined();
   });
 
-  it('outputs semanticVersion 0.6.0 across all 4 formatters, input_sha256, and SARIF physicalLocation.region', () => {
+  it('outputs semanticVersion 0.6.1 across all 5 formatters, input_sha256, and SARIF physicalLocation.region', () => {
     const syntheticReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
-    expect(syntheticReport.engine_version).toBe('0.6.0');
+    expect(syntheticReport.engine_version).toBe('0.6.1');
     const syntheticSarif = formatVerificationReportAsSarif(syntheticReport);
-    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
+    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
 
     const failXml = readFileSync(join(XML_DIR, 'gecs-with-geps-fail.xml'), 'utf8');
     const failReport = verifyJpPintInvoiceXml(failXml, {
@@ -285,7 +289,7 @@ describe('SARIF 2.1.0 formatter', () => {
       expected_id: '123456789',
     });
     const xmlSarif = formatXmlReportAsSarif(failReport, 'examples/jp-invoice/xml/gecs-with-geps-fail.xml');
-    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
+    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
     expect(xmlSarif.runs[0]?.properties['input_sha256']).toBe(
       createHash('sha256').update(failXml, 'utf8').digest('hex'),
     );
@@ -308,7 +312,7 @@ describe('SARIF 2.1.0 formatter', () => {
       profile: 'jp-invoice',
       input_format: 'jp_pint_ubl_xml_batch',
       batch_dir: 'examples/jp-invoice/xml',
-      rule_set_version: '1.3.0',
+      rule_set_version: '1.4.0',
       file_count: 1,
       overall_status: 'FAIL',
       exit_code: 1,
@@ -316,7 +320,7 @@ describe('SARIF 2.1.0 formatter', () => {
       files: [{ file: 'examples/jp-invoice/xml/gecs-with-geps-fail.xml', report: failReport }],
       llm_calls: 0,
     });
-    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
+    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
     expect(batchSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region).toMatchObject({
       startLine: 8,
       startColumn: 3,
@@ -330,6 +334,43 @@ describe('SARIF 2.1.0 formatter', () => {
       results: [],
       llm_calls: 0,
     });
-    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.0');
+    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+
+    // v0.6.1: T-number failure SARIF includes physicalLocation.region for IBT-031
+    const tFailXml = readFileSync(join(XML_DIR, 't-number-corp-checksum-fail.xml'), 'utf8');
+    const tFailReport = verifyJpPintInvoiceXml(tFailXml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      issuer_entity_type: 'corporation',
+    });
+    const tFailSarif = formatXmlReportAsSarif(
+      tFailReport,
+      'examples/jp-invoice/xml/t-number-corp-checksum-fail.xml',
+    );
+    const tResult = tFailSarif.runs[0]?.results.find((r) => r.ruleId === 'JP-INV-05-T-NUMBER');
+    expect(tResult).toBeDefined();
+    expect(tResult?.level).toBe('error');
+    expect(tResult?.locations?.[0]?.physicalLocation.region?.startLine).toBe(12);
+
+    // v0.6.1: standalone Schematron SARIF formatter
+    const schValidXml = readFileSync(join(XML_DIR, 'peppol-schematron-full-valid.xml'), 'utf8');
+    const schBrokenXml = schValidXml.replace(
+      '<cbc:TaxInclusiveAmount currencyID="JPY">2180</cbc:TaxInclusiveAmount>',
+      '<cbc:TaxInclusiveAmount currencyID="JPY">2999</cbc:TaxInclusiveAmount>',
+    );
+    const schReport = verifyJpPintSchematronConformance(schBrokenXml);
+    expect(schReport.overall_status).toBe('FAIL');
+    const schSarif = formatSchematronReportAsSarif(
+      schReport,
+      'examples/jp-invoice/xml/broken-schematron.xml',
+    );
+    expect(schSarif.version).toBe('2.1.0');
+    expect(schSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(schSarif.runs[0]?.properties['input_sha256']).toBe(
+      createHash('sha256').update(schBrokenXml, 'utf8').digest('hex'),
+    );
+    expect(schSarif.runs[0]?.results.length).toBeGreaterThanOrEqual(1);
+    expect(schSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.artifactLocation.uri).toBe(
+      'examples/jp-invoice/xml/broken-schematron.xml',
+    );
   });
 });

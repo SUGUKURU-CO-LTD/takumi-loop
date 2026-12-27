@@ -26,7 +26,7 @@ import {
   runSyntheticVerification,
 } from '../core/engine/index.js';
 
-export const PLUGIN_VERSION = '0.6.0';
+export const PLUGIN_VERSION = '0.6.1';
 export const UI_RESOURCE_URI = 'ui://takumi-loop/result.html';
 
 function resolveUiHtmlPath(): string {
@@ -132,7 +132,7 @@ export function createTakumiMcpServer(): McpServer {
     {
       title: 'Takumi Loop JP PINT XML 検証',
       description:
-        'インラインで渡された JP PINT UBL 2.1 Invoice XML 文字列をメモリ上で決定論的に検証します（GEPS / GECS / JP PINT / 端数処理・LLM呼出0回）。XXE宣言（<!DOCTYPE / <!ENTITY）は ERROR 拒否し、ファイルパス・URL・コマンドは受け付けません。Deterministically verifies raw JP PINT UBL 2.1 XML text in-memory without file paths, URLs, or commands.',
+        'インラインで渡された JP PINT UBL 2.1 Invoice XML 文字列をメモリ上で決定論的に検証します（GEPS / GECS / JP PINT / 端数処理 / IBT-031 T番号構文・法人Mod-9 / オプションで OpenPeppol JP PINT Schematron 整合性・LLM呼出0回）。XXE宣言（<!DOCTYPE / <!ENTITY）は ERROR 拒否し、ファイルパス・URL・コマンドは受け付けません。Deterministically verifies raw JP PINT UBL 2.1 XML text in-memory (including IBT-031 T-number and optional Schematron conformance) without file paths, URLs, or commands.',
       inputSchema: VerifyXmlInputSchema.shape,
       outputSchema: VerificationRunReportSchema.shape,
       annotations: {

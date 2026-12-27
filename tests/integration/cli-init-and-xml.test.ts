@@ -528,4 +528,104 @@ describe('CLI JP PINT XML verification & takumi init', () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('supports v0.6.1 --issuer-type, --check-t-number, --schematron, and --profile jp-pint-schematron', () => {
+    const corpFail = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/t-number-corp-checksum-fail.xml',
+      '--destination',
+      'PRIVATE_COMPANY',
+      '--issuer-type',
+      'corporation',
+      '--format',
+      'json',
+    ]);
+    expect(corpFail.status).toBe(1);
+    const corpFailJson = JSON.parse(corpFail.stdout) as {
+      overall_status: string;
+      results: Array<{ rule_id: string; status: string }>;
+    };
+    expect(corpFailJson.overall_status).toBe('FAIL');
+    expect(
+      corpFailJson.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'FAIL'),
+    ).toBe(true);
+
+    const unspecReview = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/t-number-non-mod9-unspecified-review.xml',
+      '--destination',
+      'PRIVATE_COMPANY',
+      '--format',
+      'json',
+    ]);
+    expect(unspecReview.status).toBe(2);
+    expect(JSON.parse(unspecReview.stdout).overall_status).toBe('REVIEW');
+
+    const forceMissingT = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/geps-valid.xml',
+      '--destination',
+      'GEPS',
+      '--expected-id',
+      '2026-00012345',
+      '--check-t-number',
+      '--format',
+      'json',
+    ]);
+    expect(forceMissingT.status).toBe(2);
+    expect(JSON.parse(forceMissingT.stdout).overall_status).toBe('REVIEW');
+
+    const schCombinedPass = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/peppol-schematron-full-valid.xml',
+      '--destination',
+      'PRIVATE_COMPANY',
+      '--schematron',
+      '--format',
+      'json',
+    ]);
+    expect(schCombinedPass.status).toBe(0);
+    expect(JSON.parse(schCombinedPass.stdout).overall_status).toBe('PASS');
+
+    const schStandaloneSarif = runCli([
+      'verify',
+      '--profile',
+      'jp-pint-schematron',
+      '--input',
+      'examples/jp-invoice/xml/peppol-schematron-full-valid.xml',
+      '--format',
+      'sarif',
+    ]);
+    expect(schStandaloneSarif.status).toBe(0);
+    const schSarifJson = JSON.parse(schStandaloneSarif.stdout) as {
+      version: string;
+      runs: Array<{ properties: { profile: string; overall_status: string } }>;
+    };
+    expect(schSarifJson.version).toBe('2.1.0');
+    expect(schSarifJson.runs[0]?.properties.profile).toBe('jp-pint-schematron');
+    expect(schSarifJson.runs[0]?.properties.overall_status).toBe('PASS');
+
+    const invalidIssuerType = runCli([
+      'verify',
+      '--profile',
+      'jp-invoice',
+      '--input',
+      'examples/jp-invoice/xml/geps-valid.xml',
+      '--issuer-type',
+      'bogus',
+    ]);
+    expect(invalidIssuerType.status).toBe(3);
+  });
 });

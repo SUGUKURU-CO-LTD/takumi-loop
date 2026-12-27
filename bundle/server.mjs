@@ -4595,9 +4595,9 @@ function isRecursive(inst, stack, resolve2) {
     return PROVEN;
   stack.add(inst);
   let result = NONE;
-  const check2 = (child) => {
-    if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve2);
+  const check2 = (child2) => {
+    if (result !== PROVEN && child2?._zod) {
+      const answer = isRecursive(child2, stack, resolve2);
       if (answer > result)
         result = answer;
     }
@@ -4608,9 +4608,9 @@ function isRecursive(inst, stack, resolve2) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
-      if (child > answer)
-        answer = child;
+      const child2 = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve2) : NONE;
+      if (child2 > answer)
+        answer = child2;
     }
     return answer;
   };
@@ -36497,11 +36497,11 @@ function toolInputElementCount(value, max) {
     if (node2 === null || typeof node2 !== "object")
       continue;
     if (Array.isArray(node2)) {
-      for (const child of node2) {
+      for (const child2 of node2) {
         if (++count > max)
           return count;
-        if (child !== null && typeof child === "object")
-          stack.push(child);
+        if (child2 !== null && typeof child2 === "object")
+          stack.push(child2);
       }
     } else {
       for (const key in node2) {
@@ -36509,9 +36509,9 @@ function toolInputElementCount(value, max) {
           continue;
         if (++count > max)
           return count;
-        const child = node2[key];
-        if (child !== null && typeof child === "object")
-          stack.push(child);
+        const child2 = node2[key];
+        if (child2 !== null && typeof child2 === "object")
+          stack.push(child2);
       }
     }
   }
@@ -37761,7 +37761,16 @@ var VerifyXmlInputSchema = external_exports.object({
   expected_id: external_exports.string().max(128).optional().describe("GEPS \u306E\u5C65\u884C\u756A\u53F7\u307E\u305F\u306F GECS \u306E\u8ACB\u6C42\u66F8ID\uFF08\u4EFB\u610F\uFF09\u3002"),
   spec_version: external_exports.enum(["1.1.3", "1.2.0"]).optional().describe("JP PINT \u4ED5\u69D8\u30D0\u30FC\u30B8\u30E7\u30F3\u306E\u660E\u793A\u6307\u5B9A\uFF08\u4EFB\u610F\uFF09\u3002"),
   rounding_mode: external_exports.enum(["round_half_up", "floor", "ceil", "unspecified"]).optional().describe("\u7AEF\u6570\u51E6\u7406\u8A2D\u5B9A\uFF08TaxSubtotal \u691C\u8A3C\u7528\u3001\u4EFB\u610F\uFF09\u3002"),
-  data_as_of: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("\u30C7\u30FC\u30BF\u57FA\u6E96\u65E5 YYYY-MM-DD\uFF08\u7701\u7565\u6642\u306F XML \u306E IssueDate \u307E\u305F\u306F\u65E2\u5B9A\u5024\uFF09\u3002")
+  data_as_of: external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("\u30C7\u30FC\u30BF\u57FA\u6E96\u65E5 YYYY-MM-DD\uFF08\u7701\u7565\u6642\u306F XML \u306E IssueDate \u307E\u305F\u306F\u65E2\u5B9A\u5024\uFF09\u3002"),
+  issuer_entity_type: external_exports.enum(["corporation", "individual_or_association", "unspecified"]).optional().describe(
+    "\u58F2\u308A\u624B\u306E\u4E8B\u696D\u8005\u7A2E\u5225\uFF08\u72EC\u7ACB\u5165\u529B\u3002XML \u5185\u306E T\u756A\u53F7\u304B\u3089\u306F\u63A8\u5B9A\u3057\u307E\u305B\u3093\u3002corporation \u6307\u5B9A\u6642\u306E\u307F Mod-9 \u4E0D\u4E00\u81F4\u3092 FAIL \u3068\u3057\u3001\u672A\u6307\u5B9A\u6642\u306F\u500B\u4EBA\u4E8B\u696D\u8005\u7B49\u306E\u8AA4\u6392\u9664\u9632\u6B62\u306E\u305F\u3081 REVIEW \u3068\u3057\u307E\u3059\uFF09\u3002"
+  ),
+  check_t_number: external_exports.boolean().optional().describe(
+    "\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7\uFF08IBT-031 / JP-INV-05-T-NUMBER\uFF09\u691C\u8A3C\u306E\u660E\u793A ON/OFF\uFF08\u7701\u7565\u6642\u306F XML \u5185\u306B\u58F2\u308A\u624B PartyTaxScheme/CompanyID \u304C\u5B58\u5728\u3059\u308B\u5834\u5408\u3001\u307E\u305F\u306F issuer_entity_type \u6307\u5B9A\u6642\u306B\u81EA\u52D5\u691C\u8A3C\u3002true \u6307\u5B9A\u6642\u306F IBT-031 \u6B20\u843D\u3082 REVIEW \u691C\u51FA\uFF09\u3002"
+  ),
+  schematron: external_exports.boolean().optional().describe(
+    "true \u6307\u5B9A\u6642\u3001OpenPeppol JP PINT\uFF081.1.3 / 1.2.0\uFF09Schematron \u6574\u5408\u6027\u898F\u5247\uFF08aligned-ibr-* / ibr-co-* \u91D1\u984D\u30D0\u30E9\u30F3\u30B9\u7B49\uFF09\u3092\u8FFD\u52A0\u691C\u8A3C\u3057\u307E\u3059\uFF08\u5B8C\u5168\u306A\u8ACB\u6C42\u66F8 XML \u5411\u3051\uFF09\u3002"
+  )
 }).strict();
 
 // core/rules/registry.ts
@@ -39080,10 +39089,437 @@ function listAvailableCasesSummary() {
 import { randomUUID } from "node:crypto";
 
 // core/version.ts
-var TAKUMI_VERSION = "0.6.0";
+var TAKUMI_VERSION = "0.6.1";
 
 // core/adapters/jp-t-number.ts
 var MAX_T_NUMBER_XML_BYTES = 1024 * 1024;
+var T_NUMBER_UNVERIFIED_SCOPE = "\u30AA\u30D5\u30E9\u30A4\u30F3\u69CB\u6587\u30FB\u691C\u67FB\u6570\u5B57\u6574\u5408\u306E\u307F\u78BA\u8A8D\u3002\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u4E0A\u306E\u5B9F\u969B\u306E\u767B\u9332\u6709\u7121\u30FB\u53D6\u5F15\u65E5\u6642\u70B9\u306E\u6709\u52B9\u6027\u306F\u672A\u691C\u8A3C";
+var T_NUMBER_UNVERIFIED_SCOPE_LIST = [
+  T_NUMBER_UNVERIFIED_SCOPE
+];
+var T_NUMBER_FORMAT_RE = /^T\d{13}$/;
+var BASE_12_DIGITS_RE = /^\d{12}$/;
+var ALL_ZERO_13 = "0000000000000";
+var KEY_CONTAINERS = /* @__PURE__ */ new Set([
+  "Invoice",
+  "AccountingSupplierParty",
+  "AccountingCustomerParty",
+  "Party",
+  "PartyTaxScheme",
+  "PartyLegalEntity",
+  "TaxScheme"
+]);
+function computeCorporateCheckDigit(base12Digits) {
+  if (!BASE_12_DIGITS_RE.test(base12Digits)) {
+    throw new RangeError(
+      `\u6CD5\u4EBA\u756A\u53F7\u306E\u57FA\u790E\u756A\u53F7\u306F\u534A\u89D2\u6570\u5B5712\u6841\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5165\u529B: "${base12Digits}"\uFF09`
+    );
+  }
+  let sum = 0;
+  for (let n = 1; n <= 12; n++) {
+    const ch = base12Digits.charCodeAt(12 - n);
+    const p2 = ch - 48;
+    const q = n % 2 === 1 ? 1 : 2;
+    sum += p2 * q;
+  }
+  return 9 - sum % 9;
+}
+function diagnoseTNumberSyntaxIssues(raw) {
+  const issues = [];
+  if (raw.length === 0) {
+    issues.push("\u767B\u9332\u756A\u53F7\u304C\u7A7A\u6587\u5B57\u3067\u3059");
+    return issues;
+  }
+  if (/[Ｔｔ]/.test(raw)) {
+    issues.push('\u5168\u89D2\u306E\u300C\uFF34\u300D\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\uFF08\u534A\u89D2\u5927\u6587\u5B57 "T" \u304C\u5FC5\u8981\uFF09');
+  }
+  if (/[０-９]/.test(raw)) {
+    issues.push("\u5168\u89D2\u6570\u5B57\uFF08\uFF10\u301C\uFF19\uFF09\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\uFF08\u534A\u89D2\u6570\u5B57 0\u301C9 \u304C\u5FC5\u8981\uFF09");
+  }
+  if (/\u3000/.test(raw)) {
+    issues.push("\u5168\u89D2\u7A7A\u767D\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\uFF08\u7A7A\u767D\u3092\u542B\u3081\u305A\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\uFF09");
+  }
+  if (/[ \t\r\n]/.test(raw)) {
+    issues.push("\u534A\u89D2\u7A7A\u767D\u30FB\u30BF\u30D6\u30FB\u6539\u884C\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\uFF08\u7A7A\u767D\u3092\u542B\u3081\u305A\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044\uFF09");
+  }
+  if (/[-‐‑‒–—―−ー]/.test(raw)) {
+    issues.push("\u30CF\u30A4\u30D5\u30F3\u30FB\u30C0\u30C3\u30B7\u30E5\u30FB\u9577\u97F3\u8A18\u53F7\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059\uFF08\u8A18\u53F7\u306A\u3057\u306713\u6841\u9023\u7D9A\u304C\u5FC5\u8981\u3067\u3059\uFF09");
+  }
+  if (raw.startsWith("t")) {
+    issues.push('\u5148\u982D\u30D7\u30EC\u30D5\u30A3\u30C3\u30AF\u30B9\u304C\u5C0F\u6587\u5B57 "t" \u3067\u3059\uFF08\u534A\u89D2\u5927\u6587\u5B57 "T" \u304C\u5FC5\u8981\uFF09');
+  } else if (!raw.startsWith("T") && !raw.startsWith("\uFF34")) {
+    issues.push('\u5148\u982D\u30D7\u30EC\u30D5\u30A3\u30C3\u30AF\u30B9 "T" \u304C\u6B20\u843D\u3057\u3066\u3044\u307E\u3059');
+  }
+  if (raw.length > 0 && !T_NUMBER_FORMAT_RE.test(raw)) {
+    const cleanedKnown = raw.replace(/[TtＴｔ0-9０-９ \t\r\n\u3000\-‐‑‒–—―−ー]/g, "");
+    if (cleanedKnown.length > 0) {
+      issues.push(`\u4F7F\u7528\u3067\u304D\u306A\u3044\u6587\u5B57\uFF08"${cleanedKnown}"\uFF09\u304C\u542B\u307E\u308C\u3066\u3044\u307E\u3059`);
+    }
+    const bodyForLength = raw.startsWith("T") || raw.startsWith("t") || raw.startsWith("\uFF34") || raw.startsWith("\uFF54") ? raw.slice(1) : raw;
+    const digitMatches = bodyForLength.match(/[0-9０-９]/g) ?? [];
+    if (digitMatches.length !== 13) {
+      issues.push(
+        `\u6570\u5B57\u306E\u6841\u6570\u304C13\u6841\u3067\u306F\u3042\u308A\u307E\u305B\u3093\uFF08\u691C\u51FA: ${digitMatches.length}\u6841\u3001\u5168\u4F53\u9577: ${raw.length}\u6587\u5B57\uFF09`
+      );
+    }
+  }
+  if (raw === `T${ALL_ZERO_13}` || raw === ALL_ZERO_13) {
+    issues.push("\u5168\u68410\uFF08T0000000000000\uFF09\u306F\u7121\u52B9\u306A\u767B\u9332\u756A\u53F7\u3067\u3059");
+  }
+  return issues;
+}
+function validateTNumber(tNumber, options = {}) {
+  const entityType = options.issuer_entity_type ?? "unspecified";
+  const unverifiedScope = [...T_NUMBER_UNVERIFIED_SCOPE_LIST];
+  if (tNumber === null || tNumber === void 0) {
+    return {
+      status: "FAIL",
+      input: tNumber ?? null,
+      issuer_entity_type: entityType,
+      syntax_valid: false,
+      mod9_valid: null,
+      actual_check_digit: null,
+      expected_check_digit: null,
+      syntax_issues: ["\u767B\u9332\u756A\u53F7\u304C\u672A\u5165\u529B\uFF08null / undefined\uFF09\u3067\u3059"],
+      reason: '\u767B\u9332\u756A\u53F7\uFF08IBT-031\uFF09\u304C\u672A\u5165\u529B\u306E\u305F\u3081\u69CB\u6587\u691C\u8A3C\u306B\u5931\u6557\u3057\u307E\u3057\u305F\u3002\u534A\u89D2\u5927\u6587\u5B57 "T" \u3068\u534A\u89D2\u6570\u5B5713\u6841\u304C\u5FC5\u8981\u3067\u3059\u3002',
+      unverified_scope: unverifiedScope
+    };
+  }
+  if (tNumber === `T${ALL_ZERO_13}`) {
+    return {
+      status: "FAIL",
+      input: tNumber,
+      issuer_entity_type: entityType,
+      syntax_valid: false,
+      mod9_valid: false,
+      actual_check_digit: 0,
+      expected_check_digit: null,
+      syntax_issues: ["\u5168\u68410\uFF08T0000000000000\uFF09\u306F\u7121\u52B9\u306A\u767B\u9332\u756A\u53F7\u3067\u3059"],
+      reason: "\u767B\u9332\u756A\u53F7\u304C\u5168\u68410\uFF08T0000000000000\uFF09\u306E\u305F\u3081\u7121\u52B9\uFF08FAIL\uFF09\u3068\u5224\u5B9A\u3057\u307E\u3057\u305F\u3002",
+      unverified_scope: unverifiedScope
+    };
+  }
+  if (!T_NUMBER_FORMAT_RE.test(tNumber)) {
+    const issues = diagnoseTNumberSyntaxIssues(tNumber);
+    const issueSummary = issues.length > 0 ? issues.join(" / ") : '\u534A\u89D2\u5927\u6587\u5B57 "T" + \u534A\u89D2\u6570\u5B5713\u6841\u306E\u5F62\u5F0F\u3067\u306F\u3042\u308A\u307E\u305B\u3093';
+    return {
+      status: "FAIL",
+      input: tNumber,
+      issuer_entity_type: entityType,
+      syntax_valid: false,
+      mod9_valid: null,
+      actual_check_digit: null,
+      expected_check_digit: null,
+      syntax_issues: issues,
+      reason: `\u767B\u9332\u756A\u53F7 "${tNumber}" \u306F\u69CB\u6587\u4E0D\u6B63\uFF08FAIL\uFF09\u3067\u3059: ${issueSummary}\u3002`,
+      unverified_scope: unverifiedScope
+    };
+  }
+  const digits13 = tNumber.slice(1);
+  const actualCheckDigit = digits13.charCodeAt(0) - 48;
+  const expectedCheckDigit = computeCorporateCheckDigit(digits13.slice(1));
+  const mod9Valid = actualCheckDigit === expectedCheckDigit;
+  if (mod9Valid) {
+    return {
+      status: "PASS",
+      input: tNumber,
+      issuer_entity_type: entityType,
+      syntax_valid: true,
+      mod9_valid: true,
+      actual_check_digit: actualCheckDigit,
+      expected_check_digit: expectedCheckDigit,
+      syntax_issues: [],
+      reason: `\u767B\u9332\u756A\u53F7 "${tNumber}" \u306F\u69CB\u6587\uFF08^T\\d{13}$\uFF09\u304A\u3088\u3073\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u691C\u67FB\u7528\u6570\u5B57\uFF08\u5148\u982D=${actualCheckDigit}\uFF09\u3068\u6574\u5408\u3057\u307E\u3057\u305F\u3002\u305F\u3060\u3057\u30AA\u30D5\u30E9\u30A4\u30F3\u691C\u8A3C\u306E\u305F\u3081\u3001\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u4E0A\u306E\u5B9F\u767B\u9332\u6709\u7121\u30FB\u53D6\u5F15\u65E5\u6642\u70B9\u306E\u6709\u52B9\u6027\u306F\u672A\u691C\u8A3C\u3067\u3059\u3002`,
+      unverified_scope: unverifiedScope
+    };
+  }
+  const leadingZeroNote = actualCheckDigit === 0 ? "\u6CD5\u4EBA\u756A\u53F7\u306E\u691C\u67FB\u7528\u6570\u5B57\u306F 1\u301C9 \u306E\u305F\u3081\u3001\u5148\u982D\u6841 0 \u306F\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u306B\u4E00\u81F4\u3057\u307E\u305B\u3093\u3002" : `\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u306E\u671F\u5F85\u691C\u67FB\u7528\u6570\u5B57\u306F ${expectedCheckDigit} \u3067\u3059\u304C\u3001\u5148\u982D\u6841\u306F ${actualCheckDigit} \u3067\u3059\u3002`;
+  if (entityType === "corporation") {
+    return {
+      status: "FAIL",
+      input: tNumber,
+      issuer_entity_type: entityType,
+      syntax_valid: true,
+      mod9_valid: false,
+      actual_check_digit: actualCheckDigit,
+      expected_check_digit: expectedCheckDigit,
+      syntax_issues: [],
+      reason: `\u767A\u884C\u8005\u7A2E\u5225\u304C\u6CD5\u4EBA\uFF08corporation\uFF09\u3068\u3057\u3066\u72EC\u7ACB\u6307\u5B9A\u3055\u308C\u3066\u3044\u307E\u3059\u304C\u3001\u767B\u9332\u756A\u53F7 "${tNumber}" \u306E\u691C\u67FB\u7528\u6570\u5B57\u304C\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u7B97\u5F0F\u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\uFF08\u8EE2\u8A18\u30FB\u5165\u529B\u8AA4\u308A\u306E\u53EF\u80FD\u6027\uFF09\u3002` + leadingZeroNote,
+      unverified_scope: unverifiedScope
+    };
+  }
+  const entityLabel = entityType === "individual_or_association" ? "\u500B\u4EBA\u4E8B\u696D\u8005\u30FB\u4EBA\u683C\u306E\u306A\u3044\u793E\u56E3\u7B49\uFF08individual_or_association\uFF09" : "\u7A2E\u5225\u672A\u6307\u5B9A\uFF08unspecified\uFF09";
+  return {
+    status: "REVIEW",
+    input: tNumber,
+    issuer_entity_type: entityType,
+    syntax_valid: true,
+    mod9_valid: false,
+    actual_check_digit: actualCheckDigit,
+    expected_check_digit: expectedCheckDigit,
+    syntax_issues: [],
+    reason: `\u767B\u9332\u756A\u53F7 "${tNumber}" \u306F\u69CB\u6587\uFF08^T\\d{13}$\uFF09\u3092\u6E80\u305F\u3057\u307E\u3059\u304C\u3001\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\u3002${leadingZeroNote}\u767A\u884C\u8005\u7A2E\u5225\u304C ${entityLabel} \u306E\u305F\u3081\u3001\u500B\u4EBA\u4E8B\u696D\u8005\u30FB\u4EBA\u683C\u306E\u306A\u3044\u793E\u56E3\u7B49\u306B\u56FD\u7A0E\u5E81\u304C\u65B0\u898F\u63A1\u756A\u3059\u308B13\u6841\u767B\u9332\u756A\u53F7\uFF08\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u306E\u6210\u7ACB\u304C\u516C\u7684\u4ED5\u69D8\u3067\u4FDD\u8A3C\u3055\u308C\u306A\u3044\u756A\u53F7\uFF09\u306E\u8AA4\u6392\u9664\u3092\u9632\u3050\u76EE\u7684\u3067 FAIL \u3068\u65AD\u5B9A\u305B\u305A REVIEW \u3068\u3057\u307E\u3057\u305F\u3002\u56FD\u7A0E\u5E81\u9069\u683C\u8ACB\u6C42\u66F8\u767A\u884C\u4E8B\u696D\u8005\u516C\u8868\u30B5\u30A4\u30C8\uFF0FWeb-API \u3067\u5B9F\u5728\u6027\u30FB\u6709\u52B9\u6027\u3092\u7167\u5408\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
+    unverified_scope: unverifiedScope
+  };
+}
+function evaluateSupplierTNumber(tNumber, options = {}) {
+  const tNumberRule = requireRuleById("JP-INV-05-T-NUMBER");
+  const validated = validateTNumber(tNumber, options);
+  const actualSummary = validated.input === null ? "(\u7A7A)" : `"${validated.input}"\uFF08issuer_entity_type=${validated.issuer_entity_type}\uFF09`;
+  if (validated.status === "PASS") {
+    return {
+      status: "PASS",
+      rule_id: tNumberRule.rule_id,
+      expected_summary: "IBT-031 \u304C ^T\\d{13}$ \u304B\u3064\u6CD5\u4EBA\u756A\u53F7 Mod-9\uFF08\u691C\u67FB\u7528\u6570\u5B571\u301C9\uFF09\u306B\u6574\u5408\u3059\u308B\u3053\u3068",
+      actual_summary: actualSummary,
+      reason: validated.reason,
+      diffs: [],
+      citation: toRuleCitation(tNumberRule),
+      unverified_scope: validated.unverified_scope
+    };
+  }
+  const diffs = [
+    {
+      field: "IBT-031",
+      label: "\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7 (Seller tax identifier / T\u756A\u53F7)",
+      expected: validated.status === "REVIEW" ? "\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u3068\u306E\u7167\u5408\uFF08\u500B\u4EBA\u4E8B\u696D\u8005\u30FB\u4EBA\u683C\u306E\u306A\u3044\u793E\u56E3\u7B49\u306F Mod-9 \u975E\u4FDD\u8A3C\uFF09" : validated.syntax_valid && validated.expected_check_digit !== null ? `\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u691C\u67FB\u7528\u6570\u5B57=${validated.expected_check_digit}\uFF08\u534A\u89D2\u5927\u6587\u5B57 "T" + \u534A\u89D2\u6570\u5B5713\u6841\uFF09` : '\u534A\u89D2\u5927\u6587\u5B57 "T" + \u534A\u89D2\u6570\u5B5713\u6841\uFF08^T\\d{13}$\u3001\u5168\u68410\u4E0D\u53EF\uFF09',
+      actual: validated.input,
+      reason: validated.reason,
+      severity: validated.status === "FAIL" ? "critical" : "warning"
+    }
+  ];
+  return {
+    status: validated.status,
+    rule_id: tNumberRule.rule_id,
+    expected_summary: validated.status === "REVIEW" ? "\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u7167\u5408\u307E\u305F\u306F\u767A\u884C\u8005\u7A2E\u5225\uFF08issuer_entity_type\uFF09\u306E\u72EC\u7ACB\u6307\u5B9A" : "IBT-031 \u304C ^T\\d{13}$ \u304B\u3064\uFF08\u6CD5\u4EBA\u6307\u5B9A\u6642\uFF09\u6CD5\u4EBA\u756A\u53F7 Mod-9 \u306B\u6574\u5408\u3059\u308B\u3053\u3068",
+    actual_summary: actualSummary,
+    reason: validated.reason,
+    diffs,
+    citation: toRuleCitation(tNumberRule),
+    unverified_scope: validated.unverified_scope
+  };
+}
+function decodeXmlEntities(raw) {
+  const decodePlain = (text) => text.replace(/&#x([0-9a-fA-F]+);/g, (_m, hex3) => {
+    const cp = Number.parseInt(hex3, 16);
+    return Number.isFinite(cp) && cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : "";
+  }).replace(/&#([0-9]+);/g, (_m, dec) => {
+    const cp = Number.parseInt(dec, 10);
+    return Number.isFinite(cp) && cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : "";
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  if (!raw.includes("<![CDATA[")) return decodePlain(raw);
+  const cdataRe = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
+  let out = "";
+  let lastIdx = 0;
+  let m2;
+  while ((m2 = cdataRe.exec(raw)) !== null) {
+    out += decodePlain(raw.slice(lastIdx, m2.index));
+    out += m2[1] ?? "";
+    lastIdx = m2.index + m2[0].length;
+  }
+  out += decodePlain(raw.slice(lastIdx));
+  return out;
+}
+function localName(tag) {
+  const idx = tag.indexOf(":");
+  return idx >= 0 ? tag.slice(idx + 1) : tag;
+}
+function hasBalancedKeyTags(xml) {
+  const withoutCdata = xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
+  const stack = [];
+  const tagRe = /<\/?([a-zA-Z_][\w.-]*(?::[a-zA-Z_][\w.-]*)?)(?:\s[^<>]*?)?(\/?)>/g;
+  let match;
+  while ((match = tagRe.exec(withoutCdata)) !== null) {
+    const full = match[0];
+    const name = localName(match[1] ?? "");
+    const selfClosing = match[2] === "/";
+    if (!KEY_CONTAINERS.has(name)) continue;
+    if (full.startsWith("</")) {
+      const top = stack.pop();
+      if (top !== name) return false;
+    } else if (!selfClosing) {
+      stack.push(name);
+    }
+  }
+  return stack.length === 0;
+}
+function extractAllBlocks(xml, elementName) {
+  const re = new RegExp(
+    `<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b(?:\\s(?:[^<>\\/]|\\/(?!>))*?)?>([\\s\\S]*?)<\\/(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\s*>`,
+    "g"
+  );
+  const out = [];
+  let m2;
+  while ((m2 = re.exec(xml)) !== null) {
+    out.push(m2[1] ?? "");
+  }
+  return out;
+}
+function stripPrettyPrintNewlinesOnly(decoded) {
+  return decoded.replace(/^\r?\n[ \t]*/, "").replace(/\r?\n[ \t]*$/, "");
+}
+function extractSupplierTNumberFromXml(xmlRaw) {
+  const byteLength = Buffer.byteLength(xmlRaw, "utf8");
+  if (byteLength > MAX_T_NUMBER_XML_BYTES) {
+    return {
+      ok: false,
+      error_code: "XML_TOO_LARGE",
+      message: `XML \u5165\u529B\u30B5\u30A4\u30BA\uFF08${byteLength} bytes\uFF09\u304C\u4E0A\u9650\uFF08${MAX_T_NUMBER_XML_BYTES} bytes\uFF09\u3092\u8D85\u3048\u3066\u3044\u307E\u3059\u3002`
+    };
+  }
+  const withoutBom = xmlRaw.replace(/^\uFEFF/, "");
+  if (withoutBom.trim().length === 0) {
+    return {
+      ok: false,
+      error_code: "XML_EMPTY",
+      message: "XML \u5165\u529B\u304C\u7A7A\u3067\u3059\u3002"
+    };
+  }
+  if (/<!\s*(DOCTYPE|ENTITY)\b/i.test(withoutBom)) {
+    return {
+      ok: false,
+      error_code: "XML_XXE_FORBIDDEN",
+      message: "\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u4E0A\u306E\u7406\u7531\u306B\u3088\u308A DOCTYPE / ENTITY \u5BA3\u8A00\u3092\u542B\u3080 XML \u306F\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\uFF08XXE \u9632\u6B62\uFF09\u3002"
+    };
+  }
+  const cleaned = withoutBom.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?[\s\S]*?\?>/g, "").trim();
+  const invoiceBlocks = extractAllBlocks(cleaned, "Invoice");
+  if (invoiceBlocks.length === 0) {
+    return {
+      ok: false,
+      error_code: "XML_MALFORMED",
+      message: "\u30EB\u30FC\u30C8\u8981\u7D20 <Invoice> \u304C\u898B\u3064\u304B\u3089\u306A\u3044\u304B\u3001\u9589\u3058\u30BF\u30B0\u304C\u4E0D\u6B63\u3067\u3059\u3002"
+    };
+  }
+  if (!hasBalancedKeyTags(cleaned)) {
+    return {
+      ok: false,
+      error_code: "XML_MALFORMED",
+      message: "XML \u69CB\u9020\u306E\u9589\u3058\u30BF\u30B0\u304C\u4E0D\u6574\u5408\u3067\u3059\uFF08\u4E3B\u8981\u30B3\u30F3\u30C6\u30CA\u8981\u7D20\u306E\u4E0D\u5747\u8861\uFF09\u3002"
+    };
+  }
+  const invoiceBody = invoiceBlocks[0] ?? "";
+  const supplierBlocks = extractAllBlocks(invoiceBody, "AccountingSupplierParty");
+  if (supplierBlocks.length === 0) {
+    return {
+      ok: true,
+      data: {
+        found: false,
+        value: null,
+        raw_value: null,
+        count: 0,
+        values: [],
+        tax_scheme_id: null,
+        has_supplier_party: false
+      }
+    };
+  }
+  const candidates = [];
+  for (const supplierBlock of supplierBlocks) {
+    const taxSchemeBlocks = extractAllBlocks(supplierBlock, "PartyTaxScheme");
+    for (const partyTaxScheme of taxSchemeBlocks) {
+      const companyIdBlocks = extractAllBlocks(partyTaxScheme, "CompanyID");
+      if (companyIdBlocks.length === 0) continue;
+      const taxSchemeInner = extractAllBlocks(partyTaxScheme, "TaxScheme")[0];
+      const schemeIdRaw = taxSchemeInner ? extractAllBlocks(taxSchemeInner, "ID")[0] : void 0;
+      const schemeId = schemeIdRaw !== void 0 ? decodeXmlEntities(schemeIdRaw).trim() : null;
+      for (const cidBlock of companyIdBlocks) {
+        const rawDecoded = decodeXmlEntities(cidBlock);
+        const value = stripPrettyPrintNewlinesOnly(rawDecoded);
+        candidates.push({ value, rawValue: rawDecoded, schemeId });
+      }
+    }
+  }
+  if (candidates.length === 0) {
+    return {
+      ok: true,
+      data: {
+        found: false,
+        value: null,
+        raw_value: null,
+        count: 0,
+        values: [],
+        tax_scheme_id: null,
+        has_supplier_party: true
+      }
+    };
+  }
+  const vatCandidates = candidates.filter((c) => c.schemeId?.toUpperCase() === "VAT");
+  const selected = vatCandidates.length > 0 ? vatCandidates : candidates;
+  const primary = selected[0];
+  return {
+    ok: true,
+    data: {
+      found: true,
+      value: primary.value,
+      raw_value: primary.rawValue,
+      count: selected.length,
+      values: selected.map((c) => c.value),
+      tax_scheme_id: primary.schemeId,
+      has_supplier_party: true
+    }
+  };
+}
+function evaluateSupplierTNumberFromXml(xmlRaw, options = {}) {
+  const tNumberRule = requireRuleById("JP-INV-05-T-NUMBER");
+  const extracted = extractSupplierTNumberFromXml(xmlRaw);
+  if (!extracted.ok) {
+    return {
+      status: "ERROR",
+      rule_id: tNumberRule.rule_id,
+      expected_summary: "\u5B89\u5168\u306B\u89E3\u6790\u53EF\u80FD\u306A UBL 2.1 Invoice XML\uFF08DOCTYPE/ENTITY \u7981\u6B62\uFF09",
+      actual_summary: `XML\u89E3\u6790\u30A8\u30E9\u30FC\uFF08${extracted.error_code}\uFF09`,
+      reason: extracted.message,
+      diffs: [],
+      citation: toRuleCitation(tNumberRule),
+      unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST]
+    };
+  }
+  if (!extracted.data.found) {
+    const detail = extracted.data.has_supplier_party ? "<cac:AccountingSupplierParty> \u914D\u4E0B\u306E <cac:PartyTaxScheme><cbc:CompanyID>\uFF08IBT-031\uFF09\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002" : "<cac:AccountingSupplierParty> \u8981\u7D20\u304C\u898B\u3064\u304B\u3089\u306A\u304B\u3063\u305F\u305F\u3081\u3001\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7\uFF08IBT-031\uFF09\u3092\u62BD\u51FA\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002";
+    return {
+      status: "REVIEW",
+      rule_id: tNumberRule.rule_id,
+      expected_summary: "\u9069\u683C\u8ACB\u6C42\u66F8\u306E\u5834\u5408\u306F IBT-031\uFF08\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7\uFF09\u306E\u8A18\u8F09\u78BA\u8A8D",
+      actual_summary: "IBT-031 \u672A\u691C\u51FA",
+      reason: `${detail} \u514D\u7A0E\u4E8B\u696D\u8005\u30FB\u533A\u5206\u8A18\u8F09\u8ACB\u6C42\u66F8\u7B49\u3067\u306A\u3044\u5834\u5408\u306F\u767B\u9332\u756A\u53F7\u306E\u8A18\u8F09\u6709\u7121\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
+      diffs: [
+        {
+          field: "IBT-031",
+          label: "\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7 (Seller tax identifier / T\u756A\u53F7)",
+          expected: '\u9069\u683C\u8ACB\u6C42\u66F8\u306E\u5834\u5408\u306F\u534A\u89D2\u5927\u6587\u5B57 "T" + \u534A\u89D2\u6570\u5B5713\u6841',
+          actual: null,
+          reason: detail,
+          severity: "warning"
+        }
+      ],
+      citation: toRuleCitation(tNumberRule),
+      unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST]
+    };
+  }
+  if (extracted.data.count > 1) {
+    return {
+      status: "FAIL",
+      rule_id: tNumberRule.rule_id,
+      expected_summary: "\u58F2\u308A\u624B <cac:PartyTaxScheme><cbc:CompanyID>\uFF08IBT-031\uFF09\u306E\u51FA\u73FE\u6570\u304C 1 \u4EF6\u3067\u3042\u308B\u3053\u3068",
+      actual_summary: `IBT-031=${extracted.data.count}\u4EF6\uFF08${extracted.data.values.join(", ")}\uFF09`,
+      reason: "\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7\uFF08IBT-031\uFF09\u304C\u91CD\u8907\u3057\u3066\u51FA\u529B\u3055\u308C\u3066\u3044\u307E\u3059\uFF08\u30AB\u30FC\u30C7\u30A3\u30CA\u30EA\u30C6\u30A3 0..1 \u9055\u53CD\uFF09\u3002",
+      diffs: [
+        {
+          field: "IBT-031",
+          label: "\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7 (Seller tax identifier / T\u756A\u53F7)",
+          expected: "1\u4EF6",
+          actual: `${extracted.data.count}\u4EF6`,
+          reason: `\u58F2\u308A\u624B PartyTaxScheme/CompanyID \u304C\u8907\u6570\u51FA\u73FE\u3057\u3066\u3044\u307E\u3059: ${extracted.data.values.join(", ")}`,
+          severity: "critical"
+        }
+      ],
+      citation: toRuleCitation(tNumberRule),
+      unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST]
+    };
+  }
+  return evaluateSupplierTNumber(extracted.data.value, options);
+}
 
 // core/adapters/jp-invoice.ts
 function applyRoundingScaled(scaledValue, mode) {
@@ -39908,14 +40344,891 @@ function evaluateFutureRegistration(input2) {
 }
 
 // core/adapters/jp-pint-xml.ts
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 
 // core/adapters/jp-pint-schematron.ts
+import { createHash as createHash2 } from "node:crypto";
 var MAX_BYTES = 1024 * 1024;
+var DEFAULT_UNVERIFIED_SCOPE = [
+  "\u5B9F\u969B\u306E GEPS / GECS / Peppol \u30A2\u30AF\u30BB\u30B9\u30DD\u30A4\u30F3\u30C8\u3078\u306E\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u9001\u4FE1\u30FB\u5230\u9054\u30FB\u53D7\u4ED8\u7D50\u679C",
+  "\u516C\u5F0F Saxon/XSLT \u306B\u3088\u308B\u5B8C\u5168\u306A PINT-UBL-validation-preprocessed.sch \u304A\u3088\u3073\u5168 UN/ECE \u30B3\u30FC\u30C9\u30EA\u30B9\u30C8\uFF08ISO/UNCL/UNECERec20\uFF09\u306E\u7DB2\u7F85\u7167\u5408",
+  "\u56FD\u7A0E\u5E81\u516C\u8868\u30C7\u30FC\u30BF\u4E0A\u306E\u9069\u683C\u8ACB\u6C42\u66F8\u767A\u884C\u4E8B\u696D\u8005\u767B\u9332\u6709\u7121\u30FB\u53D6\u5F15\u65E5\u6642\u70B9\u6709\u52B9\u6027",
+  "\u9069\u6CD5\u6027\u30FB\u7A0E\u52D9\u30FB\u4F1A\u8A08\u5224\u65AD"
+];
+function sha256Hex(raw) {
+  return createHash2("sha256").update(raw, "utf8").digest("hex");
+}
+function buildLineStarts(text) {
+  const starts = [0];
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) === 10) {
+      starts.push(i + 1);
+    }
+  }
+  return starts;
+}
+function offsetToLocation(lineStarts, offset) {
+  const clamped = Math.max(0, offset);
+  let lo = 0;
+  let hi = lineStarts.length - 1;
+  while (lo <= hi) {
+    const mid = lo + hi >> 1;
+    if (lineStarts[mid] <= clamped) {
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const lineIdx = Math.max(0, hi);
+  return {
+    startLine: lineIdx + 1,
+    startColumn: clamped - lineStarts[lineIdx] + 1
+  };
+}
+function decodeXmlEntities2(raw) {
+  const decodePlain = (text) => text.replace(/&#x([0-9a-fA-F]+);/g, (_m, hex3) => {
+    const cp = Number.parseInt(hex3, 16);
+    return Number.isFinite(cp) && cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : "";
+  }).replace(/&#([0-9]+);/g, (_m, dec) => {
+    const cp = Number.parseInt(dec, 10);
+    return Number.isFinite(cp) && cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : "";
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  if (!raw.includes("<![CDATA[")) return decodePlain(raw);
+  const cdataRe = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
+  let out = "";
+  let lastIdx = 0;
+  let m2;
+  while ((m2 = cdataRe.exec(raw)) !== null) {
+    out += decodePlain(raw.slice(lastIdx, m2.index));
+    out += m2[1] ?? "";
+    lastIdx = m2.index + m2[0].length;
+  }
+  out += decodePlain(raw.slice(lastIdx));
+  return out;
+}
+function toLocalName(tag) {
+  const idx = tag.indexOf(":");
+  return idx >= 0 ? tag.slice(idx + 1) : tag;
+}
+function parseAttributes(attrText) {
+  const attrs = /* @__PURE__ */ new Map();
+  const re = /([a-zA-Z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+  let m2;
+  while ((m2 = re.exec(attrText)) !== null) {
+    const key = m2[1];
+    const val = decodeXmlEntities2(m2[2] ?? m2[3] ?? "");
+    attrs.set(key, val);
+  }
+  return attrs;
+}
+function maskSameLength(raw) {
+  return raw.replace(/[^\r\n]/g, " ");
+}
+function sanitizePreservingOffsets(xml) {
+  return xml.replace(/<!--[\s\S]*?-->/g, maskSameLength).replace(/<\?[\s\S]*?\?>/g, maskSameLength);
+}
+function parseXmlTree(cleaned) {
+  const stack = [];
+  let root = null;
+  let pos = 0;
+  while (pos < cleaned.length) {
+    const lt = cleaned.indexOf("<", pos);
+    if (lt === -1) {
+      if (stack.length > 0) {
+        stack[stack.length - 1].rawText += cleaned.slice(pos);
+      }
+      break;
+    }
+    if (lt > pos && stack.length > 0) {
+      stack[stack.length - 1].rawText += cleaned.slice(pos, lt);
+    }
+    if (cleaned.startsWith("<![CDATA[", lt)) {
+      const end = cleaned.indexOf("]]>", lt + 9);
+      if (end === -1) {
+        return { ok: false, message: "CDATA \u30BB\u30AF\u30B7\u30E7\u30F3\u304C\u9589\u3058\u3089\u308C\u3066\u3044\u307E\u305B\u3093\u3002", offset: lt };
+      }
+      if (stack.length > 0) {
+        stack[stack.length - 1].rawText += cleaned.slice(lt, end + 3);
+      }
+      pos = end + 3;
+      continue;
+    }
+    let quote = null;
+    let gt = -1;
+    for (let i = lt + 1; i < cleaned.length; i++) {
+      const ch = cleaned[i];
+      if (quote !== null) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === ">") {
+        gt = i;
+        break;
+      }
+    }
+    if (gt === -1) {
+      return { ok: false, message: 'XML \u30BF\u30B0\u306E\u9589\u3058\u62EC\u5F27 ">" \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002', offset: lt };
+    }
+    const inside = cleaned.slice(lt + 1, gt);
+    const trimmed = inside.trim();
+    if (!trimmed) {
+      return { ok: false, message: "\u7A7A\u306E XML \u30BF\u30B0\u304C\u691C\u51FA\u3055\u308C\u307E\u3057\u305F\u3002", offset: lt };
+    }
+    if (trimmed.startsWith("/")) {
+      const closeName = toLocalName(trimmed.slice(1).trim());
+      const top = stack.pop();
+      if (!top || top.localName !== closeName) {
+        return {
+          ok: false,
+          message: `\u9589\u3058\u30BF\u30B0 </${closeName}> \u304C\u958B\u304D\u30BF\u30B0\u3068\u5BFE\u5FDC\u3057\u3066\u3044\u307E\u305B\u3093\u3002`,
+          offset: lt
+        };
+      }
+      pos = gt + 1;
+      continue;
+    }
+    const selfClosing = trimmed.endsWith("/");
+    const header = selfClosing ? trimmed.slice(0, -1).trimEnd() : trimmed;
+    const nameMatch = /^([a-zA-Z_][\w.:-]*)/.exec(header);
+    if (!nameMatch) {
+      return { ok: false, message: `\u4E0D\u6B63\u306A XML \u30BF\u30B0\u540D\u3067\u3059: <${header.slice(0, 32)}>`, offset: lt };
+    }
+    const localName3 = toLocalName(nameMatch[1]);
+    const attrText = header.slice(nameMatch[1].length);
+    const node2 = {
+      localName: localName3,
+      attrs: parseAttributes(attrText),
+      children: [],
+      rawText: "",
+      startOffset: lt
+    };
+    if (stack.length === 0) {
+      if (root !== null) {
+        return {
+          ok: false,
+          message: `\u8907\u6570\u306E\u30EB\u30FC\u30C8\u8981\u7D20\u304C\u691C\u51FA\u3055\u308C\u307E\u3057\u305F: <${localName3}>`,
+          offset: lt
+        };
+      }
+      root = node2;
+    } else {
+      stack[stack.length - 1].children.push(node2);
+    }
+    if (!selfClosing) {
+      stack.push(node2);
+    }
+    pos = gt + 1;
+  }
+  if (stack.length > 0) {
+    const unclosed = stack[stack.length - 1];
+    return {
+      ok: false,
+      message: `\u8981\u7D20 <${unclosed.localName}> \u304C\u9589\u3058\u3089\u308C\u3066\u3044\u307E\u305B\u3093\u3002`,
+      offset: unclosed.startOffset
+    };
+  }
+  if (!root) {
+    return { ok: false, message: "XML \u30EB\u30FC\u30C8\u8981\u7D20\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002", offset: 0 };
+  }
+  return { ok: true, root };
+}
+function child(node2, name) {
+  return node2.children.find((c) => c.localName === name);
+}
+function children(node2, name) {
+  return node2.children.filter((c) => c.localName === name);
+}
+function descendants(node2, name) {
+  const out = [];
+  const visit2 = (cur) => {
+    for (const c of cur.children) {
+      if (c.localName === name) out.push(c);
+      visit2(c);
+    }
+  };
+  visit2(node2);
+  return out;
+}
+function nodeText(node2) {
+  if (!node2) return null;
+  return decodeXmlEntities2(node2.rawText).trim();
+}
+function parseDecimal(raw) {
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  const m2 = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(trimmed);
+  if (!m2) return null;
+  const sign = m2[1] === "-" ? -1n : 1n;
+  const intPart = m2[2];
+  const fracPart = m2[3] ?? "";
+  const scale = fracPart.length;
+  const scaled = BigInt(`${intPart}${fracPart}`) * sign;
+  return { scaled, scale };
+}
+function pow10(n) {
+  let result = 1n;
+  for (let i = 0; i < n; i++) result *= 10n;
+  return result;
+}
+function normalizeScale(a, b) {
+  const scale = Math.max(a.scale, b.scale);
+  return {
+    a: a.scaled * pow10(scale - a.scale),
+    b: b.scaled * pow10(scale - b.scale),
+    scale
+  };
+}
+function addDec(a, b) {
+  const n = normalizeScale(a, b);
+  return { scaled: n.a + n.b, scale: n.scale };
+}
+function subDec(a, b) {
+  const n = normalizeScale(a, b);
+  return { scaled: n.a - n.b, scale: n.scale };
+}
+function mulDec(a, b) {
+  return { scaled: a.scaled * b.scaled, scale: a.scale + b.scale };
+}
+function eqDec(a, b) {
+  const n = normalizeScale(a, b);
+  return n.a === n.b;
+}
+function isZeroDec(a) {
+  return a.scaled === 0n;
+}
+function floorDivBigInt(num, den) {
+  const q = num / den;
+  const r2 = num % den;
+  if (r2 !== 0n && r2 < 0n !== den < 0n) {
+    return q - 1n;
+  }
+  return q;
+}
+function ceilDivBigInt(num, den) {
+  const q = num / den;
+  const r2 = num % den;
+  if (r2 !== 0n && r2 > 0n === den > 0n) {
+    return q + 1n;
+  }
+  return q;
+}
+function roundHalfAwayFromZeroInt(dec) {
+  const den = pow10(dec.scale);
+  const absNum = dec.scaled < 0n ? -dec.scaled : dec.scaled;
+  const rounded = (absNum + den / 2n) / den;
+  return dec.scaled < 0n ? -rounded : rounded;
+}
+function taxSchemeIdUpper(catNode) {
+  const ts = child(catNode, "TaxScheme");
+  const txt = nodeText(ts ? child(ts, "ID") : void 0);
+  return txt !== null ? txt.toUpperCase() : null;
+}
+function isVatCategory(catNode) {
+  return taxSchemeIdUpper(catNode) === "VAT";
+}
+function detectSpecVersion(customizationId) {
+  if (customizationId && /1\.2(?:\.0)?\b|pint-jp.*1\.2/i.test(customizationId)) {
+    return "1.2.0";
+  }
+  return "1.1.3";
+}
+var ALLOWED_CODES_113 = /* @__PURE__ */ new Set(["AA", "E", "S", "G", "O"]);
+var ALLOWED_CODES_120 = /* @__PURE__ */ new Set(["AA", "AAA", "E", "S", "G", "O"]);
+function verifyJpPintSchematronConformance(xmlRaw, options = {}) {
+  const inputSha256 = sha256Hex(xmlRaw);
+  const byteLength = Buffer.byteLength(xmlRaw, "utf8");
+  const errorReport = (code, message, loc) => ({
+    profile: "jp-pint-schematron",
+    spec_version: options.spec_version ?? "1.1.3",
+    input_sha256: inputSha256,
+    overall_status: "ERROR",
+    exit_code: 3,
+    checked_rule_count: 0,
+    violation_count: 1,
+    violations: [{ rule_id: code, severity: "fatal", message, ...loc ? { location: loc } : {} }],
+    error_code: code,
+    error_message: message,
+    unverified_scope: [...DEFAULT_UNVERIFIED_SCOPE],
+    llm_calls: 0
+  });
+  if (byteLength > MAX_BYTES) {
+    return errorReport(
+      "XML_TOO_LARGE",
+      `XML \u5165\u529B\u30B5\u30A4\u30BA\uFF08${byteLength} bytes\uFF09\u304C\u4E0A\u9650\uFF08${MAX_BYTES} bytes\uFF09\u3092\u8D85\u3048\u3066\u3044\u307E\u3059\u3002`
+    );
+  }
+  const withoutBom = xmlRaw.replace(/^\uFEFF/, "");
+  if (withoutBom.trim().length === 0) {
+    return errorReport("XML_EMPTY", "XML \u5165\u529B\u304C\u7A7A\u3067\u3059\u3002");
+  }
+  const lineStarts = buildLineStarts(withoutBom);
+  const xxeMatch = /<!\s*(DOCTYPE|ENTITY)\b/i.exec(withoutBom);
+  if (xxeMatch) {
+    return errorReport(
+      "XML_XXE_FORBIDDEN",
+      "\u30BB\u30AD\u30E5\u30EA\u30C6\u30A3\u4E0A\u306E\u7406\u7531\u306B\u3088\u308A DOCTYPE / ENTITY \u5BA3\u8A00\u3092\u542B\u3080 XML \u306F\u62D2\u5426\u3055\u308C\u307E\u3057\u305F\uFF08XXE \u9632\u6B62\uFF09\u3002",
+      offsetToLocation(lineStarts, xxeMatch.index)
+    );
+  }
+  const sanitized = sanitizePreservingOffsets(withoutBom);
+  const parsedTree = parseXmlTree(sanitized);
+  if (!parsedTree.ok) {
+    return errorReport(
+      "XML_MALFORMED",
+      parsedTree.message,
+      offsetToLocation(lineStarts, parsedTree.offset)
+    );
+  }
+  const root = parsedTree.root;
+  if (root.localName !== "Invoice") {
+    return errorReport(
+      "XML_MALFORMED",
+      `\u30EB\u30FC\u30C8\u8981\u7D20\u306F <Invoice> \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u691C\u51FA: <${root.localName}>\uFF09\u3002`,
+      offsetToLocation(lineStarts, root.startOffset)
+    );
+  }
+  const customizationNode = child(root, "CustomizationID");
+  const customizationId = nodeText(customizationNode);
+  const specVersion = options.spec_version ?? detectSpecVersion(customizationId);
+  const violations = [];
+  let checkedRuleCount = 0;
+  const addViolation = (ruleId, message, node2 = root) => {
+    violations.push({
+      rule_id: ruleId,
+      severity: "fatal",
+      message,
+      location: offsetToLocation(lineStarts, node2.startOffset)
+    });
+  };
+  const idNode = child(root, "ID");
+  checkedRuleCount += 1;
+  if (!nodeText(idNode)) {
+    addViolation("ibr-002", "[ibr-002] \u8ACB\u6C42\u66F8\u756A\u53F7 (cbc:ID / IBT-001) \u306F\u5FC5\u9808\u3067\u3059\u3002");
+  }
+  const issueDateNode = child(root, "IssueDate");
+  const issueDate = nodeText(issueDateNode);
+  checkedRuleCount += 1;
+  if (!issueDate || !/^\d{4}-\d{2}-\d{2}$/.test(issueDate)) {
+    addViolation(
+      "ibr-003",
+      "[ibr-003] \u8ACB\u6C42\u66F8\u767A\u884C\u65E5 (cbc:IssueDate / IBT-002) \u306F YYYY-MM-DD \u5F62\u5F0F\u3067\u5FC5\u9808\u3067\u3059\u3002",
+      issueDateNode ?? root
+    );
+  }
+  const docCurNode = child(root, "DocumentCurrencyCode");
+  const docCurrency = nodeText(docCurNode);
+  checkedRuleCount += 1;
+  if (!docCurrency || !/^[A-Z]{3}$/.test(docCurrency)) {
+    addViolation(
+      "ibr-005",
+      "[ibr-005] \u6587\u66F8\u901A\u8CA8\u30B3\u30FC\u30C9 (cbc:DocumentCurrencyCode / IBT-005) \u306F ISO 4217 3\u6841\u5927\u6587\u5B57\u3067\u5FC5\u9808\u3067\u3059\u3002",
+      docCurNode ?? root
+    );
+  }
+  const supplierPartyNode = child(root, "AccountingSupplierParty");
+  checkedRuleCount += 1;
+  if (!supplierPartyNode) {
+    addViolation("ibr-008", "[ibr-008] \u58F2\u308A\u624B\u60C5\u5831 (cac:AccountingSupplierParty) \u306F\u5FC5\u9808\u3067\u3059\u3002");
+  }
+  const customerPartyNode = child(root, "AccountingCustomerParty");
+  checkedRuleCount += 1;
+  if (!customerPartyNode) {
+    addViolation("ibr-010", "[ibr-010] \u8CB7\u3044\u624B\u60C5\u5831 (cac:AccountingCustomerParty) \u306F\u5FC5\u9808\u3067\u3059\u3002");
+  }
+  const lmtNode = child(root, "LegalMonetaryTotal");
+  checkedRuleCount += 1;
+  if (!lmtNode) {
+    addViolation("ibr-013", "[ibr-013] \u8ACB\u6C42\u91D1\u984D\u5408\u8A08 (cac:LegalMonetaryTotal) \u306F\u5FC5\u9808\u3067\u3059\u3002");
+  }
+  const invoiceLines = children(root, "InvoiceLine");
+  checkedRuleCount += 1;
+  if (invoiceLines.length === 0) {
+    addViolation("ibr-016", "[ibr-016] \u8ACB\u6C42\u66F8\u660E\u7D30 (cac:InvoiceLine) \u306F1\u4EF6\u4EE5\u4E0A\u5FC5\u9808\u3067\u3059\u3002");
+  }
+  checkedRuleCount += 1;
+  const valid001 = customizationId !== null && (specVersion === "1.2.0" ? customizationId.startsWith("urn:peppol:pint:billing-1@jp-1") : customizationId.startsWith("urn:fdc:peppol:jp:billing:3.0") || customizationId.startsWith("urn:peppol:pint:billing-1@jp-1"));
+  if (!valid001) {
+    addViolation(
+      "aligned-ibrp-001-jp",
+      `[aligned-ibrp-001-jp] CustomizationID (IBT-024) \u304C JP PINT ${specVersion} \u306E\u8A31\u5BB9\u63A5\u982D\u8F9E\u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\uFF08\u5B9F\u6E2C: "${customizationId ?? "(\u6B20\u843D)"}"\uFF09\u3002`,
+      customizationNode ?? root
+    );
+  }
+  const profileNode = child(root, "ProfileID");
+  const profileId = nodeText(profileNode);
+  checkedRuleCount += 1;
+  const valid002 = profileId !== null && (specVersion === "1.2.0" ? profileId === "urn:peppol:bis:billing" : profileId === "urn:peppol:bis:billing" || profileId === "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0");
+  if (!valid002) {
+    addViolation(
+      "aligned-ibrp-002-jp",
+      `[aligned-ibrp-002-jp] ProfileID (IBT-023) \u304C JP PINT ${specVersion} \u306E\u8A31\u5BB9\u5024\u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\uFF08\u5B9F\u6E2C: "${profileId ?? "(\u6B20\u843D)"}"\uFF09\u3002`,
+      profileNode ?? root
+    );
+  }
+  const typeCodeNode = child(root, "InvoiceTypeCode");
+  const typeCode = nodeText(typeCodeNode);
+  checkedRuleCount += 1;
+  if (typeCode !== "380") {
+    addViolation(
+      "aligned-ibrp-cl-02-jp",
+      `[aligned-ibrp-cl-02-jp] InvoiceTypeCode (IBT-003) \u306F "380" \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5B9F\u6E2C: "${typeCode ?? "(\u6B20\u843D)"}"\uFF09\u3002`,
+      typeCodeNode ?? root
+    );
+  }
+  const allInvoicePeriods = descendants(root, "InvoicePeriod");
+  checkedRuleCount += 1;
+  if (allInvoicePeriods.length === 0) {
+    addViolation(
+      "aligned-ibrp-052",
+      "[aligned-ibrp-052] \u8ACB\u6C42\u66F8\u671F\u9593 (IBG-14) \u307E\u305F\u306F\u660E\u7D30\u671F\u9593 (IBG-26) \u306E\u3044\u305A\u308C\u304B1\u3064\u4EE5\u4E0A\u306E cac:InvoicePeriod \u304C\u5FC5\u9808\u3067\u3059\u3002"
+    );
+  }
+  const supplierParty = supplierPartyNode ? child(supplierPartyNode, "Party") : void 0;
+  const supplierTaxSchemes = supplierParty ? children(supplierParty, "PartyTaxScheme") : [];
+  const allSupplierCompanyIds = [];
+  const vatSupplierCompanyIds = [];
+  const nonVatSupplierCompanyIds = [];
+  for (const pts of supplierTaxSchemes) {
+    const cid = child(pts, "CompanyID");
+    if (!cid) continue;
+    allSupplierCompanyIds.push(cid);
+    if (isVatCategory(pts)) {
+      vatSupplierCompanyIds.push(cid);
+    } else {
+      nonVatSupplierCompanyIds.push(cid);
+    }
+  }
+  checkedRuleCount += 1;
+  if (allSupplierCompanyIds.length === 0) {
+    addViolation(
+      "aligned-ibr-jp-04",
+      "[aligned-ibr-jp-04] \u58F2\u308A\u624B\u7A0E\u8B58\u5225\u5B50 (IBT-031: AccountingSupplierParty/Party/PartyTaxScheme/CompanyID) \u304C\u5FC5\u9808\u3067\u3059\u3002",
+      supplierPartyNode ?? root
+    );
+  }
+  checkedRuleCount += 1;
+  if (vatSupplierCompanyIds.length > 1) {
+    addViolation(
+      "aligned-ibrp-009",
+      `[aligned-ibrp-009] \u58F2\u308A\u624B VAT \u7A0E\u8B58\u5225\u5B50 (IBT-031) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${vatSupplierCompanyIds.length}\u4EF6\uFF09\u3002`,
+      vatSupplierCompanyIds[1]
+    );
+  }
+  checkedRuleCount += 1;
+  if (vatSupplierCompanyIds.length > 1) {
+    addViolation(
+      "aligned-ibrp-sr-12",
+      `[aligned-ibrp-sr-12] \u58F2\u308A\u624B VAT \u8B58\u5225\u5B50 (IBT-031) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${vatSupplierCompanyIds.length}\u4EF6\uFF09\u3002`,
+      vatSupplierCompanyIds[1]
+    );
+  }
+  checkedRuleCount += 1;
+  if (nonVatSupplierCompanyIds.length > 1) {
+    addViolation(
+      "aligned-ibrp-sr-13",
+      `[aligned-ibrp-sr-13] \u58F2\u308A\u624B \u975EVAT \u7A0E\u767B\u9332 (IBT-032) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${nonVatSupplierCompanyIds.length}\u4EF6\uFF09\u3002`,
+      nonVatSupplierCompanyIds[1]
+    );
+  }
+  const taxRep = child(root, "TaxRepresentativeParty");
+  checkedRuleCount += 1;
+  if (taxRep) {
+    const repCompanyIds = children(taxRep, "PartyTaxScheme").filter((p2) => child(p2, "CompanyID"));
+    if (repCompanyIds.length > 1) {
+      addViolation(
+        "aligned-ibrp-010",
+        `[aligned-ibrp-010] \u7D0D\u7A0E\u7BA1\u7406\u4EBA\u7A0E\u8B58\u5225\u5B50 (IBT-063) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${repCompanyIds.length}\u4EF6\uFF09\u3002`,
+        repCompanyIds[1]
+      );
+    }
+  }
+  const periodDates = [];
+  for (const p2 of allInvoicePeriods) {
+    const s = nodeText(child(p2, "StartDate"));
+    const e = nodeText(child(p2, "EndDate"));
+    if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) periodDates.push(s);
+    if (e && /^\d{4}-\d{2}-\d{2}$/.test(e)) periodDates.push(e);
+  }
+  const hasPostInvoiceDate = periodDates.some((d2) => d2 >= "2023-10-01");
+  checkedRuleCount += 1;
+  if (hasPostInvoiceDate && vatSupplierCompanyIds.length > 0) {
+    for (const cidNode of vatSupplierCompanyIds) {
+      const val = nodeText(cidNode) ?? "";
+      if (!/^T[0-9]{13}$/.test(val)) {
+        addViolation(
+          "aligned-ibr-jp-01",
+          `[aligned-ibr-jp-01] 2023-10-01\u4EE5\u964D\u306E\u671F\u9593\u3092\u542B\u3080\u8ACB\u6C42\u66F8\u3067\u306F\u58F2\u308A\u624B\u767B\u9332\u756A\u53F7 (IBT-031) \u304C "T"+\u534A\u89D2\u6570\u5B5713\u6841\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5B9F\u6E2C: "${val}"\uFF09\u3002`,
+          cidNode
+        );
+      }
+    }
+  }
+  const taxCurNode = child(root, "TaxCurrencyCode");
+  const taxCurrency = nodeText(taxCurNode);
+  checkedRuleCount += 1;
+  if (taxCurrency !== null && taxCurrency !== "JPY") {
+    addViolation(
+      "aligned-ibr-jp-05",
+      `[aligned-ibr-jp-05] \u7A0E\u4F1A\u8A08\u901A\u8CA8\u30B3\u30FC\u30C9 (IBT-006: TaxCurrencyCode) \u3092\u6307\u5B9A\u3059\u308B\u5834\u5408\u306F "JPY" \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5B9F\u6E2C: "${taxCurrency}"\uFF09\u3002`,
+      taxCurNode ?? root
+    );
+  }
+  const taxTotals = children(root, "TaxTotal");
+  const docCurrencyTaxTotals = taxTotals.filter((tt) => {
+    const amt = child(tt, "TaxAmount");
+    return amt && amt.attrs.get("currencyID") === docCurrency;
+  });
+  checkedRuleCount += 1;
+  if (docCurrency && docCurrencyTaxTotals.length > 1) {
+    addViolation(
+      "aligned-ibrp-053-jp",
+      `[aligned-ibrp-053-jp] \u6587\u66F8\u901A\u8CA8 (${docCurrency}) \u306E TaxTotal/TaxAmount (IBT-110) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${docCurrencyTaxTotals.length}\u4EF6\uFF09\u3002`,
+      docCurrencyTaxTotals[1]
+    );
+  }
+  const allTaxCats = [
+    ...descendants(root, "TaxCategory"),
+    ...descendants(root, "ClassifiedTaxCategory")
+  ];
+  const allowedCodes = specVersion === "1.2.0" ? ALLOWED_CODES_120 : ALLOWED_CODES_113;
+  checkedRuleCount += 2;
+  for (const cat of allTaxCats) {
+    const ts = child(cat, "TaxScheme");
+    const tsIdNode = ts ? child(ts, "ID") : void 0;
+    const tsId = nodeText(tsIdNode);
+    if (tsIdNode && (!tsId || !/VAT/.test(tsId))) {
+      addViolation(
+        "aligned-ibr-jp-03",
+        `[aligned-ibr-jp-03] TaxScheme/ID \u306F "VAT" \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5B9F\u6E2C: "${tsId ?? ""}"\uFF09\u3002`,
+        tsIdNode
+      );
+    }
+    const codeNode = child(cat, "ID");
+    const code = nodeText(codeNode);
+    if (codeNode && (!code || !allowedCodes.has(code))) {
+      addViolation(
+        "aligned-ibrp-cl-01-jp",
+        `[aligned-ibrp-cl-01-jp] JP PINT ${specVersion} \u3067\u8A31\u5BB9\u3055\u308C\u306A\u3044\u7A0E\u533A\u5206\u30B3\u30FC\u30C9\u3067\u3059\uFF08\u5B9F\u6E2C: "${code ?? ""}"\u3001\u8A31\u5BB9: ${[...allowedCodes].join(", ")}\uFF09\u3002`,
+        codeNode
+      );
+    }
+  }
+  const docAllowanceCharges = children(root, "AllowanceCharge");
+  const allTaxSubtotals = [];
+  for (const tt of taxTotals) {
+    allTaxSubtotals.push(...children(tt, "TaxSubtotal"));
+  }
+  const hasSubtotalCodeO = allTaxSubtotals.some((sub) => {
+    const cat = child(sub, "TaxCategory");
+    return cat !== void 0 && isVatCategory(cat) && nodeText(child(cat, "ID")) === "O";
+  });
+  checkedRuleCount += 2;
+  for (const ac of docAllowanceCharges) {
+    const isCharge = nodeText(child(ac, "ChargeIndicator")) === "true";
+    const cat = child(ac, "TaxCategory");
+    const isVat = cat !== void 0 && isVatCategory(cat);
+    const hasId = isVat && Boolean(nodeText(child(cat, "ID")));
+    const hasPercent = isVat && Boolean(nodeText(child(cat, "Percent")));
+    const okOutsideScope = hasSubtotalCodeO && !hasPercent;
+    if (!(okOutsideScope || hasId && hasPercent)) {
+      const ruleId = isCharge ? "aligned-ibrp-037-jp" : "aligned-ibrp-032-jp";
+      addViolation(
+        ruleId,
+        `[${ruleId}] \u6587\u66F8\u30EC\u30D9\u30EB ${isCharge ? "\u8FFD\u52A0\u8ACB\u6C42 (IBG-21)" : "\u5024\u5F15\u304D (IBG-20)"} \u306F VAT \u7A0E\u533A\u5206\u30B3\u30FC\u30C9\u304A\u3088\u3073\u7A0E\u7387\uFF08\u5BFE\u8C61\u5916 'O' \u4F8B\u5916\u6642\u3092\u9664\u304F\uFF09\u304C\u5FC5\u9808\u3067\u3059\u3002`,
+        ac
+      );
+    }
+  }
+  if (specVersion === "1.2.0") {
+    checkedRuleCount += 1;
+    for (const line of invoiceLines) {
+      const item = child(line, "Item");
+      const ctc = item ? child(item, "ClassifiedTaxCategory") : void 0;
+      const isVat = ctc !== void 0 && isVatCategory(ctc);
+      const id = isVat ? nodeText(child(ctc, "ID")) : null;
+      const pct = isVat ? nodeText(child(ctc, "Percent")) : null;
+      if (!id || !pct && id !== "O") {
+        addViolation(
+          "aligned-ibrp-050-jp",
+          '[aligned-ibrp-050-jp] JP PINT 1.2.0 \u3067\u306F\u5404\u660E\u7D30 (IBG-25) \u306B VAT \u7A0E\u533A\u5206\u30B3\u30FC\u30C9 (IBT-151) \u3068\u7A0E\u7387 (IBT-152, "O" \u4EE5\u5916) \u304C\u5FC5\u9808\u3067\u3059\u3002',
+          line
+        );
+      }
+    }
+  }
+  const usedLineAndDocAcCats = [];
+  for (const line of invoiceLines) {
+    const ctc = child(child(line, "Item") ?? root, "ClassifiedTaxCategory");
+    if (child(line, "Item") && ctc) {
+      usedLineAndDocAcCats.push({ node: ctc, kind: "line" });
+    }
+  }
+  for (const ac of docAllowanceCharges) {
+    const isCharge = nodeText(child(ac, "ChargeIndicator")) === "true";
+    const cat = child(ac, "TaxCategory");
+    if (cat) {
+      usedLineAndDocAcCats.push({ node: cat, kind: isCharge ? "charge" : "allowance" });
+    }
+  }
+  const checkCategoryGroup = (code, prefix) => {
+    checkedRuleCount += 5;
+    const anyUsed = usedLineAndDocAcCats.some(
+      (entry) => isVatCategory(entry.node) && nodeText(child(entry.node, "ID")) === code
+    );
+    const matchingSubtotals = allTaxSubtotals.filter((sub) => {
+      const cat = child(sub, "TaxCategory");
+      return cat !== void 0 && isVatCategory(cat) && nodeText(child(cat, "ID")) === code;
+    });
+    if (anyUsed && matchingSubtotals.length !== 1) {
+      addViolation(
+        `aligned-ibrp-${prefix}-01`,
+        `[aligned-ibrp-${prefix}-01] \u7A0E\u533A\u5206 "${code}" \u3092\u4F7F\u7528\u3059\u308B\u5834\u5408\u3001TaxSubtotal (IBG-23) \u306B "${code}" \u306E\u5185\u8A33\u304C\u3061\u3087\u3046\u30691\u4EF6\u5FC5\u8981\u3067\u3059\uFF08\u691C\u51FA: ${matchingSubtotals.length}\u4EF6\uFF09\u3002`
+      );
+    }
+    for (const entry of usedLineAndDocAcCats) {
+      if (!isVatCategory(entry.node) || nodeText(child(entry.node, "ID")) !== code) continue;
+      const pctNode = child(entry.node, "Percent");
+      const pctDec = parseDecimal(nodeText(pctNode));
+      const ruleNum = entry.kind === "line" ? "05" : entry.kind === "allowance" ? "06" : "07";
+      if (code === "O") {
+        if (pctNode !== void 0) {
+          addViolation(
+            `aligned-ibrp-${prefix}-${ruleNum}`,
+            `[aligned-ibrp-${prefix}-${ruleNum}] \u7A0E\u533A\u5206 "O"\uFF08\u4E0D\u8AB2\u7A0E/\u5BFE\u8C61\u5916\uFF09\u306B\u306F\u7A0E\u7387 (Percent) \u3092\u8A18\u8F09\u3067\u304D\u307E\u305B\u3093\u3002`,
+            pctNode
+          );
+        }
+      } else if (pctDec === null || !isZeroDec(pctDec)) {
+        addViolation(
+          `aligned-ibrp-${prefix}-${ruleNum}`,
+          `[aligned-ibrp-${prefix}-${ruleNum}] \u7A0E\u533A\u5206 "${code}" \u306E\u7A0E\u7387 (Percent) \u306F 0 \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002`,
+          pctNode ?? entry.node
+        );
+      }
+    }
+    for (const sub of matchingSubtotals) {
+      const amtNode = child(sub, "TaxAmount");
+      const amtDec = parseDecimal(nodeText(amtNode));
+      if (amtDec === null || !isZeroDec(amtDec)) {
+        addViolation(
+          `aligned-ibrp-${prefix}-09`,
+          `[aligned-ibrp-${prefix}-09] \u7A0E\u533A\u5206 "${code}" \u306E TaxSubtotal/TaxAmount (IBT-117) \u306F 0 \u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\u3002`,
+          amtNode ?? sub
+        );
+      }
+    }
+  };
+  checkCategoryGroup("E", "e");
+  checkCategoryGroup("G", "g");
+  checkCategoryGroup("O", "o");
+  checkedRuleCount += 6;
+  for (const sub of allTaxSubtotals) {
+    const taxAmtNode = child(sub, "TaxAmount");
+    const taxAmtText = nodeText(taxAmtNode);
+    const taxAmtCurrency = taxAmtNode?.attrs.get("currencyID") ?? null;
+    const taxableNode = child(sub, "TaxableAmount");
+    const taxableText = nodeText(taxableNode);
+    const cat = child(sub, "TaxCategory");
+    const isVat = cat !== void 0 && isVatCategory(cat);
+    const catCode = isVat ? nodeText(child(cat, "ID")) : null;
+    const pctNode = isVat ? child(cat, "Percent") : void 0;
+    const pctText = nodeText(pctNode);
+    if (!taxAmtNode || taxAmtText === null || taxAmtText === "") {
+      addViolation("aligned-ibrp-046", "[aligned-ibrp-046] TaxSubtotal/TaxAmount (IBT-117) \u306F\u5FC5\u9808\u3067\u3059\u3002", sub);
+    } else if (taxAmtCurrency === "JPY" && taxAmtText.includes(".")) {
+      addViolation(
+        "aligned-ibr-jp-06",
+        `[aligned-ibr-jp-06] JPY \u901A\u8CA8\u306E TaxSubtotal/TaxAmount \u306B\u5C0F\u6570\u70B9\u306F\u4F7F\u7528\u3067\u304D\u307E\u305B\u3093\uFF08\u5B9F\u6E2C: "${taxAmtText}"\uFF09\u3002`,
+        taxAmtNode
+      );
+    }
+    if (!catCode) {
+      addViolation("aligned-ibrp-047", "[aligned-ibrp-047] TaxSubtotal/TaxCategory/ID (IBT-118, VAT) \u306F\u5FC5\u9808\u3067\u3059\u3002", sub);
+    }
+    if (!pctText && catCode !== "O") {
+      addViolation(
+        "aligned-ibrp-048",
+        '[aligned-ibrp-048] TaxSubtotal/TaxCategory/Percent (IBT-119) \u306F "O" \u4EE5\u5916\u3067\u5FC5\u9808\u3067\u3059\u3002',
+        sub
+      );
+    }
+    const isDocCurrencySub = docCurrency !== null && (taxAmtCurrency === docCurrency || taxAmtCurrency === null);
+    if (isDocCurrencySub) {
+      if (!taxableNode || taxableText === null || taxableText === "") {
+        addViolation(
+          "aligned-ibrp-045",
+          "[aligned-ibrp-045] \u6587\u66F8\u901A\u8CA8\u306E TaxSubtotal/TaxableAmount (IBT-116) \u306F\u5FC5\u9808\u3067\u3059\u3002",
+          sub
+        );
+      } else {
+        const taxableDec = parseDecimal(taxableText);
+        const taxAmtDec = parseDecimal(taxAmtText);
+        const pctDec = parseDecimal(pctText);
+        if (taxableDec !== null && taxAmtDec !== null && catCode !== null) {
+          if (catCode === "O") {
+            if (pctNode !== void 0 || !isZeroDec(taxAmtDec)) {
+              addViolation(
+                "aligned-ibrp-051-jp",
+                '[aligned-ibrp-051-jp] \u7A0E\u533A\u5206 "O" \u306E TaxSubtotal \u3067\u306F Percent \u306A\u3057\u30FBTaxAmount = 0 \u304C\u5FC5\u8981\u3067\u3059\u3002',
+                sub
+              );
+            }
+          } else if (pctDec !== null) {
+            if (roundHalfAwayFromZeroInt(pctDec) === 0n) {
+              if (!isZeroDec(taxAmtDec)) {
+                addViolation(
+                  "aligned-ibrp-051-jp",
+                  `[aligned-ibrp-051-jp] \u7A0E\u7387 0% \u306E TaxSubtotal/TaxAmount \u306F 0 \u304C\u5FC5\u8981\u3067\u3059\uFF08\u5B9F\u6E2C: "${taxAmtText}"\uFF09\u3002`,
+                  taxAmtNode ?? sub
+                );
+              }
+            } else {
+              const exact = mulDec(taxableDec, pctDec);
+              const den = pow10(exact.scale + 2);
+              const lowerInt = floorDivBigInt(exact.scaled, den);
+              const upperInt = ceilDivBigInt(exact.scaled, den);
+              const lowerDec = { scaled: lowerInt, scale: 0 };
+              const upperDec = { scaled: upperInt, scale: 0 };
+              const normLo = normalizeScale(lowerDec, taxAmtDec);
+              const normHi = normalizeScale(upperDec, taxAmtDec);
+              if (normLo.b < normLo.a || normHi.b > normHi.a) {
+                addViolation(
+                  "aligned-ibrp-051-jp",
+                  `[aligned-ibrp-051-jp] \u7A0E\u984D (${taxAmtText}) \u304C\u8A31\u5BB9\u7BC4\u56F2 [${lowerInt.toString()}, ${upperInt.toString()}] \u306E\u7BC4\u56F2\u5916\u3067\u3059\u3002`,
+                  taxAmtNode ?? sub
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  const paymentMeansList = children(root, "PaymentMeans");
+  checkedRuleCount += 5;
+  for (const pm of paymentMeansList) {
+    const code = nodeText(child(pm, "PaymentMeansCode"));
+    if (!code) {
+      addViolation("aligned-ibrp-049", "[aligned-ibrp-049] PaymentMeansCode (IBT-081) \u306F\u5FC5\u9808\u3067\u3059\u3002", pm);
+    }
+    if (code === "30" || code === "58") {
+      const acct = child(pm, "PayeeFinancialAccount");
+      if (acct && !nodeText(child(acct, "ID"))) {
+        addViolation(
+          "aligned-ibrp-016",
+          "[aligned-ibrp-016] \u632F\u8FBC (30/58) \u306E PayeeFinancialAccount/ID (IBT-084) \u306F\u5FC5\u9808\u3067\u3059\u3002",
+          acct
+        );
+      }
+    }
+    const card = child(pm, "CardAccount");
+    if (card) {
+      const pan = nodeText(child(card, "PrimaryAccountNumberID")) ?? "";
+      if (pan.length < 4 || pan.length > 6) {
+        addViolation(
+          "aligned-ibrp-017",
+          `[aligned-ibrp-017] \u30AB\u30FC\u30C9\u756A\u53F7\u672B\u5C3E (IBT-087) \u306F4\u301C6\u6841\u3067\u3042\u308B\u5FC5\u8981\u304C\u3042\u308A\u307E\u3059\uFF08\u5B9F\u6E2C: ${pan.length}\u6841\uFF09\u3002`,
+          card
+        );
+      }
+    }
+    if (code === "49" || code === "59") {
+      const mandate = child(pm, "PaymentMandate");
+      if (!mandate || !nodeText(child(mandate, "ID"))) {
+        addViolation(
+          "aligned-ibrp-019",
+          "[aligned-ibrp-019] \u53E3\u5EA7\u632F\u66FF (49/59) \u3067\u306F PaymentMandate/ID (IBT-089) \u304C\u5FC5\u9808\u3067\u3059\u3002",
+          pm
+        );
+      }
+    }
+  }
+  if (specVersion === "1.2.0") {
+    const pmPaymentIds = paymentMeansList.flatMap((pm) => children(pm, "PaymentID"));
+    if (pmPaymentIds.length > 1) {
+      addViolation(
+        "aligned-ibrp-014",
+        `[aligned-ibrp-014] JP PINT 1.2.0 \u3067\u306F PaymentMeans/PaymentID (IBT-083) \u306F\u6700\u59271\u4EF6\u3067\u3059\uFF08\u691C\u51FA: ${pmPaymentIds.length}\u4EF6\uFF09\u3002`,
+        pmPaymentIds[1]
+      );
+    }
+  } else {
+    const distinctIds = new Set(
+      descendants(root, "PaymentID").map((n) => nodeText(n) ?? "").filter((v2) => v2.length > 0)
+    );
+    if (distinctIds.size > 1) {
+      addViolation(
+        "aligned-ibrp-014",
+        `[aligned-ibrp-014] \u7570\u306A\u308B PaymentID (IBT-083) \u304C\u8907\u6570\u6307\u5B9A\u3055\u308C\u3066\u3044\u307E\u3059\uFF08\u691C\u51FA: ${distinctIds.size}\u7A2E\uFF09\u3002`
+      );
+    }
+  }
+  if (lmtNode) {
+    checkedRuleCount += 3;
+    const lineExtSum = invoiceLines.reduce((acc, line) => {
+      const v2 = parseDecimal(nodeText(child(line, "LineExtensionAmount")));
+      if (v2 === null || acc === null) return null;
+      return addDec(acc, v2);
+    }, { scaled: 0n, scale: 0 });
+    const lmtLineExt = parseDecimal(nodeText(child(lmtNode, "LineExtensionAmount")));
+    if (lineExtSum !== null && lmtLineExt !== null && !eqDec(lmtLineExt, lineExtSum)) {
+      addViolation(
+        "ibr-co-10",
+        `[ibr-co-10] LegalMonetaryTotal/LineExtensionAmount (${nodeText(child(lmtNode, "LineExtensionAmount"))}) \u304C\u660E\u7D30\u5408\u8A08\u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\u3002`,
+        child(lmtNode, "LineExtensionAmount") ?? lmtNode
+      );
+    }
+    const allowanceTotal = parseDecimal(nodeText(child(lmtNode, "AllowanceTotalAmount"))) ?? {
+      scaled: 0n,
+      scale: 0
+    };
+    const chargeTotal = parseDecimal(nodeText(child(lmtNode, "ChargeTotalAmount"))) ?? {
+      scaled: 0n,
+      scale: 0
+    };
+    const taxExcl = parseDecimal(nodeText(child(lmtNode, "TaxExclusiveAmount")));
+    if (lmtLineExt !== null && taxExcl !== null) {
+      const expectedTaxExcl = addDec(subDec(lmtLineExt, allowanceTotal), chargeTotal);
+      if (!eqDec(taxExcl, expectedTaxExcl)) {
+        addViolation(
+          "ibr-co-13",
+          `[ibr-co-13] LegalMonetaryTotal/TaxExclusiveAmount (${nodeText(child(lmtNode, "TaxExclusiveAmount"))}) \u304C LineExtensionAmount - Allowance + Charge \u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\u3002`,
+          child(lmtNode, "TaxExclusiveAmount") ?? lmtNode
+        );
+      }
+    }
+    const taxIncl = parseDecimal(nodeText(child(lmtNode, "TaxInclusiveAmount")));
+    const docTaxTotalNode = docCurrencyTaxTotals.length === 1 ? child(docCurrencyTaxTotals[0], "TaxAmount") : taxTotals.length === 1 ? child(taxTotals[0], "TaxAmount") : void 0;
+    const docTaxAmt = parseDecimal(nodeText(docTaxTotalNode));
+    if (taxExcl !== null && taxIncl !== null && docTaxAmt !== null) {
+      const expectedTaxIncl = addDec(taxExcl, docTaxAmt);
+      if (!eqDec(taxIncl, expectedTaxIncl)) {
+        addViolation(
+          "ibr-co-15",
+          `[ibr-co-15] LegalMonetaryTotal/TaxInclusiveAmount (${nodeText(child(lmtNode, "TaxInclusiveAmount"))}) \u304C TaxExclusiveAmount + TaxAmount \u3068\u4E00\u81F4\u3057\u307E\u305B\u3093\u3002`,
+          child(lmtNode, "TaxInclusiveAmount") ?? lmtNode
+        );
+      }
+    }
+  }
+  const passed = violations.length === 0;
+  return {
+    profile: "jp-pint-schematron",
+    spec_version: specVersion,
+    input_sha256: inputSha256,
+    overall_status: passed ? "PASS" : "FAIL",
+    exit_code: passed ? 0 : 1,
+    checked_rule_count: checkedRuleCount,
+    violation_count: violations.length,
+    violations,
+    unverified_scope: [...DEFAULT_UNVERIFIED_SCOPE],
+    llm_calls: 0
+  };
+}
 
 // core/adapters/jp-pint-xml.ts
 var MAX_JP_PINT_XML_BYTES = 1024 * 1024;
-var KEY_CONTAINERS = /* @__PURE__ */ new Set([
+var KEY_CONTAINERS2 = /* @__PURE__ */ new Set([
   "Invoice",
   "InvoiceLine",
   "TaxTotal",
@@ -39924,7 +41237,7 @@ var KEY_CONTAINERS = /* @__PURE__ */ new Set([
   "ClassifiedTaxCategory",
   "TaxCategory"
 ]);
-function decodeXmlEntities(raw) {
+function decodeXmlEntities3(raw) {
   const decodePlain = (text) => text.replace(/&#x([0-9a-fA-F]+);/g, (_m, hex3) => {
     const cp = Number.parseInt(hex3, 16);
     return Number.isFinite(cp) && cp >= 0 && cp <= 1114111 ? String.fromCodePoint(cp) : "";
@@ -39946,9 +41259,9 @@ function decodeXmlEntities(raw) {
   return out;
 }
 function computeSha256(input2) {
-  return createHash2("sha256").update(input2, "utf8").digest("hex");
+  return createHash3("sha256").update(input2, "utf8").digest("hex");
 }
-function buildLineStarts(text) {
+function buildLineStarts2(text) {
   const starts = [0];
   for (let i = 0; i < text.length; i++) {
     const ch = text.charCodeAt(i);
@@ -40015,7 +41328,7 @@ function maskElementBlocksPreservingLayout(text, elementNamePattern) {
 function trimXmlWhitespace(value) {
   return value.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
 }
-function localName(tag) {
+function localName2(tag) {
   const idx = tag.indexOf(":");
   return idx >= 0 ? tag.slice(idx + 1) : tag;
 }
@@ -40026,9 +41339,9 @@ function findUnbalancedKeyTag(xml, lineStarts) {
   let match;
   while ((match = tagRe.exec(withoutCdata)) !== null) {
     const full = match[0];
-    const name = localName(match[1] ?? "");
+    const name = localName2(match[1] ?? "");
     const selfClosing = match[2] === "/";
-    if (!KEY_CONTAINERS.has(name)) continue;
+    if (!KEY_CONTAINERS2.has(name)) continue;
     const tagStart = match.index;
     const tagEnd = match.index + full.length;
     if (full.startsWith("</")) {
@@ -40077,14 +41390,14 @@ function extractFirstTextWithLocation(xml, baseOffset, elementName, lineStarts) 
   if (blocks.length === 0) return { value: null };
   const first = blocks[0];
   return {
-    value: decodeXmlEntities(trimXmlWhitespace(first.content)),
+    value: decodeXmlEntities3(trimXmlWhitespace(first.content)),
     location: spanToLocation(lineStarts, first.tagStart, first.tagEnd)
   };
 }
 function extractFirstText(xml, elementName) {
   const blocks = extractAllBlocksWithLocation(xml, 0, elementName);
   if (blocks.length === 0) return null;
-  return decodeXmlEntities(trimXmlWhitespace(blocks[0].content));
+  return decodeXmlEntities3(trimXmlWhitespace(blocks[0].content));
 }
 function extractFirstAttr(xml, elementName, attrName) {
   const re = new RegExp(`<(?:[a-zA-Z_][\\w.-]*:)?${elementName}\\b([^<>]*?)>`);
@@ -40094,14 +41407,14 @@ function extractFirstAttr(xml, elementName, attrName) {
   const attrRe = new RegExp(`(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
   const am = attrRe.exec(attrs);
   if (!am) return null;
-  return decodeXmlEntities(trimXmlWhitespace(am[1] ?? am[2] ?? ""));
+  return decodeXmlEntities3(trimXmlWhitespace(am[1] ?? am[2] ?? ""));
 }
 function parseFiniteNumber(raw) {
   if (raw === null || raw.trim() === "") return null;
   const n = Number(raw.trim());
   return Number.isFinite(n) ? n : null;
 }
-function detectSpecVersion(customizationId) {
+function detectSpecVersion2(customizationId) {
   if (!customizationId) return "unknown";
   if (/1\.2(?:\.0)?\b|pint-jp.*1\.2/i.test(customizationId)) return "1.2.0";
   if (/1\.1(?:\.3)?\b|pint-jp.*1\.1/i.test(customizationId)) return "1.1.3";
@@ -40159,7 +41472,7 @@ function parseJpPintInvoiceXml(xmlRaw) {
       location: defaultLoc
     };
   }
-  const lineStarts = buildLineStarts(withoutBom);
+  const lineStarts = buildLineStarts2(withoutBom);
   const xxeMatch = /<!\s*(DOCTYPE|ENTITY)\b/i.exec(withoutBom);
   if (xxeMatch) {
     const loc = spanToLocation(lineStarts, xxeMatch.index, xxeMatch.index + xxeMatch[0].length);
@@ -40196,7 +41509,7 @@ function parseJpPintInvoiceXml(xmlRaw) {
   const defaultNamespace = extractFirstAttr(masked, "Invoice", "xmlns");
   const customizationExtracted = extractFirstTextWithLocation(masked, 0, "CustomizationID", lineStarts);
   const customizationId = customizationExtracted.value;
-  const detectedSpecVersion = detectSpecVersion(customizationId);
+  const detectedSpecVersion = detectSpecVersion2(customizationId);
   const issueDate = extractFirstText(masked, "IssueDate");
   const docWithoutLines = maskElementBlocksPreservingLayout(masked, "InvoiceLine");
   const documentCurrencyCode = extractFirstText(docWithoutLines, "DocumentCurrencyCode");
@@ -40221,7 +41534,7 @@ function parseJpPintInvoiceXml(xmlRaw) {
     }
   );
   const buyerRefBlocks = extractAllBlocksWithLocation(masked, 0, "BuyerReference");
-  const ibt010Val = buyerRefBlocks.length > 0 ? decodeXmlEntities(trimXmlWhitespace(buyerRefBlocks[0].content)) : null;
+  const ibt010Val = buyerRefBlocks.length > 0 ? decodeXmlEntities3(trimXmlWhitespace(buyerRefBlocks[0].content)) : null;
   const ibt010AllLocations = buyerRefBlocks.map(
     (b) => spanToLocation(lineStarts, b.tagStart, b.tagEnd)
   );
@@ -40231,6 +41544,36 @@ function parseJpPintInvoiceXml(xmlRaw) {
     const idBlock = extractAllBlocksWithLocation(b.content, b.contentStart, "ID")[0];
     return idBlock ? spanToLocation(lineStarts, idBlock.tagStart, idBlock.tagEnd) : spanToLocation(lineStarts, b.tagStart, b.tagEnd);
   });
+  let ibt031Location;
+  let ibt031FirstFallback;
+  const supplierBlocks = extractAllBlocksWithLocation(masked, 0, "AccountingSupplierParty");
+  for (const supBlock of supplierBlocks) {
+    const ptsBlocks = extractAllBlocksWithLocation(
+      supBlock.content,
+      supBlock.contentStart,
+      "PartyTaxScheme"
+    );
+    for (const ptsBlock of ptsBlocks) {
+      const cidBlock = extractAllBlocksWithLocation(
+        ptsBlock.content,
+        ptsBlock.contentStart,
+        "CompanyID"
+      )[0];
+      if (!cidBlock) continue;
+      const cidLoc = spanToLocation(lineStarts, cidBlock.tagStart, cidBlock.tagEnd);
+      if (!ibt031FirstFallback) ibt031FirstFallback = cidLoc;
+      const taxSchemeInner = extractAllBlocksWithLocation(
+        ptsBlock.content,
+        ptsBlock.contentStart,
+        "TaxScheme"
+      )[0];
+      const schemeId = taxSchemeInner ? extractFirstText(taxSchemeInner.content, "ID")?.trim() : null;
+      if (schemeId?.toUpperCase() === "VAT" && !ibt031Location) {
+        ibt031Location = cidLoc;
+      }
+    }
+  }
+  ibt031Location = ibt031Location ?? ibt031FirstFallback;
   const lineBlocks = extractAllBlocksWithLocation(masked, 0, "InvoiceLine");
   const invoiceLineLocations = [];
   const invoiceLines = lineBlocks.map((block, idx) => {
@@ -40316,6 +41659,7 @@ function parseJpPintInvoiceXml(xmlRaw) {
         ...ibt010AllLocations.length > 0 ? { ibt_010_all: ibt010AllLocations } : {},
         ...ibt011AllLocations[0] ? { ibt_011_project_reference: ibt011AllLocations[0] } : {},
         ...ibt011AllLocations.length > 0 ? { ibt_011_all: ibt011AllLocations } : {},
+        ...ibt031Location ? { ibt_031_supplier_tax_id: ibt031Location } : {},
         invoice_lines: invoiceLineLocations,
         tax_subtotals: taxSubtotalLocations
       }
@@ -40449,6 +41793,84 @@ function verifyJpPintInvoiceXml(xmlRaw, options) {
         reason: subLoc && (roundingRes.status === "FAIL" || roundingRes.status === "REVIEW") ? `${roundingRes.reason}${formatLocationSuffix(subLoc)}` : roundingRes.reason,
         ...subLoc ? { location: subLoc } : {}
       });
+    }
+  }
+  if (options.check_t_number !== false) {
+    const extractedT = extractSupplierTNumberFromXml(xmlRaw);
+    const shouldEvaluateTNumber = options.check_t_number === true || options.issuer_entity_type !== void 0 || !extractedT.ok || extractedT.data.found;
+    if (shouldEvaluateTNumber) {
+      const tRes = evaluateSupplierTNumberFromXml(xmlRaw, {
+        ...options.issuer_entity_type !== void 0 ? { issuer_entity_type: options.issuer_entity_type } : {}
+      });
+      const tLoc = data.locations.ibt_031_supplier_tax_id;
+      const shouldAppendLoc = tLoc !== void 0 && (tRes.status === "FAIL" || tRes.status === "REVIEW") && !tRes.reason.includes("[\u884C ");
+      results.push({
+        ...tRes,
+        reason: shouldAppendLoc ? `${tRes.reason}${formatLocationSuffix(tLoc)}` : tRes.reason,
+        ...tLoc ? { location: tLoc } : {}
+      });
+    }
+  }
+  if (options.schematron === true) {
+    const sch = verifyJpPintSchematronConformance(xmlRaw, { spec_version: specVersion });
+    const pintRule = requireRuleById("JP-INV-01-PINT");
+    const pintCitation = toRuleCitation(pintRule);
+    if (sch.overall_status === "ERROR") {
+      const errCode = sch.error_code ?? "XML_ERROR";
+      const errMsg = sch.error_message ?? "Schematron XML\u89E3\u6790\u30A8\u30E9\u30FC";
+      results.push({
+        status: "ERROR",
+        rule_id: pintRule.rule_id,
+        expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron \u89E3\u6790\u53EF\u80FD\u306A UBL 2.1 Invoice XML`,
+        actual_summary: errCode,
+        reason: errMsg,
+        diffs: [
+          {
+            field: errCode,
+            label: "JP PINT Schematron \u89E3\u6790",
+            expected: "\u59A5\u5F53\u306A UBL 2.1 Invoice XML",
+            actual: errCode,
+            reason: errMsg,
+            severity: "critical"
+          }
+        ],
+        citation: pintCitation,
+        unverified_scope: sch.unverified_scope
+      });
+    } else if (sch.overall_status === "PASS") {
+      results.push({
+        status: "PASS",
+        rule_id: pintRule.rule_id,
+        expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron \u6574\u5408\u6027\uFF08${sch.checked_rule_count}\u898F\u5247\uFF09`,
+        actual_summary: `\u9055\u53CD 0\u4EF6\uFF08${sch.checked_rule_count}\u898F\u5247\u691C\u67FB\u6E08\uFF09`,
+        reason: `OpenPeppol JP PINT ${sch.spec_version} Schematron \u4E3B\u8981\u6574\u5408\u6027\uFF08${sch.checked_rule_count}\u898F\u5247\uFF1Aaligned-ibr-*\u30FBibr-co-* \u91D1\u984D\u30D0\u30E9\u30F3\u30B9\u7B49\uFF09\u306B\u9069\u5408\u3057\u3066\u3044\u307E\u3059\u3002`,
+        diffs: [],
+        citation: pintCitation,
+        unverified_scope: sch.unverified_scope
+      });
+    } else {
+      for (const v2 of sch.violations) {
+        results.push({
+          status: "FAIL",
+          rule_id: pintRule.rule_id,
+          expected_summary: `OpenPeppol JP PINT ${sch.spec_version} Schematron \u898F\u5247 [${v2.rule_id}] \u9069\u5408`,
+          actual_summary: `Schematron \u9055\u53CD [${v2.rule_id}]`,
+          reason: `[${v2.rule_id}] ${v2.message}${v2.location ? formatLocationSuffix(v2.location) : ""}`,
+          diffs: [
+            {
+              field: v2.rule_id,
+              label: `JP PINT Schematron (${v2.rule_id})`,
+              expected: "\u9069\u5408\uFF08fatal\u9055\u53CD\u306A\u3057\uFF09",
+              actual: v2.message,
+              reason: v2.message,
+              severity: "critical"
+            }
+          ],
+          citation: pintCitation,
+          unverified_scope: sch.unverified_scope,
+          ...v2.location ? { location: v2.location } : {}
+        });
+      }
     }
   }
   const counts = countResults(results.map((r2) => r2.status));
@@ -40712,11 +42134,20 @@ function runInlineXmlVerification(input2, options = {}) {
     expected_id: input2.expected_id ?? null,
     ...input2.spec_version ? { spec_version: input2.spec_version } : {},
     ...input2.rounding_mode ? { rounding_mode: input2.rounding_mode } : {},
-    ...input2.data_as_of ? { data_as_of: input2.data_as_of } : {}
+    ...input2.data_as_of ? { data_as_of: input2.data_as_of } : {},
+    ...input2.issuer_entity_type !== void 0 ? { issuer_entity_type: input2.issuer_entity_type } : {},
+    ...input2.check_t_number !== void 0 ? { check_t_number: input2.check_t_number } : {},
+    ...input2.schematron !== void 0 ? { schematron: input2.schematron } : {}
   });
   const issueDate = xmlReport.parsed_summary?.issue_date ?? null;
   const dataAsOf = input2.data_as_of ?? (issueDate && /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? issueDate : "2026-12-24");
-  const unverifiedSet = new Set(DEFAULT_INLINE_XML_UNVERIFIED);
+  const unverifiedSet = new Set(
+    input2.schematron === true ? [
+      "\u5B9F\u969B\u306E GEPS / GECS \u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u9001\u4FE1\u304A\u3088\u3073\u53D7\u4ED8\u7D50\u679C",
+      "\u516C\u5F0F Saxon/XSLT \u306B\u3088\u308B\u5B8C\u5168\u306A PINT-UBL-validation-preprocessed.sch \u304A\u3088\u3073\u5168 UN/ECE \u30B3\u30FC\u30C9\u30EA\u30B9\u30C8\u306E\u7DB2\u7F85\u7167\u5408\uFF08\u672C\u5B9F\u884C\u3067\u306F\u5185\u8535 Schematron \u4E3B\u8981\u898F\u5247\u3092\u691C\u67FB\u6E08\uFF09",
+      "\u9069\u6CD5\u6027\u30FB\u7A0E\u52D9\u5224\u65AD"
+    ] : DEFAULT_INLINE_XML_UNVERIFIED
+  );
   let results;
   if (xmlReport.error_code) {
     const pintRule = requireRuleById("JP-INV-01-PINT");
@@ -40840,7 +42271,7 @@ function formatReportAsText(report) {
 }
 
 // server/index.ts
-var PLUGIN_VERSION = "0.6.0";
+var PLUGIN_VERSION = "0.6.1";
 var UI_RESOURCE_URI = "ui://takumi-loop/result.html";
 function resolveUiHtmlPath() {
   const here = dirname(fileURLToPath(import.meta.url));
@@ -40937,7 +42368,7 @@ function createTakumiMcpServer() {
     "takumi_verify_xml",
     {
       title: "Takumi Loop JP PINT XML \u691C\u8A3C",
-      description: "\u30A4\u30F3\u30E9\u30A4\u30F3\u3067\u6E21\u3055\u308C\u305F JP PINT UBL 2.1 Invoice XML \u6587\u5B57\u5217\u3092\u30E1\u30E2\u30EA\u4E0A\u3067\u6C7A\u5B9A\u8AD6\u7684\u306B\u691C\u8A3C\u3057\u307E\u3059\uFF08GEPS / GECS / JP PINT / \u7AEF\u6570\u51E6\u7406\u30FBLLM\u547C\u51FA0\u56DE\uFF09\u3002XXE\u5BA3\u8A00\uFF08<!DOCTYPE / <!ENTITY\uFF09\u306F ERROR \u62D2\u5426\u3057\u3001\u30D5\u30A1\u30A4\u30EB\u30D1\u30B9\u30FBURL\u30FB\u30B3\u30DE\u30F3\u30C9\u306F\u53D7\u3051\u4ED8\u3051\u307E\u305B\u3093\u3002Deterministically verifies raw JP PINT UBL 2.1 XML text in-memory without file paths, URLs, or commands.",
+      description: "\u30A4\u30F3\u30E9\u30A4\u30F3\u3067\u6E21\u3055\u308C\u305F JP PINT UBL 2.1 Invoice XML \u6587\u5B57\u5217\u3092\u30E1\u30E2\u30EA\u4E0A\u3067\u6C7A\u5B9A\u8AD6\u7684\u306B\u691C\u8A3C\u3057\u307E\u3059\uFF08GEPS / GECS / JP PINT / \u7AEF\u6570\u51E6\u7406 / IBT-031 T\u756A\u53F7\u69CB\u6587\u30FB\u6CD5\u4EBAMod-9 / \u30AA\u30D7\u30B7\u30E7\u30F3\u3067 OpenPeppol JP PINT Schematron \u6574\u5408\u6027\u30FBLLM\u547C\u51FA0\u56DE\uFF09\u3002XXE\u5BA3\u8A00\uFF08<!DOCTYPE / <!ENTITY\uFF09\u306F ERROR \u62D2\u5426\u3057\u3001\u30D5\u30A1\u30A4\u30EB\u30D1\u30B9\u30FBURL\u30FB\u30B3\u30DE\u30F3\u30C9\u306F\u53D7\u3051\u4ED8\u3051\u307E\u305B\u3093\u3002Deterministically verifies raw JP PINT UBL 2.1 XML text in-memory (including IBT-031 T-number and optional Schematron conformance) without file paths, URLs, or commands.",
       inputSchema: VerifyXmlInputSchema.shape,
       outputSchema: VerificationRunReportSchema.shape,
       annotations: {

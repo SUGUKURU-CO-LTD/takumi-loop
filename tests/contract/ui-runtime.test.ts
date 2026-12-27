@@ -273,7 +273,7 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
     };
     expect(initParams.protocolVersion).toBe('2026-01-26');
     expect(initParams.appCapabilities).toEqual({});
-    expect(initParams.appInfo.version).toBe('0.6.0');
+    expect(initParams.appInfo.version).toBe('0.6.1');
 
     h.postFromHost({
       jsonrpc: '2.0',
@@ -845,5 +845,49 @@ describe('MCP Apps inline UI runtime execution (server/ui/result.html)', () => {
       error: { message: 'context denied' },
     });
     expect(hWith.getElement('takumi-notice').textContent).toContain('context denied');
+  });
+
+  it('preserves v0.6.1 inline XML options (issuer_entity_type, check_t_number, schematron) on rerun', () => {
+    const h = createHarness();
+    const xmlPayload = '<Invoice><cbc:ID>1</cbc:ID></Invoice>';
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-input',
+      params: {
+        arguments: {
+          xml: xmlPayload,
+          buyer_designated_destination: 'GEPS',
+          issuer_entity_type: 'corporation',
+          check_t_number: true,
+          schematron: true,
+        },
+      },
+    });
+    const report = runSyntheticVerification(['inv01-gecs-fixed-pass']);
+    h.postFromHost({
+      jsonrpc: '2.0',
+      method: 'ui/notifications/tool-result',
+      params: {
+        structuredContent: {
+          ...report,
+          target_commit_sha: 'inline-xml',
+          results: report.results.map((r) => ({ ...r, case_id: 'inline-xml' })),
+        },
+      },
+    });
+    const selectEl = h.getElement('case-select');
+    selectEl.value = 'inline-xml';
+    h.getElement('btn-rerun').dispatchEvent({ type: 'click' });
+    const rerunReq = [...h.postedMessages].reverse().find((m) => m.method === 'tools/call')!;
+    expect(rerunReq).toBeDefined();
+    const params = rerunReq.params as { name: string; arguments: Record<string, unknown> };
+    expect(params.name).toBe('takumi_verify_xml');
+    expect(params.arguments).toMatchObject({
+      xml: xmlPayload,
+      buyer_designated_destination: 'GEPS',
+      issuer_entity_type: 'corporation',
+      check_t_number: true,
+      schematron: true,
+    });
   });
 });

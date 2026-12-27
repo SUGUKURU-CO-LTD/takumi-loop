@@ -3,7 +3,7 @@ description: "Deterministic Japanese business-logic verification (JP PINT XML / 
 
 inputs:
   profile:
-    description: "Verification profile: verify-all | jp-invoice | jp-issuer"
+    description: "Verification profile: verify-all | jp-invoice | jp-pint-schematron | jp-issuer"
     required: false
     default: "verify-all"
   input:
@@ -34,6 +34,18 @@ inputs:
     description: "Optional expected fulfillment number (GEPS) or invoice ID (GECS)"
     required: false
     default: ""
+  issuer-type:
+    description: "Optional independent issuer entity type for IBT-031 Mod-9 checking: corporation | individual_or_association | unspecified"
+    required: false
+    default: ""
+  check-t-number:
+    description: "Explicitly force IBT-031 T-number presence checking even if AccountingSupplierParty is omitted (true | false)"
+    required: false
+    default: "false"
+  schematron:
+    description: "Also run OpenPeppol JP PINT Schematron conformance rules on jp-invoice profile (true | false)"
+    required: false
+    default: "false"
   mode:
     description: "advisory (default, never blocks merge) or strict (propagates exit code 0/1/2/3)"
     required: false
@@ -74,6 +86,9 @@ runs:
         TAKUMI_SPEC: ${{ inputs.spec }}
         TAKUMI_ROUNDING: ${{ inputs.rounding }}
         TAKUMI_EXPECTED_ID: ${{ inputs.expected-id }}
+        TAKUMI_ISSUER_TYPE: ${{ inputs.issuer-type }}
+        TAKUMI_CHECK_T_NUMBER: ${{ inputs.check-t-number }}
+        TAKUMI_SCHEMATRON: ${{ inputs.schematron }}
         TAKUMI_MODE: ${{ inputs.mode }}
       run: |
         set +e
@@ -121,7 +136,7 @@ runs:
 
         OUTPUT_FORMAT="json"
         SARIF_FILE=""
-        if [ "${TAKUMI_SARIF}" = "true" ] && { [ "${TAKUMI_PROFILE}" = "verify-all" ] || [ "${TAKUMI_PROFILE}" = "jp-invoice" ] || [ "${TAKUMI_PROFILE}" = "jp-issuer" ]; }; then
+        if [ "${TAKUMI_SARIF}" = "true" ] && { [ "${TAKUMI_PROFILE}" = "verify-all" ] || [ "${TAKUMI_PROFILE}" = "jp-invoice" ] || [ "${TAKUMI_PROFILE}" = "jp-pint-schematron" ] || [ "${TAKUMI_PROFILE}" = "jp-issuer" ]; }; then
           OUTPUT_FORMAT="sarif"
           SARIF_FILE="${REPORT_BASE}.sarif"
         fi
@@ -140,6 +155,11 @@ runs:
             if [ -n "${TAKUMI_SPEC}" ]; then ARGS+=("--spec" "${TAKUMI_SPEC}"); fi
             if [ -n "${TAKUMI_ROUNDING}" ]; then ARGS+=("--rounding" "${TAKUMI_ROUNDING}"); fi
             if [ -n "${TAKUMI_EXPECTED_ID}" ]; then ARGS+=("--expected-id" "${TAKUMI_EXPECTED_ID}"); fi
+            if [ -n "${TAKUMI_ISSUER_TYPE}" ]; then ARGS+=("--issuer-type" "${TAKUMI_ISSUER_TYPE}"); fi
+            if [ "${TAKUMI_CHECK_T_NUMBER}" = "true" ]; then ARGS+=("--check-t-number"); fi
+            if [ "${TAKUMI_SCHEMATRON}" = "true" ]; then ARGS+=("--schematron"); fi
+          elif [ "${TAKUMI_PROFILE}" = "jp-pint-schematron" ]; then
+            if [ -n "${TAKUMI_SPEC}" ]; then ARGS+=("--spec" "${TAKUMI_SPEC}"); fi
           fi
         fi
 
