@@ -379,6 +379,11 @@ export function runInlineXmlVerification(
     ...(input.spec_version ? { spec_version: input.spec_version } : {}),
     ...(input.rounding_mode ? { rounding_mode: input.rounding_mode } : {}),
     ...(input.data_as_of ? { data_as_of: input.data_as_of } : {}),
+    ...(input.issuer_entity_type !== undefined
+      ? { issuer_entity_type: input.issuer_entity_type }
+      : {}),
+    ...(input.check_t_number !== undefined ? { check_t_number: input.check_t_number } : {}),
+    ...(input.schematron !== undefined ? { schematron: input.schematron } : {}),
   });
 
   const issueDate = xmlReport.parsed_summary?.issue_date ?? null;
@@ -386,7 +391,15 @@ export function runInlineXmlVerification(
     input.data_as_of ??
     (issueDate && /^\d{4}-\d{2}-\d{2}$/.test(issueDate) ? issueDate : '2026-12-24');
 
-  const unverifiedSet = new Set<string>(DEFAULT_INLINE_XML_UNVERIFIED);
+  const unverifiedSet = new Set<string>(
+    input.schematron === true
+      ? [
+          '実際の GEPS / GECS ネットワーク送信および受付結果',
+          '公式 Saxon/XSLT による完全な PINT-UBL-validation-preprocessed.sch および全 UN/ECE コードリストの網羅照合（本実行では内蔵 Schematron 主要規則を検査済）',
+          '適法性・税務判断',
+        ]
+      : DEFAULT_INLINE_XML_UNVERIFIED,
+  );
   let results: CaseVerificationResult[];
 
   if (xmlReport.error_code) {

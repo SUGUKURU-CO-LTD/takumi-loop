@@ -329,6 +329,24 @@ export const VerifyXmlInputSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .describe('データ基準日 YYYY-MM-DD（省略時は XML の IssueDate または既定値）。'),
+    issuer_entity_type: z
+      .enum(['corporation', 'individual_or_association', 'unspecified'])
+      .optional()
+      .describe(
+        '売り手の事業者種別（独立入力。XML 内の T番号からは推定しません。corporation 指定時のみ Mod-9 不一致を FAIL とし、未指定時は個人事業者等の誤排除防止のため REVIEW とします）。',
+      ),
+    check_t_number: z
+      .boolean()
+      .optional()
+      .describe(
+        '売り手登録番号（IBT-031 / JP-INV-05-T-NUMBER）検証の明示 ON/OFF（省略時は XML 内に売り手 PartyTaxScheme/CompanyID が存在する場合、または issuer_entity_type 指定時に自動検証。true 指定時は IBT-031 欠落も REVIEW 検出）。',
+      ),
+    schematron: z
+      .boolean()
+      .optional()
+      .describe(
+        'true 指定時、OpenPeppol JP PINT（1.1.3 / 1.2.0）Schematron 整合性規則（aligned-ibr-* / ibr-co-* 金額バランス等）を追加検証します（完全な請求書 XML 向け）。',
+      ),
   })
   .strict();
 export type VerifyXmlInput = z.infer<typeof VerifyXmlInputSchema>;

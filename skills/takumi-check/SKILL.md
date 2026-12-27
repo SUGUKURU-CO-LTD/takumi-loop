@@ -28,7 +28,7 @@ description: Takumi Loop（匠）の合成デモを実行し、日本の業務�
      - `issuer-future-expire-confirmed-fail`（NTA `2026-11-30` 実データ1,030件確認済み・確定実不具合再現・FAIL） / `issuer-future-expire-fixed-pass`（修正例・PASS）
      - `issuer-future-reg-review`（NTA `2026-11-30` 実データ309件確認済み・契約方針未定・REVIEW） / `issuer-future-reg-strict-fail`（`strict_as_of` 違反・FAIL） / `issuer-future-reg-warn-pass`（`warn_compatible` 警告付与・PASS）
      - `issuer-reregistration-gap-pass`（再登録・空白期間の非遡及・PASS）
-2. ユーザーが自分の JP PINT UBL 2.1 Invoice XML を貼り付けた場合は `takumi_verify_xml` ツールを使う（ファイルパス・URL・コマンドではなく XML 文字列と発注者指定 `buyer_designated_destination` を渡す。XXE は即 `ERROR` 拒否）。
+2. ユーザーが自分の JP PINT UBL 2.1 Invoice XML を貼り付けた場合は `takumi_verify_xml` ツールを使う（ファイルパス・URL・コマンドではなく XML 文字列と発注者指定 `buyer_designated_destination` を渡す。売り手 `IBT-031` T番号が存在する場合は `JP-INV-05-T-NUMBER` を自動検証し、任意で `issuer_entity_type` / `check_t_number` / `schematron: true` も指定可能。XXE は即 `ERROR` 拒否）。
 3. 詳細な原典根拠が必要な場合は `takumi_get_evidence`、規則一覧は `takumi_list_rules`、2ケース比較は `takumi_compare_results` を使う。
 4. 報告時は以下を必ず明示する：
    - ステータス（`PASS` / `FAIL` / `REVIEW` / `ERROR` / `NOT_APPLICABLE`）を言い換えて合格にしない。

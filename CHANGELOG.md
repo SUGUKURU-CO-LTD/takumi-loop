@@ -5,6 +5,20 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-28
+
+### Added
+- **Direct CLI, MCP (`takumi_verify_xml`), UI, and GitHub Action wiring for `JP-INV-05-T-NUMBER` & `jp-pint-schematron`**:
+  - `verifyJpPintInvoiceXml` and `takumi_verify_xml` now auto-evaluate `JP-INV-05-T-NUMBER` (`IBT-031` supplier `PartyTaxScheme/CompanyID`) whenever present in the XML, or explicitly when `check_t_number: true` / `issuer_entity_type` is supplied (preserving 100% backward compatibility for minimal XML snippets omitting `<cac:AccountingSupplierParty>`).
+  - Added optional `issuer_entity_type` (`corporation | individual_or_association | unspecified`), `check_t_number`, and `schematron` parameters to `VerifyXmlInputSchema` (`takumi_verify_xml`), `core/engine/verifier.ts`, `core/adapters/jp-pint-xml.ts`, and `server/ui/result.html` (`extractInlineXmlArgs`).
+  - Added CLI flags `--issuer-type`, `--check-t-number` / `--no-check-t-number`, and `--schematron` on `takumi verify --profile jp-invoice` (both `--input` and `--batch`), plus standalone `--profile jp-pint-schematron --input <file.xml> [--spec 1.1.3|1.2.0] [--format text|json|sarif]`.
+  - Added `ibt_031_supplier_tax_id` 1-based line/column source location tracking in `core/adapters/jp-pint-xml.ts` and `formatSchematronReportAsSarif` in `core/engine/sarif.ts`.
+  - Extended `.github/actions/takumi-verify/action.yml` with `issuer-type`, `check-t-number`, `schematron`, and `profile: jp-pint-schematron`.
+
+### Changed
+- Aligned product version strings to `0.6.1` across `core/version.ts`, `package.json`, `plugin.json`, `.cursor-plugin/plugin.json`, `server/index.ts`, `server/ui/result.html`, `core/cli.ts` (`@v0.6.1`), `scripts/check-sources.mjs`, and contract/unit assertions.
+- Updated `docs/release-checklist.md` (fixing stale `v0.5.1` / `117 tests` / `private` repository entries to `v0.6.1` / `PUBLIC` / `19/19 HTTP 200` / current test count), `README.md`, `README.ja.md`, `skills/takumi-check/SKILL.md`, `skills/jp-invoice/SKILL.md`, `docs/overview.md`, `docs/roadmap.md`, and `docs/enterprise-security-faq.md`.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

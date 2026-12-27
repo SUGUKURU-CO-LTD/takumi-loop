@@ -42,6 +42,9 @@
   - `JP-INV-05-T-NUMBER`（`IBT-031` オフライン構文・法人 Mod-9 検証、個人事業者誤排除防止 `REVIEW` 原則）を `core/rules/registry.ts` へ正式昇格（`RULE_SET_VERSION = 1.4.0`・14規則 / 22合成デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL）
   - `takumi_get_evidence` および `PostToolUse` フックとの連携整備（`overwriteResult` ホスト依存挙動は引き続き `UNVERIFIED`）
   - `.github/workflows/ci.yml` へ再現ビルド検証（`scripts/verify-reproducible-bundle.mjs`）と CycloneDX 1.5 SBOM 検証（`scripts/generate-sbom.mjs --check`）を組み込み、製品版を `0.6.0` へ一括同期
+- **`v0.6.1` CLI / MCP / Action 統合（2026-12-28）**:
+  - `JP-INV-05-T-NUMBER`（`IBT-031` 自動評価・`--issuer-type`・`--check-t-number`・行/列 `location`）および `jp-pint-schematron`（`--schematron` / 独立プロファイル `--profile jp-pint-schematron` / SARIF フォーマッター）を `takumi_verify_xml`・CLI・UI カード・Composite Action へ統合
+  - 最小 XML スニペットとの後方互換性を維持し、`docs/release-checklist.md` の旧版表記・テスト件数を最新化
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。

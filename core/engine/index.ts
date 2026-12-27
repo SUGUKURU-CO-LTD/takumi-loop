@@ -20,6 +20,7 @@ export {
   formatXmlReportAsSarif,
   formatBatchXmlReportAsSarif,
   formatIssuerReportAsSarif,
+  formatSchematronReportAsSarif,
   type IssuerVerificationReport,
   type JpPintXmlBatchFileEntry,
   type JpPintXmlBatchReport,

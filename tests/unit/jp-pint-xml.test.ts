@@ -746,4 +746,80 @@ describe('JP PINT UBL 2.1 XML parser & deterministic verifier', () => {
     expect(fwProjectId.results[0]?.reason).toContain('行 7, 列 25');
     expect(fwProjectId.results[0]?.location).toMatchObject({ startLine: 7, startColumn: 25 });
   });
+
+  it('auto-evaluates JP-INV-05-T-NUMBER when supplier IBT-031 is present, preserves minimal-XML compatibility, and supports schematron: true', () => {
+    // Minimal XML without AccountingSupplierParty stays backward-compatible under default options
+    const minimalGeps = loadFixture('geps-valid.xml');
+    const defaultMinRes = verifyJpPintInvoiceXml(minimalGeps, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+      rounding_mode: 'round_half_up',
+    });
+    expect(defaultMinRes.overall_status).toBe('PASS');
+    expect(defaultMinRes.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER')).toBe(false);
+
+    // Explicitly forcing check_t_number: true flags missing IBT-031 as REVIEW
+    const forcedMinRes = verifyJpPintInvoiceXml(minimalGeps, {
+      buyer_designated_destination: 'GEPS',
+      expected_id: '2026-00012345',
+      check_t_number: true,
+    });
+    expect(forcedMinRes.overall_status).toBe('REVIEW');
+    expect(forcedMinRes.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'REVIEW')).toBe(true);
+
+    // Auto-evaluates valid supplier T-number -> PASS
+    const tValidRes = verifyJpPintInvoiceXml(loadFixture('t-number-corp-valid-pass.xml'), {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+    });
+    expect(tValidRes.overall_status).toBe('PASS');
+    expect(tValidRes.parsed_summary?.locations.ibt_031_supplier_tax_id?.startLine).toBe(12);
+    expect(tValidRes.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'PASS')).toBe(true);
+
+    // Fullwidth T-number -> FAIL with line/column location
+    const tMalformed = verifyJpPintInvoiceXml(loadFixture('t-number-malformed-fullwidth-fail.xml'), {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+    });
+    expect(tMalformed.overall_status).toBe('FAIL');
+    const tMalResult = tMalformed.results.find((r) => r.rule_id === 'JP-INV-05-T-NUMBER');
+    expect(tMalResult?.status).toBe('FAIL');
+    expect(tMalResult?.location?.startLine).toBe(12);
+    expect(tMalResult?.reason).toContain('行 12');
+
+    // Non-Mod-9 T-number: REVIEW when unspecified, FAIL when corporation
+    const tNonMod9Xml = loadFixture('t-number-non-mod9-unspecified-review.xml');
+    const tReviewRes = verifyJpPintInvoiceXml(tNonMod9Xml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+    });
+    expect(tReviewRes.overall_status).toBe('REVIEW');
+    expect(tReviewRes.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'REVIEW')).toBe(true);
+
+    const tCorpFailRes = verifyJpPintInvoiceXml(tNonMod9Xml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      issuer_entity_type: 'corporation',
+    });
+    expect(tCorpFailRes.overall_status).toBe('FAIL');
+    expect(tCorpFailRes.results.some((r) => r.rule_id === 'JP-INV-05-T-NUMBER' && r.status === 'FAIL')).toBe(true);
+
+    // Optional OpenPeppol JP PINT Schematron conformance
+    const schValidXml = loadFixture('peppol-schematron-full-valid.xml');
+    const schPass = verifyJpPintInvoiceXml(schValidXml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      schematron: true,
+    });
+    expect(schPass.overall_status).toBe('PASS');
+    expect(schPass.results.some((r) => r.rule_id === 'JP-INV-01-PINT' && r.status === 'PASS')).toBe(true);
+
+    const schBrokenXml = schValidXml.replace(
+      '<cbc:TaxInclusiveAmount currencyID="JPY">2180</cbc:TaxInclusiveAmount>',
+      '<cbc:TaxInclusiveAmount currencyID="JPY">2999</cbc:TaxInclusiveAmount>',
+    );
+    const schFail = verifyJpPintInvoiceXml(schBrokenXml, {
+      buyer_designated_destination: 'PRIVATE_COMPANY',
+      schematron: true,
+    });
+    expect(schFail.overall_status).toBe('FAIL');
+    const schFailResult = schFail.results.find((r) => r.rule_id === 'JP-INV-01-PINT' && r.status === 'FAIL');
+    expect(schFailResult).toBeDefined();
+    expect(schFailResult?.location?.startLine).toBeGreaterThanOrEqual(1);
+  });
 });

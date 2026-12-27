@@ -26,6 +26,8 @@ pnpm cli verify --case inv01-gecs-with-geps-fail
 pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up --format sarif
 node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
+node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/t-number-corp-checksum-fail.xml --destination PRIVATE_COMPANY --issuer-type corporation --format json
+node dist/core/cli.js verify --profile jp-pint-schematron --input examples/jp-invoice/xml/peppol-schematron-full-valid.xml --format sarif
 node dist/core/cli.js init --host cursor --dry-run
 
 # Run domain-specific mutation tests, StrykerJS, benchmarks, source freshness, and full gate
@@ -93,7 +95,7 @@ No API keys, no network calls, no file paths, and no build step are required —
 - Marketplace Submission Kit: [docs/marketplace-submission.md](./docs/marketplace-submission.md)
 - Privacy Policy & Disclaimer: [PRIVACY.md](./PRIVACY.md)
 - Security Policy: [SECURITY.md](./SECURITY.md)
-- Overview Guide (`v0.6.0`, Japanese): [docs/overview.md](./docs/overview.md)
+- Overview Guide (`v0.6.1`, Japanese): [docs/overview.md](./docs/overview.md)
 - Quality Roadmap & 2-Stage Marketplace Proposal (Antigravity → GCP, Japanese): [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)

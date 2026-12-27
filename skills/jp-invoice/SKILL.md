@@ -19,6 +19,6 @@ description: 日本のデジタルインボイス（JP PINT 1.1.3/1.2.0 / GEPS /
 4. JP PINT 1.1.3 と 1.2.0 の仕様変更を混同しない（適用版を固定する）。
 5. 実際の請求書送信は行わない。
 6. `JP-INV-04` の返品・値引き等は返品日ではなく原取引日の税率で判定する（`pending_review` / 将来施行条件を明示する）。
-7. `JP-INV-05` の `IBT-031` T番号検証はオフライン構文・法人 Mod-9 計算のみを行い、個人事業者番号（法人番号チェックデジット規則が適用されない）や実在確認が必要なケースは誤排除を避けて `REVIEW` とする。
+7. `JP-INV-05` の `IBT-031` T番号検証はオフライン構文・法人 Mod-9 計算のみを行い、個人事業者番号（法人番号チェックデジット規則が適用されない）や実在確認が必要なケースは誤排除を避けて `REVIEW` とする（`takumi_verify_xml` および `takumi verify --profile jp-invoice` では `PartyTaxScheme/CompanyID` 存在時に自動実行、`--issuer-type` / `--check-t-number` / `--schematron` 指定にも対応）。
 
 詳細は [inv-01-sources.md](./references/inv-01-sources.md) を参照。

@@ -3,7 +3,11 @@
  * Enables seamless GitHub Code Scanning / VS Code / CI ingestion without external packages.
  */
 import type { VerificationRunReport, FieldDiff, RuleCitation } from '../schemas/index.js';
-import type { JpPintXmlVerificationReport, XmlSourceLocation } from '../adapters/jp-pint-xml.js';
+import type {
+  JpPintXmlVerificationReport,
+  SchematronConformanceReport,
+  XmlSourceLocation,
+} from '../adapters/jp-pint-xml.js';
 import type { AdapterEvaluationResult } from '../adapters/jp-invoice.js';
 import { RULE_SET_VERSION, getRuleById } from '../rules/index.js';
 import { TAKUMI_VERSION } from '../version.js';
@@ -409,6 +413,108 @@ export function formatIssuerReportAsSarif(
         properties: {
           overall_status: report.overall_status,
           rule_set_version: RULE_SET_VERSION,
+          llm_calls: 0,
+          unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
+        },
+      },
+    ],
+  };
+}
+
+export function formatSchematronReportAsSarif(
+  report: SchematronConformanceReport,
+  artifactUri?: string,
+): SarifLog {
+  const rulesMap = new Map<string, SarifRuleDescriptor>();
+  const results: SarifResult[] = [];
+  const normalizedUri = artifactUri ? artifactUri.replace(/\\/g, '/') : undefined;
+
+  if (report.overall_status === 'ERROR') {
+    const errRuleId = report.error_code ?? 'XML_MALFORMED';
+    rulesMap.set(errRuleId, {
+      id: errRuleId,
+      name: errRuleId,
+      shortDescription: { text: report.error_message ?? errRuleId },
+      properties: { source_type: 'public_spec', category: 'schematron_parse_error' },
+    });
+    results.push({
+      ruleId: errRuleId,
+      level: 'error',
+      message: { text: `[ERROR] ${report.error_message ?? errRuleId}` },
+      ...(normalizedUri
+        ? {
+            locations: [
+              {
+                physicalLocation: {
+                  artifactLocation: { uri: normalizedUri },
+                },
+              },
+            ],
+          }
+        : {}),
+      properties: {
+        status: 'ERROR',
+        error_code: errRuleId,
+      },
+    });
+  } else {
+    for (const v of report.violations) {
+      if (!rulesMap.has(v.rule_id)) {
+        rulesMap.set(v.rule_id, {
+          id: v.rule_id,
+          name: `JP PINT ${report.spec_version} Schematron ${v.rule_id}`,
+          shortDescription: { text: v.message },
+          helpUri: 'https://docs.peppol.eu/poac/jp/pint-jp/',
+          properties: {
+            source_type: 'public_spec',
+            spec_version: report.spec_version,
+            severity: v.severity,
+          },
+        });
+      }
+      const locations = buildPhysicalLocations(normalizedUri, v.location);
+      results.push({
+        ruleId: v.rule_id,
+        level: 'error',
+        message: { text: `[FAIL] [${v.rule_id}] ${v.message}` },
+        ...(locations ? { locations } : {}),
+        properties: {
+          status: 'FAIL',
+          spec_version: report.spec_version,
+          severity: v.severity,
+        },
+      });
+    }
+  }
+
+  return {
+    $schema: SARIF_SCHEMA_URL,
+    version: '2.1.0',
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: 'Takumi Loop',
+            semanticVersion: TAKUMI_VERSION,
+            informationUri: 'https://github.com/SUGUKURU-CO-LTD/takumi-loop',
+            rules: [...rulesMap.values()],
+          },
+        },
+        results,
+        invocations: [
+          {
+            executionSuccessful: report.overall_status !== 'ERROR',
+            exitCode: report.exit_code,
+          },
+        ],
+        properties: {
+          profile: report.profile,
+          spec_version: report.spec_version,
+          overall_status: report.overall_status,
+          rule_set_version: RULE_SET_VERSION,
+          checked_rule_count: report.checked_rule_count,
+          violation_count: report.violation_count,
+          input_sha256: report.input_sha256,
           llm_calls: 0,
           unverified_scope_notice: DEFAULT_UNVERIFIED_NOTICE,
         },
