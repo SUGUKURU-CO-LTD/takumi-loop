@@ -144,7 +144,7 @@ flowchart LR
 | `v0.4.0`（PR #16〜#17） | OpenPeppol 公式 JP PINT UBL 2.1 サンプル **9/9 PASS**（`@jp-1`・文書レベル `AllowanceCharge`・外貨/会計通貨・負数返品、合成フィクスチャ計12種）、ゼロ依存根拠URL鮮度監視 `scripts/check-sources.mjs`（**17/17 HTTP 200**）、Composite Action `batch` + `sarif-path` 対応、`verify-all --report`、3-OS SARIF ドッグフーディング、StrykerJS 5ファイル **2,447変異 / 62.16%（`logicNoCov = 0`）**、12ファイル / 106テスト全件合格 |
 | `v0.5.0`（PR #18〜#22） | S9 デモランナー＆U4 集計＆補助エージェント指示書（PR #18）、Marketplace 安全ワークスペース制限フック（PR #19）、`takumi_verify_xml` MCP ツール追加（PR #20）、ゼロビルド単一ファイル `bundle/server.mjs`（PR #21）、macOS `realpathSync` 修正・128×128 ロゴ・`PRIVACY.md` / `SECURITY.md` / `docs/marketplace-submission.md`・日英 `plugin.json`/`README.md`（PR #22）、12ファイル / 110テスト全件合格 |
 | `v0.5.1`（PR #23〜#24） | 申請前最終レビュー（XML 自己終了タグ空白＆外貨 `TaxCurrencyCode` 修正、`jp-issuer` SARIF 2.1.0 / `text` 出力、`takumi_verify_xml` 再検証修正＆SEP-1865 `ping`/`teardown`/`update-model-context`、`author.url` を `https://sugu-kuru.co.jp` へ変更、`info@sugu-kuru.co.jp` 窓口・日英4点免責・`rules/AGENTS.md` スコープ限定、MCP サーバー版整合、`docs/quality-and-gcp-marketplace-proposal.md` 追加）、**12ファイル / 117テスト全件合格** |
-| `v0.5.2`（PR #25〜#28 ＆ 本強化） | CI Action ドッグフーディング（PR #25 / `DRP-333`）、Cursor `3.34.8` Windows GUI 実機確認（PR #26 / `DRP-332`）、`.cursor-plugin` マニフェスト（PR #27 / `DRP-336`）＆ `npm pack` 同梱修正、Hex-Seal ロゴ刷新（PR #28）、CycloneDX 1.5 SBOM 生成・再現ビルド検証・ゼロ外部通信契約テスト・情シス/法務 FAQ（`docs/enterprise-security-faq.md`）、SARIF `0.5.2` 版整合/行・列 `region`/入力 `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト |
+| `v0.5.2`（PR #25〜#28 ＆ 本強化） | CI Action ドッグフーディング（PR #25 / `DRP-333`）、Cursor `3.34.8` Windows GUI 実機確認（PR #26 / `DRP-332`）、`.cursor-plugin` マニフェスト（PR #27 / `DRP-336`）＆ `npm pack` 同梱修正、Hex-Seal ロゴ刷新（PR #28）、CycloneDX 1.5 SBOM 生成・再現ビルド検証・ゼロ外部通信契約テスト（`[DEP0190]` 解消）・情シス/法務 FAQ（`docs/enterprise-security-faq.md`）、SARIF `0.5.2` 版整合/行・列 `region`/入力 `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト、**OpenPeppol JP PINT Schematron オフライン整合検証器（`1.1.3` / `1.2.0` 公式サンプル 18/18 PASS）** |
 
 ---
 
@@ -157,4 +157,4 @@ flowchart LR
 | **S9 → S10（壁承認）** | 社外デモ照合・候補先打診 | [demo-draft.md](./demo-draft.md) | 別担当照合・代表決裁後に人間が打診（`S11`〜`S13` は面談後判断） |
 | **`U4`（人間計測）** | 保守工数30%削減タイムトライアル | [time-trial-protocol.md](./time-trial-protocol.md) | `T_B` / `T_C` / `I_C_total` の実作業分数を人間が計測 |
 | **`U5`（他ホスト実機）** | macOS `agy` GUI・Claude Code / Codex GUI 接続 | [multi-host-integration.md](./multi-host-integration.md) | Cursor `3.34.8` Windows GUI は PR #26（`DRP-332`）で確認済。macOS native `agy` / Claude Code / Codex 実機 GUI での接続確認のみ未実施（`UNVERIFIED`） |
-| **任意機能** | `PostToolUse` `overwriteResult` 注入確認 | [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) | CLI v1.5.22+ / App v2.38.0+ 環境で確認 |
+| **任意機能** | `PostToolUse` `overwriteResult` 注入確認 | [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md) | 単体出力契約は PASS。2026-12-27 の本 Antigravity App セッション（`write_file`）では返却値への注入非発生を確認（`UNVERIFIED` / CLI `1.6.4` 単体セッションでの追試待ち） |

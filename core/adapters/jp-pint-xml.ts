@@ -901,3 +901,12 @@ export function verifyJpPintInvoiceXml(
     llm_calls: 0,
   };
 }
+
+export {
+  verifyJpPintSchematronConformance,
+  type SchematronConformanceReport,
+  type SchematronErrorCode,
+  type SchematronLocation,
+  type SchematronVerifyOptions,
+  type SchematronViolation,
+} from './jp-pint-schematron.js';

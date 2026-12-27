@@ -37,6 +37,7 @@
     "./schemas": "./dist/core/schemas/index.js",
     "./adapters/jp-invoice": "./dist/core/adapters/jp-invoice.js",
     "./adapters/jp-pint-xml": "./dist/core/adapters/jp-pint-xml.js",
+    "./adapters/jp-pint-schematron": "./dist/core/adapters/jp-pint-schematron.js",
     "./adapters/jp-issuer": "./dist/core/adapters/jp-issuer.js"
   },
   "engines": {

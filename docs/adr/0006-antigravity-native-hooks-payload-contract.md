@@ -42,3 +42,8 @@ PR #7 修正版を導入済みプラグイン（`C:\Users\USER\.gemini\config\pl
 1. **`PreToolUse`**: `core/rules/registry.ts` への `// hook-check` 編集に対し `{"decision":"deny", ...}` を返して実機ブロック（復元用 `git checkout` 不要）。
 2. **`PostToolUse`**: `scratch-hook-check-invoice.ts` 作成時に標準出力へ `[Takumi Loop] 関連検証規則: JP-INV-01-GEPS, JP-INV-01-GECS, JP-INV-01-PINT, JP-INV-02-ROUNDING, JP-INV-03-PINT-120, JP-INV-04-TEMP-1PCT` の `systemMessage` を確認（実測入力に `result` 非含有も確認）。
 3. **`Stop`**: `executionNum=0` / `continuationActive=false` で1回のみ `approve` を返し、ループせず正常終了。
+
+## 追記（2026-12-27 / Antigravity CLI `1.6.4`・App セッションでの `overwriteResult` 観察）
+
+1. **フック単体出力契約（`scripts/post-edit-check.mjs`）**: `result: "Created file."` を含む `PostToolUse` 入力に対し、exit `0` で `overwriteResult: "Created file.\n\n[Takumi Loop] 関連検証規則: JP-INV-01-GEPS, ..."` を返すことを確認済み（**PASS**）。
+2. **本 Antigravity App セッションの `write_file` 返却値**: `hook-live-invoice.json`（不正JSON `{"broken": }`、`invoice` キーワード一致）を `write_file` で作成したが、ツール返却テキストは `Created file.` のみで `overwriteResult` による直接注入は観測されなかった。したがって、ツール返却テキストへの実機注入は引き続き **ホスト側仕様依存・`UNVERIFIED`** として扱う（CLI `1.6.4` 単体セッションでの追試余地あり）。

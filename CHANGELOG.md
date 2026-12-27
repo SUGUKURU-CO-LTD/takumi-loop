@@ -17,13 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `scripts/verify-reproducible-bundle.mjs` (`pnpm verify:reproducible`): deterministic two-run bundle build verifier checking byte-for-byte SHA-256 equality, non-empty output, and zero `evaluator/` references.
   - `tests/contract/enterprise-security.test.ts`: contract test enforcing zero outbound network / process-exec imports, zero `fetch()`, zero `evaluator/` references, zero external UI scripts/stylesheets, `npm pack` allowlist/exclusion guarantees (`.cursor-plugin` included; `evaluator/`, `tests/`, `.isolated/`, `reports/` excluded), and CycloneDX 1.5 SBOM check pass.
   - `docs/enterprise-security-faq.md`: Japanese enterprise IT/security & legal review FAQ (data sovereignty, XXE/boundary guards, supply-chain reproducibility/SBOM, workspace-scoped hooks + CI defense-in-depth, disclaimers/`UNVERIFIED` scope, and `info@sugu-kuru.co.jp` contact).
-- **v0.5.2 verification engine enhancements** (companion PR slices):
+- **v0.5.2 verification engine enhancements**:
   - SARIF 2.1.0 `0.5.2` version alignment, line/column `region` locations, and input XML `input_sha256` provenance.
   - Offline `IBT-031` T-number validation & `ADR-0007`.
-  - 900+ seed deterministic metamorphic testing suite.
+  - 900+ seed deterministic metamorphic testing suite (3,150 iterations).
+  - **Zero-dependency OpenPeppol JP PINT Schematron offline conformance verifier** (`core/adapters/jp-pint-schematron.ts`, re-exported from `core/adapters/jp-pint-xml.ts` and `package.json` `./adapters/jp-pint-schematron`): covers `PINT-jurisdiction-aligned-rules.sch` (`1.1.3` & `1.2.0`) plus core monetary balance equations (`ibr-co-10`, `ibr-co-13`, `ibr-co-15`) with exact `BigInt` decimal arithmetic. Verified **18 / 18 PASS** against official OpenPeppol `1.1.3` (9 samples, 52 checks) and `1.2.0` (9 samples, 53 checks) XML examples in a temporary directory (deleted immediately; not bundled).
 
 ### Fixed
 - **Missing `.cursor-plugin` directory in `npm pack` tarball**: added `".cursor-plugin"` to `package.json` `"files"` allowlist so `.cursor-plugin/plugin.json` and `.cursor-plugin/mcp.json` ship in packaged distributions.
+- **Windows Node `[DEP0190]` deprecation warning** (`tests/contract/enterprise-security.test.ts`): replaced `execFileSync(..., { shell: true })` with `execSync('npm pack --dry-run --json')`.
 
 ### Changed
 - Aligned version strings to `0.5.2` across `package.json`, `plugin.json`, `.cursor-plugin/plugin.json`, `server/index.ts` (`PLUGIN_VERSION`), `server/ui/result.html` (`appInfo.version`), `core/cli.ts` (default Action ref `@v0.5.2`), `scripts/check-sources.mjs` (`user-agent`), and contract assertions (`tests/contract/mcp-contract.test.ts`, `tests/contract/ui-runtime.test.ts`).

@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -57,10 +57,9 @@ describe('Enterprise security & supply-chain contract', () => {
   });
 
   it('npm pack --dry-run includes .cursor-plugin manifests and excludes evaluator/, tests/, .isolated/, and reports/', () => {
-    const rawJson = execFileSync('npm', ['pack', '--dry-run', '--json'], {
+    const rawJson = execSync('npm pack --dry-run --json', {
       cwd: ROOT_DIR,
       encoding: 'utf8',
-      shell: process.platform === 'win32',
     });
     const parsed = JSON.parse(rawJson) as Array<{ files: Array<{ path: string }> }>;
     expect(parsed.length).toBeGreaterThan(0);

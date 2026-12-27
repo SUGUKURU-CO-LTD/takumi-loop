@@ -39857,6 +39857,11 @@ function evaluateFutureRegistration(input2) {
 
 // core/adapters/jp-pint-xml.ts
 import { createHash as createHash2 } from "node:crypto";
+
+// core/adapters/jp-pint-schematron.ts
+var MAX_BYTES = 1024 * 1024;
+
+// core/adapters/jp-pint-xml.ts
 var MAX_JP_PINT_XML_BYTES = 1024 * 1024;
 var KEY_CONTAINERS = /* @__PURE__ */ new Set([
   "Invoice",
