@@ -1,6 +1,6 @@
 # ADR-0007: 適格請求書発行事業者登録番号（T番号）オフライン検証ルール `JP-INV-05-T-NUMBER` 設計ドラフト
 
-- Status: Draft（現行 `core/rules/registry.ts` は凍結・未変更。暫定的に既存ルール `JP-INV-01-PINT` を citation に使用）
+- Status: Accepted（v0.6.0 / RULE_SET_VERSION = 1.4.0 にて core/rules/registry.ts へ正式昇格済）
 - Date: 2026-12-27
 - 関連実装: [jp-t-number.ts](../../core/adapters/jp-t-number.ts) / [jp-invoice.ts](../../core/adapters/jp-invoice.ts) / [jp-t-number.test.ts](../../tests/unit/jp-t-number.test.ts)
 

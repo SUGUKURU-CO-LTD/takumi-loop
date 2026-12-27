@@ -42,6 +42,7 @@ function detectRelatedRules(filePath) {
       'JP-INV-02-ROUNDING',
       'JP-INV-03-PINT-120',
       'JP-INV-04-TEMP-1PCT',
+      'JP-INV-05-T-NUMBER',
     );
   }
   if (p.includes('issuer') || p.includes('counterparty') || p.includes('houjin')) {

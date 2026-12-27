@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import type { RuleDefinition, RuleProfile, RuleCitation } from '../schemas/index.js';
 import { RuleDefinitionSchema } from '../schemas/index.js';
 
-export const RULE_SET_VERSION = '1.3.0';
-export const ENGINE_VERSION = '0.1.0';
+export const RULE_SET_VERSION = '1.4.0';
+export const ENGINE_VERSION = '0.6.0';
 export const RETRIEVED_AT_DATE = '2026-12-24';
 
 function stableStringify(value: unknown): string {
@@ -534,6 +534,64 @@ const RAW_RULES: ReadonlyArray<Omit<RuleDefinition, 'sha256'>> = [
       },
     ],
     approved_status: 'pending_review',
+    owner: 'SUGUKURU Takumi Loop Rules Committee',
+  },
+  {
+    rule_id: 'JP-INV-05-T-NUMBER',
+    version: '1.0.0',
+    profile: 'jp-invoice',
+    title: '適格請求書発行事業者登録番号（IBT-031 / T番号）オフライン構文・法人Mod-9検証',
+    summary:
+      'JP PINT 売り手税識別子（IBT-031）の "T"+半角数字13桁構文およびマイナンバー法施行令第35条の法人番号 Mod-9 検査用数字をオフライン検証する。個人事業者・人格のない社団等の新規採番番号は Mod-9 非保証のため、独立入力 issuer_entity_type="corporation" 指定時のみ Mod-9 不一致を FAIL とし、未指定・非法人時は誤排除防止のため REVIEW を返す。',
+    jurisdiction: 'JP',
+    source_type: 'public_spec',
+    source_url: 'https://www.invoice-kohyo.nta.go.jp/about-toroku/index.html',
+    source_reference:
+      '国税庁 適格請求書発行事業者公表サイト「登録番号とは」 / マイナンバー法施行令第35条 / OpenPeppol JP PINT IBT-031 (aligned-ibr-jp-01)',
+    published_at: '2023-10-01',
+    retrieved_at: '2026-12-27',
+    effective_from: '2023-10-01',
+    effective_until: null,
+    applicability:
+      'JP PINT 準拠デジタルインボイスの売り手税識別子（IBT-031 / AccountingSupplierParty/Party/PartyTaxScheme/CompanyID）のオフライン検証',
+    exceptions: [
+      '個人事業者・人格のない社団等に新規採番される13桁登録番号は法人番号 Mod-9 の成立が公的仕様で保証されないため、issuer_entity_type が "corporation" 以外の場合は Mod-9 不一致を FAIL とせず REVIEW を返す',
+      '免税事業者・区分記載請求書等、登録番号記載が不要または例外となる取引は本規則の対象外とする',
+      '国税庁公表データ上の実登録有無・取引日時点の有効性・商号一致はオフライン検証の未検証範囲とする',
+    ],
+    expected_behavior:
+      'IBT-031 が半角大文字 "T" + 半角数字13桁（^T\\d{13}$、全桁0不可）を満たすこと。独立入力 issuer_entity_type="corporation" 指定時はマイナンバー法施行令第35条の法人番号 Mod-9 検査用数字（1〜9）に一致すること。未指定・非法人時の Mod-9 不一致は誤排除防止のため REVIEW とし、国税庁公表データ照合を案内すること。',
+    evidence: [
+      {
+        id: 'EV-NTA-INVOICE-T-NUMBER-ABOUT',
+        title: '国税庁 適格請求書発行事業者公表サイト「登録番号とは」',
+        source_url: 'https://www.invoice-kohyo.nta.go.jp/about-toroku/index.html',
+        source_reference: '登録番号の構成（法人: T+13桁法人番号 / 個人事業者等: T+13桁新規番号）',
+        excerpt_summary:
+          '登録番号は "T" と13桁の数字で構成され、法人は法人番号、個人事業者等は新規に指定される13桁番号となる。',
+        retrieved_at: '2026-12-27',
+        verification_note: 'オフライン検証のため国税庁公表データ上の実登録有無・有効性は未検証。',
+      },
+      {
+        id: 'EV-NTA-HOUJIN-MOD9-FORMULA',
+        title: '国税庁 法人番号公表サイト「法人番号について」（マイナンバー法施行令第35条）',
+        source_url: 'https://www.houjin-bangou.nta.go.jp/setsumei/',
+        source_reference: 'マイナンバー法施行令第35条（検査用数字の算出算式）',
+        excerpt_summary:
+          '12桁基礎番号に対し右端から奇数桁×1・偶数桁×2の総和を9で割った余りを9から引いた値（1〜9）を先頭検査用数字とする。',
+        retrieved_at: '2026-12-27',
+      },
+      {
+        id: 'EV-PINT-JP-ALIGNED-IBR-JP-01',
+        title: 'OpenPeppol JP PINT Semantic Model (IBT-031 / aligned-ibr-jp-01)',
+        source_url: 'https://docs.peppol.eu/poac/jp/pint-jp/trn-invoice/semantic-model/',
+        source_reference: 'IBT-031 Seller tax identifier / aligned-ibr-jp-01',
+        excerpt_summary:
+          '売り手税識別子 IBT-031 は AccountingSupplierParty/Party/PartyTaxScheme/CompanyID に配置し、買い手や PartyLegalEntity と分離して抽出する。',
+        retrieved_at: '2026-12-27',
+      },
+    ],
+    approved_status: 'approved',
     owner: 'SUGUKURU Takumi Loop Rules Committee',
   },
 ];

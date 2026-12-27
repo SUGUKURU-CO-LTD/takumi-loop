@@ -18,7 +18,7 @@ function runCli(args: string[]) {
 }
 
 describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () => {
-  it('boots MCP server under --preserve-symlinks and exposes 5 tools & 13 rules', async () => {
+  it('boots MCP server under --preserve-symlinks and exposes 5 tools & 14 rules', async () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: ['--preserve-symlinks', SERVER_ENTRY],
@@ -40,13 +40,13 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
         name: 'takumi_list_rules',
         arguments: { profile: 'all' },
       });
-      expect((rulesRes.structuredContent as { count: number }).count).toBe(13);
+      expect((rulesRes.structuredContent as { count: number }).count).toBe(14);
     } finally {
       await client.close();
     }
   });
 
-  it('verifies CLI verify-all (22 planned / 21 executed + 1 simulated missing -> ERROR), list-rules (13), and get-evidence (JP-ISSUER-07)', () => {
+  it('verifies CLI verify-all (22 planned / 21 executed + 1 simulated missing -> ERROR), list-rules (14), and get-evidence (JP-ISSUER-07 / JP-INV-05)', () => {
     const verifyAll = runCli(['verify-all', '--format', 'json']);
     expect(verifyAll.status).toBe(3);
     const report = JSON.parse(verifyAll.stdout) as {
@@ -64,7 +64,7 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
     };
     expect(report.overall_status).toBe('ERROR');
     expect(report.exit_code).toBe(3);
-    expect(report.rule_set_version).toBe('1.3.0');
+    expect(report.rule_set_version).toBe('1.4.0');
     expect(report.integrity.planned_count).toBe(22);
     expect(report.integrity.executed_count).toBe(21);
     expect(report.integrity.missing_result_ids).toContain(
@@ -77,7 +77,7 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
     const listRules = runCli(['list-rules', '--format', 'json']);
     expect(listRules.status).toBe(0);
     const rules = JSON.parse(listRules.stdout) as Array<{ rule_id: string; sha256: string }>;
-    expect(rules.length).toBe(13);
+    expect(rules.length).toBe(14);
     for (const r of rules) {
       expect(r.sha256).toMatch(/^[a-f0-9]{64}$/);
     }
@@ -86,6 +86,12 @@ describe('Cross-host subprocess verification (symlink-preserved MCP & CLI)', () 
     expect(ev.status).toBe(0);
     const evObj = JSON.parse(ev.stdout) as { rule_id: string };
     expect(evObj.rule_id).toBe('JP-ISSUER-07-FUTURE-REG');
+
+    const evTNum = runCli(['get-evidence', '--rule', 'JP-INV-05-T-NUMBER', '--format', 'json']);
+    expect(evTNum.status).toBe(0);
+    const evTNumObj = JSON.parse(evTNum.stdout) as { rule_id: string; evidence: unknown[] };
+    expect(evTNumObj.rule_id).toBe('JP-INV-05-T-NUMBER');
+    expect(evTNumObj.evidence.length).toBe(3);
   });
 
   it('enforces NDJSON exit codes 2 (REVIEW), 1 (FAIL), and 0 (PASS) for JP-ISSUER-07 policies', () => {

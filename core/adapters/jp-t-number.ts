@@ -20,8 +20,8 @@
  * - Extracts `IBT-031` strictly from `<cac:AccountingSupplierParty>` ->
  *   `<cac:PartyTaxScheme>` -> `<cbc:CompanyID>`, ignoring
  *   `<cac:AccountingCustomerParty>` and `<cac:PartyLegalEntity>`.
- * - Uses existing approved rule `JP-INV-01-PINT` as citation while `core/rules/registry.ts`
- *   remains frozen; see ADR-0007 for the `JP-INV-05-T-NUMBER` promotion draft.
+ * - Cites approved rule `JP-INV-05-T-NUMBER` (promoted in v0.6.0 / RULE_SET_VERSION 1.4.0;
+ *   see ADR-0007).
  */
 import type { FieldDiff } from '../schemas/index.js';
 import { requireRuleById, toRuleCitation } from '../rules/index.js';
@@ -34,7 +34,6 @@ export const T_NUMBER_UNVERIFIED_SCOPE =
 
 export const T_NUMBER_UNVERIFIED_SCOPE_LIST: ReadonlyArray<string> = [
   T_NUMBER_UNVERIFIED_SCOPE,
-  '次期昇格候補ルール JP-INV-05-T-NUMBER の確定まで、引用メタデータには既存ルール JP-INV-01-PINT を暫定使用（ADR-0007 参照）',
 ];
 
 /**
@@ -328,13 +327,13 @@ export function validateTNumber(
 
 /**
  * AdapterEvaluationResult 形式で登録番号（IBT-031）を評価する。
- * `core/rules/registry.ts`（保護対象）を変更せず、既存ルール `JP-INV-01-PINT` を citation に使用する。
+ * 正式昇格ルール `JP-INV-05-T-NUMBER` を citation に使用する。
  */
 export function evaluateSupplierTNumber(
   tNumber: string | null | undefined,
   options: TNumberValidationOptions = {},
 ): AdapterEvaluationResult {
-  const pintRule = requireRuleById('JP-INV-01-PINT');
+  const tNumberRule = requireRuleById('JP-INV-05-T-NUMBER');
   const validated = validateTNumber(tNumber, options);
   const actualSummary =
     validated.input === null ? '(空)' : `"${validated.input}"（issuer_entity_type=${validated.issuer_entity_type}）`;
@@ -342,12 +341,12 @@ export function evaluateSupplierTNumber(
   if (validated.status === 'PASS') {
     return {
       status: 'PASS',
-      rule_id: pintRule.rule_id,
+      rule_id: tNumberRule.rule_id,
       expected_summary: 'IBT-031 が ^T\\d{13}$ かつ法人番号 Mod-9（検査用数字1〜9）に整合すること',
       actual_summary: actualSummary,
       reason: validated.reason,
       diffs: [],
-      citation: toRuleCitation(pintRule),
+      citation: toRuleCitation(tNumberRule),
       unverified_scope: validated.unverified_scope,
     };
   }
@@ -370,7 +369,7 @@ export function evaluateSupplierTNumber(
 
   return {
     status: validated.status,
-    rule_id: pintRule.rule_id,
+    rule_id: tNumberRule.rule_id,
     expected_summary:
       validated.status === 'REVIEW'
         ? '国税庁公表データ照合または発行者種別（issuer_entity_type）の独立指定'
@@ -378,7 +377,7 @@ export function evaluateSupplierTNumber(
     actual_summary: actualSummary,
     reason: validated.reason,
     diffs,
-    citation: toRuleCitation(pintRule),
+    citation: toRuleCitation(tNumberRule),
     unverified_scope: validated.unverified_scope,
   };
 }
@@ -599,18 +598,18 @@ export function evaluateSupplierTNumberFromXml(
   xmlRaw: string,
   options: TNumberValidationOptions = {},
 ): AdapterEvaluationResult {
-  const pintRule = requireRuleById('JP-INV-01-PINT');
+  const tNumberRule = requireRuleById('JP-INV-05-T-NUMBER');
   const extracted = extractSupplierTNumberFromXml(xmlRaw);
 
   if (!extracted.ok) {
     return {
       status: 'ERROR',
-      rule_id: pintRule.rule_id,
+      rule_id: tNumberRule.rule_id,
       expected_summary: '安全に解析可能な UBL 2.1 Invoice XML（DOCTYPE/ENTITY 禁止）',
       actual_summary: `XML解析エラー（${extracted.error_code}）`,
       reason: extracted.message,
       diffs: [],
-      citation: toRuleCitation(pintRule),
+      citation: toRuleCitation(tNumberRule),
       unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST],
     };
   }
@@ -621,7 +620,7 @@ export function evaluateSupplierTNumberFromXml(
       : '<cac:AccountingSupplierParty> 要素が見つからなかったため、売り手登録番号（IBT-031）を抽出できませんでした。';
     return {
       status: 'REVIEW',
-      rule_id: pintRule.rule_id,
+      rule_id: tNumberRule.rule_id,
       expected_summary: '適格請求書の場合は IBT-031（売り手登録番号）の記載確認',
       actual_summary: 'IBT-031 未検出',
       reason: `${detail} 免税事業者・区分記載請求書等でない場合は登録番号の記載有無を確認してください。`,
@@ -635,7 +634,7 @@ export function evaluateSupplierTNumberFromXml(
           severity: 'warning',
         },
       ],
-      citation: toRuleCitation(pintRule),
+      citation: toRuleCitation(tNumberRule),
       unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST],
     };
   }
@@ -643,7 +642,7 @@ export function evaluateSupplierTNumberFromXml(
   if (extracted.data.count > 1) {
     return {
       status: 'FAIL',
-      rule_id: pintRule.rule_id,
+      rule_id: tNumberRule.rule_id,
       expected_summary: '売り手 <cac:PartyTaxScheme><cbc:CompanyID>（IBT-031）の出現数が 1 件であること',
       actual_summary: `IBT-031=${extracted.data.count}件（${extracted.data.values.join(', ')}）`,
       reason: '売り手登録番号（IBT-031）が重複して出力されています（カーディナリティ 0..1 違反）。',
@@ -657,7 +656,7 @@ export function evaluateSupplierTNumberFromXml(
           severity: 'critical',
         },
       ],
-      citation: toRuleCitation(pintRule),
+      citation: toRuleCitation(tNumberRule),
       unverified_scope: [...T_NUMBER_UNVERIFIED_SCOPE_LIST],
     };
   }

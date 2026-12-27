@@ -70,8 +70,8 @@ describe('Japanese T-number (IBT-031) offline validator & XML extractor', () => 
         issuer_entity_type: 'corporation',
       });
       expect(res.status).toBe('PASS');
-      expect(res.rule_id).toBe('JP-INV-01-PINT');
-      expect(res.citation.rule_id).toBe('JP-INV-01-PINT');
+      expect(res.rule_id).toBe('JP-INV-05-T-NUMBER');
+      expect(res.citation.rule_id).toBe('JP-INV-05-T-NUMBER');
       expect(res.diffs).toEqual([]);
       expect(res.unverified_scope).toContain(T_NUMBER_UNVERIFIED_SCOPE);
     });
