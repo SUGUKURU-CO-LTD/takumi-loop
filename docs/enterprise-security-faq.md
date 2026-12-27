@@ -1,6 +1,6 @@
 # エンタープライズ・セキュリティ FAQ（情シス・法務審査向け）
 
-**対象バージョン**: `v0.5.2` / **開発・提供**: スグクル株式会社（SUGUKURU Co., Ltd.） / **窓口**: `info@sugu-kuru.co.jp`
+**対象バージョン**: `v0.6.0` / **開発・提供**: スグクル株式会社（SUGUKURU Co., Ltd.） / **窓口**: `info@sugu-kuru.co.jp`
 
 本書は、日本企業の情報システム部門・セキュリティ審査部門・法務部門のチェックシートで頻出する確認事項に対する回答を、検証可能な技術証跡とともにまとめたものです。
 
@@ -17,7 +17,7 @@
   - 全 5 MCP ツール（`takumi_verify_case`, `takumi_verify_xml`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は `readOnlyHint: true`、`destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false` を宣言しています。
   - インライン UI（`ui://takumi-loop/result.html`）の CSP は `connectDomains: []` / `resourceDomains: []` / `frameDomains: []` / `baseUriDomains: []` に固定されており、外部 `<script src=...>` や外部 HTTP スタイルシートを含みません。
   - `tests/contract/enterprise-security.test.ts` にて、`bundle/server.mjs` が `http` / `https` / `net` / `tls` / `dns` / `dgram` / `child_process` の import/require や `fetch(` 呼び出し、`evaluator/` 参照を一切含まないこと（許可済み標準モジュール `node:crypto` / `node:fs` / `node:module` / `node:path` / `node:process` / `node:url` のみ）を自動検証しています。
-- **例外（手動実行のみ）**: 根拠 URL の到達性確認スクリプト `pnpm check:sources`（`scripts/check-sources.mjs`）のみ、メンテナーが明示的に手動実行した場合に公開官公庁・仕様 URL 17 件へ `HEAD` / `GET` を発行します。プラグイン・MCP サーバー・Hooks から自動実行されることはありません。
+- **例外（手動実行のみ）**: 根拠 URL の到達性確認スクリプト `pnpm check:sources`（`scripts/check-sources.mjs`）のみ、メンテナーが明示的に手動実行した場合に公開官公庁・仕様 URL 19 件（`RULE_SET_VERSION = 1.4.0`・全 14 規則）へ `HEAD` / `GET` を発行します。プラグイン・MCP サーバー・Hooks から自動実行されることはありません。
 
 ---
 
@@ -37,11 +37,11 @@
 **Q. 配布物の中身監査、ビルド再現性、SBOM（ソフトウェア部品表）の提出は可能ですか？**
 
 - **ゼロビルド・非難読化単一ファイル**: `bundle/server.mjs` は `scripts/build-bundle.mjs` により `minify: false` で生成されるため、外部依存ダウンロードなしでセキュリティ担当者が全行を直接監査できます。
-- **再現ビルド検証（SHA-256 完全一致）**: 以下のコマンドで `scripts/build-bundle.mjs` を 2 回連続実行し、`bundle/server.mjs` と `bundle/ui/result.html` の SHA-256 がバイト単位で一致し、かつ `evaluator/` への参照が 0 件であることを決定論的に検証できます。
+- **再現ビルド検証（SHA-256 完全一致・CI 組込済）**: 以下のコマンド（および `.github/workflows/ci.yml` の検証ステップ）で `scripts/build-bundle.mjs` を 2 回連続実行し、`bundle/server.mjs` と `bundle/ui/result.html` の SHA-256 がバイト単位で一致し、かつ `evaluator/` への参照が 0 件であることを決定論的に検証できます。
   ```bash
   node scripts/verify-reproducible-bundle.mjs
   ```
-- **ゼロ依存 CycloneDX 1.5 SBOM 生成**: 以下のコマンドで、`package.json` のランタイム依存（`@modelcontextprotocol/ext-apps`, `@modelcontextprotocol/sdk`, `zod` および推移的ランタイム依存）と配布バンドル 2 ファイルの SHA-256 を含む **CycloneDX 1.5 JSON** を生成・整合検証できます（既定出力先: `.gitignore` 対象の `reports/sbom.cdx.json`）。
+- **ゼロ依存 CycloneDX 1.5 SBOM 生成（CI 検証組込済）**: 以下のコマンド（および `.github/workflows/ci.yml` の `--check` ステップ）で、`package.json` のランタイム依存（`@modelcontextprotocol/ext-apps`, `@modelcontextprotocol/sdk`, `zod` および推移的ランタイム依存）と配布バンドル 2 ファイルの SHA-256 を含む **CycloneDX 1.5 JSON** を生成・整合検証できます（既定出力先: `.gitignore` 対象の `reports/sbom.cdx.json`）。
   ```bash
   node scripts/generate-sbom.mjs          # reports/sbom.cdx.json へ出力
   node scripts/generate-sbom.mjs --check  # 追跡ファイルを汚さず整合検証のみ実行
@@ -67,6 +67,7 @@
 - **未検証範囲（`UNVERIFIED`）**:
   - 人間の実作業時間 30% 削減効果（`U4`: `T_B` / `T_C`）は未計測であり、達成済みとは主張しません。
   - Cursor `3.34.8` Windows GUI（2026-12-25 確認済）および Antigravity Windows GUI/CLI 以外のホスト GUI（macOS native `agy` GUI・Claude Code GUI・Codex GUI）での実機接続試験は未実施です。
+  - `PostToolUse` フックの `overwriteResult` によるツール出力直接注入はホストランタイム依存であり `UNVERIFIED` です（2026-12-27 の Antigravity App セッションでは返却値への注入非発生を確認済）。
 
 ---
 

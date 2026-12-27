@@ -3,7 +3,7 @@
 ## 完了（本セッション — P0 & P1 & 一次資料実証）
 - Antigravity ネイティブプラグイン構成（`agy plugin validate --strict .` エラー0・警告0、`agy plugin install .` ローカル導入）
 - ホスト非依存検証エンジン（`core/`）、4状態・Fail-Closed集約、CLI（exit 0/1/2/3）
-- INV-01 / INV-02 / INV-03 / JP-INV-04 / JP-ISSUER（01〜07）規則レジストリ（`RULE_SET_VERSION=1.3.0`、全13規則・22対話デモケース、根拠分離・再帰SHA-256固定、[ADR-0005](./adr/0005-future-registration-date-rule.md)）
+- INV-01 / INV-02 / INV-03 / JP-INV-04 / JP-INV-05 / JP-ISSUER（01〜07）規則レジストリ（`RULE_SET_VERSION=1.4.0`、全14規則・22対話デモケース・17 XMLフィクスチャ・19ユニーク公開根拠URL、根拠分離・再帰SHA-256固定、[ADR-0005](./adr/0005-future-registration-date-rule.md) / ADR-0007）
 - ローカル stdio MCP Server + MCP Apps インラインカード（`ui://takumi-loop/result.html`、狭幅380pxレイアウト改善・`ResizeObserver` 自動リサイズ対応）
 - GitHub Actions CI ワークフロー（[.github/workflows/ci.yml](../.github/workflows/ci.yml)）およびマルチホスト連携ガイド（[multi-host-integration.md](./multi-host-integration.md)）
 - Antigravity Hooks（`PreToolUse` / `PostToolUse` / `Stop`）
@@ -38,6 +38,10 @@
   - `.cursor-plugin/plugin.json` + `.cursor-plugin/mcp.json` 追加（PR #27 / `DRP-336`）および `package.json` `"files"` 同梱漏れ修正、`assets/logo.svg` Hex-Seal ロゴ刷新（PR #28）
   - ゼロ依存 **CycloneDX 1.5** SBOM 生成・検証（`scripts/generate-sbom.mjs`）、2回連続ビルドSHA-256再現検証（`scripts/verify-reproducible-bundle.mjs`）、ゼロ外部通信・`npm pack` 契約テスト（`tests/contract/enterprise-security.test.ts`）、情シス・法務審査向け FAQ（[enterprise-security-faq.md](./enterprise-security-faq.md)）
   - 並列強化: SARIF `0.5.2` 版整合・行/列 `region`・入力 XML `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト
+- **`v0.6.0` 規則昇格・Hooks/証拠連携・CI サプライチェーン組込（2026-12-27）**:
+  - `JP-INV-05-T-NUMBER`（`IBT-031` オフライン構文・法人 Mod-9 検証、個人事業者誤排除防止 `REVIEW` 原則）を `core/rules/registry.ts` へ正式昇格（`RULE_SET_VERSION = 1.4.0`・14規則 / 22合成デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL）
+  - `takumi_get_evidence` および `PostToolUse` フックとの連携整備（`overwriteResult` ホスト依存挙動は引き続き `UNVERIFIED`）
+  - `.github/workflows/ci.yml` へ再現ビルド検証（`scripts/verify-reproducible-bundle.mjs`）と CycloneDX 1.5 SBOM 検証（`scripts/generate-sbom.mjs --check`）を組み込み、製品版を `0.6.0` へ一括同期
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。

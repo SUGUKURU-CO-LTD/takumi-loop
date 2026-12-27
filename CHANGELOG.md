@@ -5,6 +5,19 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-27
+
+### Added
+- **Formal promotion of `JP-INV-05-T-NUMBER` into `core/rules/registry.ts` (`RULE_SET_VERSION = 1.4.0`)**:
+  - Expanded the protected rule registry from 13 to **14 rules** across **19 unique public citation URLs** (22 synthetic demo cases / 17 synthetic JP PINT XML fixtures).
+  - Covers offline `IBT-031` seller registration T-number syntax and corporate Mod-9 check-digit validation, preserving the `REVIEW` principle for individual/sole-proprietor issuers to prevent false exclusions.
+- **`takumi_get_evidence` & `PostToolUse` hook integration**: wired `JP-INV-05-T-NUMBER` into evidence retrieval (`takumi_get_evidence` / CLI `get-evidence`) and `PostToolUse` rule advisories (keeping host-dependent `overwriteResult` injection honestly marked `UNVERIFIED` where not observed in the host runtime).
+- **CI supply-chain verification gates (`.github/workflows/ci.yml`)**: integrated reproducible bundle verification (`node scripts/verify-reproducible-bundle.mjs`) and CycloneDX 1.5 SBOM validation (`node scripts/generate-sbom.mjs --check`) directly into the CI workflow.
+
+### Changed
+- Aligned product version strings to `0.6.0` across `core/version.ts`, `package.json`, `plugin.json`, `.cursor-plugin/plugin.json`, `server/index.ts` (`PLUGIN_VERSION`), `server/ui/result.html` (`appInfo.version`), `core/cli.ts` (default Action ref `@v0.6.0`), `scripts/check-sources.mjs` (`user-agent`: `takumi-loop-source-monitor/0.6.0`), and version assertions (`tests/contract/mcp-contract.test.ts`, `tests/contract/ui-runtime.test.ts`, `tests/unit/sarif.test.ts`).
+- Synced `README.md`, `README.ja.md`, `skills/takumi-check/SKILL.md`, `skills/jp-invoice/SKILL.md`, `docs/overview.md`, `docs/roadmap.md`, `docs/release-checklist.md`, and `docs/enterprise-security-faq.md` to `v0.6.0` / `RULE_SET_VERSION = 1.4.0` (14 rules / 22 synthetic demo cases / 17 XML fixtures / 19 unique URLs) while preserving honest `UNVERIFIED` boundaries (`U4` human effort measurement, macOS native `agy` / Claude Code / Codex GUI checks, and `PostToolUse` `overwriteResult` host-dependent behavior).
+
 ## [0.5.2] - 2026-12-27
 
 ### Added
