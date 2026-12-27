@@ -57,4 +57,28 @@ describe('Plugin manifest parity (Antigravity + Cursor)', () => {
       expect(raw).not.toMatch(/[A-Za-z]:\\\\|\/Users\/|\/home\//);
     }
   });
+
+  it('includes npm registry metadata and valid subpath exports in package.json', () => {
+    const pkg = readJson<{
+      homepage?: string;
+      repository?: { type?: string; url?: string };
+      bugs?: { url?: string };
+      keywords?: string[];
+      exports: Record<string, string>;
+    }>('package.json');
+
+    expect(pkg.homepage).toMatch(/^https:\/\/github\.com\/SUGUKURU-CO-LTD\/takumi-loop/);
+    expect(pkg.repository?.type).toBe('git');
+    expect(pkg.repository?.url).toBe('git+https://github.com/SUGUKURU-CO-LTD/takumi-loop.git');
+    expect(pkg.bugs?.url).toBe('https://github.com/SUGUKURU-CO-LTD/takumi-loop/issues');
+    expect(Array.isArray(pkg.keywords) && pkg.keywords.length >= 10).toBe(true);
+
+    expect(pkg.exports['./adapters/jp-t-number']).toBe('./dist/core/adapters/jp-t-number.js');
+    expect(pkg.exports['./version']).toBe('./dist/core/version.js');
+
+    for (const [, target] of Object.entries(pkg.exports)) {
+      const tsSource = target.replace(/^\.\/dist\//, '').replace(/\.js$/, '.ts');
+      expect(existsSync(join(ROOT, tsSource))).toBe(true);
+    }
+  });
 });

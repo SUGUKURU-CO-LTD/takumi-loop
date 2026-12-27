@@ -1,7 +1,7 @@
 # 公開前チェックリスト（Release Checklist）
 
-- **対象**: `takumi-loop` v0.6.1（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.4.0`・14規則 / 22デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL / 5 MCPツール / ゼロビルド単一バンドル）
-- **作成日**: 2026-12-24（`v0.6.1` 同期更新: 2026-12-28）
+- **対象**: `takumi-loop` v0.6.2（Antigravity ネイティブプラグイン / `RULE_SET_VERSION = 1.4.0`・14規則 / 22デモケース / 17 XMLフィクスチャ / 19ユニーク公開根拠URL / 5 MCPツール / ゼロビルド単一バンドル）
+- **作成日**: 2026-12-24（`v0.6.2` 同期更新: 2026-12-28）
 - **方針**: 公開情報・合成データのみで検証し、**人間の明示承認なしに `git push`・外部公開申請・本番データ接続は行わない**（`rules/AGENTS.md` §4）。
 
 ---
@@ -13,7 +13,7 @@
 | T1 | TypeScript 型検査 | `pnpm typecheck` | ☑ PASS | `TYPECHECK_EXIT=0`（2026-12-24 確認済） |
 | T2 | ESLint | `pnpm lint` | ☑ PASS | `LINT_EXIT=0`（2026-12-24 確認済） |
 | T3 | ビルド生成 | `pnpm build` | ☑ PASS | 2026-12-24 再実行確認済 |
-| T4 | 全自動テスト | `pnpm test` | ☑ PASS | `v0.6.1` 時点 **17ファイル / 176テスト全件合格**（`JP-INV-05-T-NUMBER`・Schematron CLI/MCP 統合・UI再実行オプション保持・`0.6.1` 版整合含む） |
+| T4 | 全自動テスト | `pnpm test` | ☑ PASS | `v0.6.2` 時点 **17ファイル / 178テスト全件合格**（`JP-INV-05-T-NUMBER`・Schematron CLI/MCP 統合・CLI `--version`・`package.json` export 整合・`0.6.2` 版整合含む） |
 | T5 | プラグイン厳格検証 | `agy plugin validate --strict .` | ☑ PASS | エラー0・警告0（`skills 2 · agents 2 · rules 1 · hooks 3 · mcpServers 1 · sidecars 0`） |
 | T6 | シンボリックリンク保持耐性 | `pnpm-workspace.yaml` に `nodeLinker: hoisted` 設定、`bundle/server.mjs`（`realpathSync` 対応）および `dist/server/index.js` で `initialize` 応答 | ☑ PASS | macOS / Ubuntu / Windows シンボリックリンク・`bundle/` 隔離起動とも反映済 |
 | T7 | `core/` vs `evaluator/` 隔離 | `tests/unit/engine-and-rules.test.ts`（`evaluator/` 参照0件） | ☑ PASS | `pnpm test` および `tsconfig.build.json` / `bundle/server.mjs` 除外確認済 |
@@ -23,7 +23,7 @@
 | T11 | GitHub Actions CI（3-OS 実ランナー） | `.github/workflows/ci.yml`（`ubuntu-latest` / `macos-latest` / `windows-latest`） | ☑ PASS | 3-OS マトリクス CI 全件合格（`v0.6.0` で再現ビルド検証＆CycloneDX 1.5 SBOM 検証ステップ組込済） |
 | T12 | 構造工数比較ベンチマーク | `pnpm benchmark:effort` | ☑ PASS | `evaluator/run-effort-comparison.ts`（反映面 0 vs 4 / 欠陥 10 vs 12 / `REVIEW` 0 vs 4。人間時間 `U4` は `UNVERIFIED`） |
 | T13 | 配布パッケージ隔離・ライセンス | `npm pack --dry-run` / `LICENSE` / `CHANGELOG.md` | ☑ PASS | Apache-2.0 原文配置・`"files"` 許可リストで `evaluator/` `.isolated/` `tests/` `reports/` `計画書` `docs/` を除外し、`bundle/` `PRIVACY.md` `SECURITY.md` `assets/logo.svg` `plugin.json` を同梱 |
-| T14 | JP PINT UBL 2.1 XML & `--batch` & SARIF & Schematron & StrykerJS 5ファイル | `tests/unit/jp-pint-xml.test.ts` / `sarif.test.ts` / `pnpm mutate:stryker` | ☑ PASS | XXE拒否 `ERROR(3)`、合成 **17フィクスチャ** ＋ **OpenPeppol 公式 9/9 PASS** ＋ **Schematron 公式 18/18 PASS**、`--batch` 一括検証、SARIF 2.1.0（`0.6.1` 版整合・行/列 `region`・`input_sha256`・`formatSchematronReportAsSarif`）、CLI/MCP統合済 `JP-INV-05-T-NUMBER`（`--issuer-type` / `--check-t-number`）＆ `--schematron` / `--profile jp-pint-schematron`、3-OS Action ドッグフーディング、StrykerJS 5ファイル（2,447+変異・`v0.5.0` ベースライン **62.16%**・全5ファイル `logicNoCov = 0`） |
+| T14 | JP PINT UBL 2.1 XML & `--batch` & SARIF & Schematron & StrykerJS 5ファイル | `tests/unit/jp-pint-xml.test.ts` / `sarif.test.ts` / `pnpm mutate:stryker` | ☑ PASS | XXE拒否 `ERROR(3)`、合成 **17フィクスチャ** ＋ **OpenPeppol 公式 9/9 PASS** ＋ **Schematron 公式 18/18 PASS**、`--batch` 一括検証、SARIF 2.1.0（`0.6.2` 版整合・行/列 `region`・`input_sha256`・`formatSchematronReportAsSarif`）、CLI/MCP統合済 `JP-INV-05-T-NUMBER`（`--issuer-type` / `--check-t-number`）＆ `--schematron` / `--profile jp-pint-schematron`、3-OS Action ドッグフーディング、StrykerJS 5ファイル（2,447+変異・`v0.5.0` ベースライン **62.16%**・全5ファイル `logicNoCov = 0`） |
 | T15 | ゼロビルド `bundle/server.mjs` 隔離起動 | `node bundle/server.mjs`（`node_modules/` / `dist/` なしの一時ディレクトリ） | ☑ PASS | macOS / Ubuntu / Windows 隔離起動確認済（`minify: false` 可読バンドル・`bundle/ui/result.html` 同梱・`realpathSync` 対応） |
 | T16 | `takumi_verify_xml` ＆ 読取専用5 MCPツール | `server/index.ts` / `bundle/server.mjs`（5ツール：`openWorldHint: false`） | ☑ PASS | `takumi_verify_case` / `takumi_verify_xml`（`issuer_entity_type` / `check_t_number` / `schematron` 対応） / `takumi_list_rules` / `takumi_get_evidence` / `takumi_compare_results`。`tool-input` XML再実行・SEP-1865（`ping` / `ui/resource-teardown` / `ui/update-model-context`）・自己終了タグ空白/外貨 `TaxCurrencyCode` ガードを反映 |
 | T17 | ワークスペース限定 Hooks | `scripts/hook-scope.mjs` / `tests/integration/hooks.test.ts` | ☑ PASS | 無関係なリポジトリではサイレント no-op。`takumi-loop` 本体またはオプトイン（`.takumi-loop.json` / `takumi.config.json` / `@sugukuru/takumi-loop` / `TAKUMI_HOOKS_SCOPE=all`）のみ有効 |
@@ -41,7 +41,7 @@
 | G2 | **本番DB・外部送信非接続** | 検証サーバーが本番 PostgreSQL・GEPS/GECS 実送信エンドポイント・freee/ASSEN 等に接続しないこと | ☑ 設計上非接続 |
 | G3 | **合成デモと実測の明示区別** | README / スキル / カードUI上で「合成デモ（`synthetic_demo`）」と「一次資料実測（ADR-0003）」を区別し、実送信・受領は未確認と明記していること | ☑ 実装済 |
 | G4 | **`git push` / main 反映の人間承認** | 差分レビュー完了後、人間の明示指示を得てから実行すること（エージェントによる無断実行禁止） | ☑ PASS（`PUBLIC` リポジトリ https://github.com/SUGUKURU-CO-LTD/takumi-loop ・Ruleset により `main` 直接 push 禁止＆別アカウント承認必須） |
-| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（`PUBLIC` 公開済）・連絡先 `info@sugu-kuru.co.jp` & 日英免責確定済・`rules/AGENTS.md` スコープ限定（`fdc5ee7`）反映済。残作業は `v0.6.1` PR マージ・`npm publish`・人間による公式フォーム（`https://forms.gle/2EX5RFYPoJe1UgxR9`）送信のみ | ⏳ フォーム送信待ち（`PUBLIC` 公開済） |
+| G5 | **外部公開・Marketplace 申請の人間承認** | リポジトリ可視性（`PUBLIC` 公開済）・連絡先 `info@sugu-kuru.co.jp` & 日英免責確定済・`rules/AGENTS.md` スコープ限定（`fdc5ee7`）反映済。残作業は `v0.6.2` PR マージ・`npm publish`・人間による公式フォーム（`https://forms.gle/2EX5RFYPoJe1UgxR9`）送信のみ | ⏳ フォーム送信待ち（`PUBLIC` 公開済） |
 | G6 | **`mcp-houjin-bangou` 修正PRの別リポジトリ起票判断** | [pr-draft-mcp-houjin-bangou.md](./pr-draft-mcp-houjin-bangou.md) を人間がレビューし、別リポジトリでPR起票・CI確認を行うこと | ☑ PR #188 **`MERGED`**（`214c7e5`）& PR #189 **`MERGED`**（`9aec104`、Option C 非破壊注記・4/4 CI `SUCCESS`） |
 
 ---

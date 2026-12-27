@@ -39089,7 +39089,7 @@ function listAvailableCasesSummary() {
 import { randomUUID } from "node:crypto";
 
 // core/version.ts
-var TAKUMI_VERSION = "0.6.1";
+var TAKUMI_VERSION = "0.6.2";
 
 // core/adapters/jp-t-number.ts
 var MAX_T_NUMBER_XML_BYTES = 1024 * 1024;
@@ -42271,7 +42271,7 @@ function formatReportAsText(report) {
 }
 
 // server/index.ts
-var PLUGIN_VERSION = "0.6.1";
+var PLUGIN_VERSION = "0.6.2";
 var UI_RESOURCE_URI = "ui://takumi-loop/result.html";
 function resolveUiHtmlPath() {
   const here = dirname(fileURLToPath(import.meta.url));

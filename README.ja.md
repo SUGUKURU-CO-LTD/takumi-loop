@@ -42,6 +42,7 @@ pnpm verify:all           # typecheck / lint / build / test / benchmark / mutate
 npm pack --dry-run        # 配布物許可リスト・隔離確認（evaluator/ .isolated/ tests/ reports/ 除外）
 
 # JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0 / --batch / IBT-031 T番号 / --schematron 対応・OpenPeppol公式9/9互換・Schematron公式18/18互換・合成17種）
+node dist/core/cli.js --version
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up
 node dist/core/cli.js verify --profile jp-invoice --batch examples/jp-invoice/xml --destination GEPS --format sarif
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/t-number-corp-checksum-fail.xml --destination PRIVATE_COMPANY --issuer-type corporation --format json
@@ -86,7 +87,8 @@ agy plugin disable takumi-loop
 
 ## ドキュメント
 
-- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.6.1`・構成図・実証結果・残作業）**
+- [docs/overview.md](./docs/overview.md) — **全体解説ガイド（`v0.6.2`・構成図・実証結果・残作業）**
+- [docs/enterprise-security-faq.md](./docs/enterprise-security-faq.md) — **情シス・法務審査向けセキュリティ FAQ（データ主権・SBOM・再現ビルド・免責）**
 - [docs/marketplace-submission.md](./docs/marketplace-submission.md) — **Google Marketplace 申請キット（英語審査手順・申告文）**
 - [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md) — **品質強化・UX改善・2段階マーケットプレイス展開提案（Antigravity → GCP）**
 - [PRIVACY.md](./PRIVACY.md) / [SECURITY.md](./SECURITY.md) — プライバシーポリシー・免責事項・セキュリティ方針
@@ -99,5 +101,5 @@ agy plugin disable takumi-loop
 - [docs/verification-log.md](./docs/verification-log.md) — 実行ログ・静的/実機検証マトリクス・未確認項目
 - [docs/multi-host-integration.md](./docs/multi-host-integration.md) — GitHub Actions / Claude Code / Codex / Cursor 連携ガイド
 - [docs/roadmap.md](./docs/roadmap.md) — 次フェーズ計画
-- [docs/human-handoff-prompts.md](./docs/human-handoff-prompts.md) — 残タスク4件（`DRP-330`〜`DRP-333`）向け補助エージェント指示書
+- [docs/human-handoff-prompts.md](./docs/human-handoff-prompts.md) — 残タスク向け補助エージェント指示書（人間実測・代表決裁項目）
 - [docs/adr/](./docs/adr/) — 設計判断記録（ADR）

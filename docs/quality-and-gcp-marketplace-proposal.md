@@ -1,8 +1,13 @@
 # Takumi Loop 品質強化・UX改善・2段階マーケットプレイス展開提案
 
 - **作成日**: 2026-12-24
-- **対象バージョン**: `v0.5.0` 以降（本書は**未実装の将来提案書**であり、現行の初期範囲・`main` 承認済み機能と混同しないこと）
-- **ガバナンス前提**: 公開情報・合成データのみを前提とし、S13（顧客支払意思確認・有償実証契約）前のクラウド基盤・課金開発・外部公開切替は行わない。
+- **対象バージョン**: `v0.5.0` 以降（Part 1 の大半は `v0.5.2`〜`v0.6.2` で実装完了済。下表の進捗と混同しないこと）
+- **ガバナンス前提**: 公開情報・合成データのみを前提とし、S13（顧客支払意思確認・有償実証契約）前のクラウド基盤・課金開発は行わない。
+
+> [!NOTE]
+> **実装進捗アップデート（`v0.6.2` 時点）**
+> - ✅ **実装済**: §1 Property-Based / Metamorphic テスト（ゼロ依存 3,150反復）、§2 Schematron オフライン整合検証器（OpenPeppol `1.1.3`/`1.2.0` 公式サンプル 18/18 PASS、CLI/MCP統合済）、§3 行/列位置追跡 & SARIF `physicalLocation.region`、§4 `JP-INV-05-T-NUMBER`（`RULE_SET_VERSION = 1.4.0` 正式昇格・CLI/MCP統合済）、§6 再現ビルド SHA-256 検証＆CycloneDX 1.5 SBOM（3-OS CI 組込済）
+> - ⏳ **将来検討 / 未実装**: 公式 Saxon/XSLT 1,000件差分オラクル、`<CreditNote>` 拡張、判定述語別変異ゲート `>= 85%`、npm SLSA Build Provenance 署名、Part 2 Side-Pane Audit Studio、Part 3 Stage 2（GCP Marketplace / BYOC Cloud Run）
 
 ---
 
@@ -71,7 +76,7 @@
 
 ```mermaid
 flowchart LR
-  S1["Stage 1（現在: v0.5.x）\nGoogle Antigravity Marketplace\nローカル stdio / ゼロ依存\nクラウド費 0円"]
+  S1["Stage 1（現在: v0.6.x）\nGoogle Antigravity Marketplace\nローカル stdio / ゼロ依存\nクラウド費 0円"]
   GATE{"S13 ゲート\n顧客支払意思確認・\n有償実証契約"}
   S2["Stage 2（S13通過後）\nGoogle Cloud Marketplace\n顧客VPC内 Cloud Run / Remote MCP\nIAM認証・GCP請求統合"]
 
@@ -80,7 +85,7 @@ flowchart LR
   GATE -->|"NO-GO / 保留"| S1
 ```
 
-### Stage 1（現在 — `v0.5.x`）: Google Antigravity Marketplace
+### Stage 1（現在 — `v0.6.x`）: Google Antigravity Marketplace
 - **形態**: ローカル `stdio` 実行・ゼロ依存単一バンドル（`bundle/server.mjs`）・インライン MCP Apps UI。
 - **インフラコスト**: **0円**（外部送信なし・テレメトリなし）。
 - **目的**: 開発者 / QA による導入障壁ゼロの試用拡大、`takumi_verify_xml` による実業務エッジケースのフィードバック獲得、**S10（社外デモ）/ S13（有償実証判断）の定性・定量証拠収集**。

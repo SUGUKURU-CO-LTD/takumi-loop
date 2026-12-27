@@ -22,6 +22,7 @@ pnpm test
 agy plugin validate --strict .
 
 # Run CLI verification (exit codes: 0=PASS, 1=FAIL, 2=REVIEW, 3=ERROR)
+node dist/core/cli.js --version
 pnpm cli verify --case inv01-gecs-with-geps-fail
 pnpm cli compare --baseline inv01-gecs-with-geps-fail --candidate inv01-gecs-fixed-pass
 node dist/core/cli.js verify --profile jp-invoice --input examples/jp-invoice/xml/geps-valid.xml --destination GEPS --expected-id 2026-00012345 --rounding round_half_up --format sarif
@@ -93,9 +94,10 @@ No API keys, no network calls, no file paths, and no build step are required —
 ## Documentation
 
 - Marketplace Submission Kit: [docs/marketplace-submission.md](./docs/marketplace-submission.md)
+- Enterprise Security & Legal Review FAQ (Japanese): [docs/enterprise-security-faq.md](./docs/enterprise-security-faq.md)
 - Privacy Policy & Disclaimer: [PRIVACY.md](./PRIVACY.md)
 - Security Policy: [SECURITY.md](./SECURITY.md)
-- Overview Guide (`v0.6.1`, Japanese): [docs/overview.md](./docs/overview.md)
+- Overview Guide (`v0.6.2`, Japanese): [docs/overview.md](./docs/overview.md)
 - Quality Roadmap & 2-Stage Marketplace Proposal (Antigravity → GCP, Japanese): [docs/quality-and-gcp-marketplace-proposal.md](./docs/quality-and-gcp-marketplace-proposal.md)
 - Changelog: [CHANGELOG.md](./CHANGELOG.md)
 - Japanese README: [README.ja.md](./README.ja.md)

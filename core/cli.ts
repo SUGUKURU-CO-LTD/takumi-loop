@@ -23,6 +23,7 @@ import {
   type JpPintXmlBatchReport,
 } from './engine/index.js';
 import { RULE_SET_VERSION } from './rules/index.js';
+import { TAKUMI_VERSION } from './version.js';
 import type { JpPintSpecVersion, ProcurementDestination } from './adapters/jp-invoice.js';
 import {
   verifyJpPintInvoiceXml,
@@ -50,9 +51,10 @@ function getArg(args: string[], flag: string): string | undefined {
 }
 
 function printUsage(): void {
-  console.log(`Takumi Loop（匠）決定論的検証CLI
+  console.log(`Takumi Loop（匠）v${TAKUMI_VERSION} 決定論的検証CLI
 
 使い方:
+  takumi --version | -v | version
   takumi verify --case <case_id> [--compare <case_id>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --input <invoice.xml> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--issuer-type corporation|individual_or_association|unspecified] [--check-t-number|--no-check-t-number] [--schematron] [--report <report.json>] [--format text|json|sarif]
   takumi verify --profile jp-invoice --batch <xml_dir> [--destination GEPS|GECS|PRIVATE_COMPANY|UNSPECIFIED] [--spec 1.1.3|1.2.0] [--rounding round_half_up|floor|ceil|unspecified] [--expected-id <ref>] [--issuer-type corporation|individual_or_association|unspecified] [--check-t-number|--no-check-t-number] [--schematron] [--report <report.json>] [--format text|json|sarif]
@@ -331,7 +333,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run Takumi Loop (advisory mode — does not block merge)
         id: takumi
-        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.6.1
+        uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.6.2
         with:
           profile: jp-invoice
           input: examples/jp-invoice/xml/geps-valid.xml
@@ -362,6 +364,11 @@ function main(): void {
 
   if (!cmd || cmd === '--help' || cmd === '-h') {
     printUsage();
+    process.exit(0);
+  }
+
+  if (cmd === '--version' || cmd === '-v' || cmd === 'version') {
+    console.log(TAKUMI_VERSION);
     process.exit(0);
   }
 

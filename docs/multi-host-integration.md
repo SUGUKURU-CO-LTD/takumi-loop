@@ -25,12 +25,27 @@ node dist/core/cli.js verify --case inv01-gecs-with-geps-fail --compare inv01-ge
 # 自社インボイスMCPの合成/匿名NDJSON検証
 node dist/core/cli.js verify --profile jp-issuer --input observed.ndjson --report report.json
 
-# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・SARIF 2.1.0対応）
+# Takumi Loop（匠）CLI バージョン確認
+node dist/core/cli.js --version
+
+# JP PINT UBL 2.1 実XML検証（ゼロ依存・XXE拒否・送信先は独立指定・IBT-031 T番号自動検査・SARIF 2.1.0対応）
 node dist/core/cli.js verify --profile jp-invoice \
   --input examples/jp-invoice/xml/geps-valid.xml \
   --destination GEPS \
   --expected-id 2026-00012345 \
   --rounding round_half_up \
+  --format sarif
+
+# 売り手 T番号（法人指定で Mod-9 不一致を FAIL 検出、未指定なら REVIEW）& Schematron 併走
+node dist/core/cli.js verify --profile jp-invoice \
+  --input examples/jp-invoice/xml/t-number-corp-checksum-fail.xml \
+  --destination PRIVATE_COMPANY \
+  --issuer-type corporation \
+  --format json
+
+# OpenPeppol JP PINT Schematron 独立プロファイル（1.1.3 / 1.2.0）
+node dist/core/cli.js verify --profile jp-pint-schematron \
+  --input examples/jp-invoice/xml/peppol-schematron-full-valid.xml \
   --format sarif
 
 # 複数 XML 一括検証（--batch <xml_dir>・空/不存在は ERROR(3)）
@@ -45,7 +60,7 @@ node dist/core/cli.js init --host cursor --dry-run
 node dist/core/cli.js init --host claude --dry-run
 node dist/core/cli.js init --host github-actions --dry-run
 
-# 全13規則の根拠URL鮮度・到達性チェック（--offline-dry-run はネットワーク0回）
+# 全14規則（19ユニークURL）の根拠URL鮮度・到達性チェック（--offline-dry-run はネットワーク0回）
 pnpm check:sources
 ```
 
@@ -55,15 +70,19 @@ pnpm check:sources
 ```yaml
 - name: Run Takumi Loop (advisory mode — does not block merge)
   id: takumi
-  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.5.1
+  uses: SUGUKURU-CO-LTD/takumi-loop/.github/actions/takumi-verify@v0.6.2
   with:
     profile: jp-invoice
+    # profile: jp-pint-schematron も指定可
     # input と batch はどちらか一方のみ指定（両方指定は ERROR / exit 3）
     input: examples/jp-invoice/xml/geps-valid.xml
     # batch: examples/jp-invoice/xml
     destination: GEPS
     expected-id: "2026-00012345"
     rounding: round_half_up
+    # issuer-type: corporation # corporation | individual_or_association | unspecified
+    # check-t-number: "false"
+    # schematron: "false"
     sarif: "true"
     mode: advisory
 
@@ -90,11 +109,12 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
   "mcpServers": {
     "takumi-loop": {
       "command": "node",
-      "args": ["/path/to/takumi-loop/dist/server/index.js"]
+      "args": ["/path/to/takumi-loop/bundle/server.mjs"]
     }
   }
 }
 ```
+（※`bundle/server.mjs` は `node_modules/` 不要のゼロ依存単一バンドルです。開発時は `dist/server/index.js` も利用できます。）
 
 ### UI 非対応クライアントでのフォールバック
 - 全5ツール（`takumi_verify_case`, `takumi_verify_xml`, `takumi_list_rules`, `takumi_get_evidence`, `takumi_compare_results`）は MCP Apps の `_meta.ui.resourceUri` と同時に **プレーンテキスト `content`** および **`structuredContent`** を返却します。
@@ -113,13 +133,13 @@ MCP Server エントリポイントは標準の stdio トランスポートを�
 - いずれのホストでも通常フックは実行異常時に fail-open となり得るため、**フック単独を安全性の保証にせず**、CI の決定論的 CLI 検証を最終ゲートとして併用してください。
 
 ### クロスホスト自動回帰テスト
-- `tests/integration/cli-cross-host.test.ts` にて、`node --preserve-symlinks dist/server/index.js` での MCP `initialize`（4ツール・13規則）、CLI `verify-all`（22ケース・`v1.3.0`）、`list-rules`（13規則・SHA-256検証）、`get-evidence`（`JP-ISSUER-07-FUTURE-REG`）、および `JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`）をサブプロセス検証済みです。
+- `tests/integration/cli-cross-host.test.ts` にて、`node --preserve-symlinks dist/server/index.js` での MCP `initialize`（5ツール・14規則）、隔離一時ディレクトリでの `bundle/server.mjs` 起動（`node_modules/` / `dist/` なし）、CLI `verify-all`（22ケース・`v1.4.0`）、`list-rules`（14規則・SHA-256検証）、`get-evidence`（`JP-ISSUER-07-FUTURE-REG` / `JP-INV-05-T-NUMBER`）、および `JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`）をサブプロセス検証済みです。
 
 ## 3. 検証済み範囲と未検証範囲
 
 | ホスト | 状態 | 備考 |
 |---|---|---|
-| Google Antigravity（CLI + Electron チャットUI） | **PASS**（GUI・CLI 1.5.9 ネイティブ Hooks Round-2 確認済 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK / Hooks 3種実発火（※`overwriteResult` 直接注入は CLI v1.5.22+ / App v2.38.0+） |
-| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #16 Run `51568453287`） | `macos-latest`（27s）/ `ubuntu-latest`（35s）/ `windows-latest`（1m5s）全3 OS 合格 |
-| Cursor（Windows x64 GUI `3.34.8`） | **PASS**（2026-12-25 実機チャット確認済 / `DRP-332`） | ローカル stdio MCP（`dist/server/index.js`）経由で `takumi_verify_case`（`inv01-gecs-with-geps-fail` → `FAIL`, `run-1798132487797-57abb33b`）および `takumi_compare_results`（`FAIL → PASS`, `run-1798132489757-511e0306`）のテキストフォールバック・公式根拠・未検証範囲出力を確認 |
+| Google Antigravity（CLI + Electron チャットUI） | **PASS**（GUI・CLI 1.5.9 ネイティブ Hooks Round-2 確認済 / [ADR-0006](./adr/0006-antigravity-native-hooks-payload-contract.md)） | `agy plugin validate --strict .` / `install .` / `takumi_verify_case` 5ケース実実行 / カード目視OK / Hooks 3種実発火（※`PostToolUse` `overwriteResult` 直接注入はホスト依存 **`UNVERIFIED`**） |
+| Node.js CLI / GitHub Actions 3-OS マトリクス | **PASS**（PR #31 Run `52137872311` ほか全リリース） | `macos-latest` / `ubuntu-latest` / `windows-latest` 全3 OS 合格（再現ビルド＆CycloneDX 1.5 SBOM 検証組込済） |
+| Cursor（Windows x64 GUI `3.34.8`） | **PASS**（2026-12-25 実機チャット確認済） | ローカル stdio MCP 経由で `takumi_verify_case`（`inv01-gecs-with-geps-fail` → `FAIL`）および `takumi_compare_results`（`FAIL → PASS`）のテキストフォールバック・公式根拠・未検証範囲出力を確認 |
 | Claude Code / Codex / macOS native `agy` GUI | **`UNVERIFIED`** | stdio MCP・テキストフォールバックは標準契約準拠。各ホスト実機UIでの接続試験は未実施 |

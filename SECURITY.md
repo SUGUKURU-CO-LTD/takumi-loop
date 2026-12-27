@@ -22,6 +22,10 @@
    - Standard hooks may fail open on runtime errors or timeouts; safety guarantees never rely on hooks alone.
 6. **Sandboxed Inline UI**
    - `ui://takumi-loop/result.html` is a single self-contained HTML file with no external scripts, strict empty CSP domains, XSS-safe DOM text insertion, and `https://`-only link checks.
+7. **Supply-Chain Integrity (Reproducible Bundle & CycloneDX 1.5 SBOM)**
+   - `scripts/verify-reproducible-bundle.mjs` builds `bundle/server.mjs` and `bundle/ui/result.html` twice and asserts byte-for-byte SHA-256 equality and zero `evaluator/` references (enforced in 3-OS GitHub Actions CI).
+   - `scripts/generate-sbom.mjs --check` validates a zero-dependency **CycloneDX 1.5** JSON SBOM covering all runtime npm dependencies and distributable bundle SHA-256 digests (enforced in 3-OS GitHub Actions CI).
+   - `tests/contract/enterprise-security.test.ts` guards against outbound network / process-exec APIs (`http`/`https`/`net`/`tls`/`child_process`/`fetch`) inside `bundle/server.mjs` and verifies `npm pack` allowlist/exclusion boundaries (`.cursor-plugin/` included; `evaluator/`, `tests/`, `.isolated/`, `reports/` excluded).
 
 ## Reporting a Vulnerability / 脆弱性の報告
 

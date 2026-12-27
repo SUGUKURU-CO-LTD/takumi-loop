@@ -5,6 +5,18 @@ All notable changes to **Takumi Loop（匠 / `takumi-loop`）** will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.2] - 2026-12-28
+
+### Added
+- **CLI version flags**: added `takumi --version`, `-v`, and `version` subcommands returning `TAKUMI_VERSION` (`0.6.2`), and displayed the version in `printUsage()`.
+- **npm registry metadata & subpath exports** (`package.json`): added `homepage`, `repository`, `bugs`, `keywords`, `./adapters/jp-t-number`, and `./version` exports (verified by `tests/unit/plugin-manifests.test.ts`).
+- **Pre-Marketplace security & documentation modernization**: added reproducible bundle / CycloneDX 1.5 SBOM / zero-network contract details to `SECURITY.md`, updated `PRIVACY.md` to 19 citation URLs (`RULE_SET_VERSION = 1.4.0`), linked `docs/enterprise-security-faq.md` from `README.md` and `README.ja.md`, and modernized `docs/marketplace-submission.md`, `docs/multi-host-integration.md`, `docs/architecture.md`, `docs/threat-model.md`, `docs/verification-log.md`, and `docs/quality-and-gcp-marketplace-proposal.md`.
+
+### Changed
+- Aligned product version strings to `0.6.2` across `core/version.ts`, `package.json`, `plugin.json`, `.cursor-plugin/plugin.json`, `server/index.ts`, `server/ui/result.html`, `core/cli.ts` (`@v0.6.2`), `scripts/check-sources.mjs`, and contract/unit assertions.
+- Updated `plugin.json` and `.cursor-plugin/plugin.json` descriptions to highlight `JP PINT 1.1.3/1.2.0`, `IBT-031` T-number Mod-9, and Schematron conformance.
+- Removed internal tracking identifiers and internal review shorthand from public-facing documentation (`CHANGELOG.md`, `README.ja.md`, `docs/`).
+
 ## [0.6.1] - 2026-12-28
 
 ### Added
@@ -35,9 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.5.2] - 2026-12-27
 
 ### Added
-- **CI Action dogfooding** (PR #25 / `DRP-333`): added `takumi-verify` Composite Action advisory + SARIF step to `.github/workflows/ci.yml`.
-- **Live Cursor Windows GUI verification** (PR #26 / `DRP-332`): recorded Cursor `3.34.8` Windows x64 GUI MCP verification (`takumi_verify_case` FAIL + `takumi_compare_results` FAIL → PASS text fallback) in `docs/multi-host-integration.md` and `docs/verification-log.md`.
-- **Cursor plugin manifest** (PR #27 / `DRP-336`): added `.cursor-plugin/plugin.json` and `.cursor-plugin/mcp.json` alongside `agy plugin validate --strict` and manifest parity unit tests (`tests/unit/plugin-manifests.test.ts`).
+- **CI Action dogfooding** (PR #25): added `takumi-verify` Composite Action advisory + SARIF step to `.github/workflows/ci.yml`.
+- **Live Cursor Windows GUI verification** (PR #26): recorded Cursor `3.34.8` Windows x64 GUI MCP verification (`takumi_verify_case` FAIL + `takumi_compare_results` FAIL → PASS text fallback) in `docs/multi-host-integration.md` and `docs/verification-log.md`.
+- **Cursor plugin manifest** (PR #27): added `.cursor-plugin/plugin.json` and `.cursor-plugin/mcp.json` alongside `agy plugin validate --strict` and manifest parity unit tests (`tests/unit/plugin-manifests.test.ts`).
 - **Hex-Seal brand logo** (PR #28): modernized `assets/logo.svg` to the Hex-Seal (Takumi) liquid-glass icon.
 - **Supply-chain integrity & enterprise security suite**:
   - `scripts/generate-sbom.mjs` (`pnpm sbom`): zero-dependency **CycloneDX 1.5** JSON SBOM generator & `--check` validator covering runtime npm dependencies (`@modelcontextprotocol/ext-apps`, `@modelcontextprotocol/sdk`, `zod` + transitive deps) and SHA-256 digests of `bundle/server.mjs` and `bundle/ui/result.html`.
