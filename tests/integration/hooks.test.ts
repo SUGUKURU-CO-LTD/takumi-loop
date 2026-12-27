@@ -404,6 +404,7 @@ describe('Antigravity Hooks contract (exit code 0 + JSON response)', () => {
     expect(postNoResult.json.systemMessage).toContain('JP-INV-02-ROUNDING');
     expect(postNoResult.json.systemMessage).toContain('JP-INV-03-PINT-120');
     expect(postNoResult.json.systemMessage).toContain('JP-INV-04-TEMP-1PCT');
+    expect(postNoResult.json.systemMessage).toContain('JP-INV-05-T-NUMBER');
     expect(postNoResult.json.overwriteResult).toBeUndefined();
 
     const postWithResult = runHook(

@@ -54,6 +54,13 @@ jobs:
 
       - name: Run domain-specific mutation tests
         run: pnpm mutate:domain
+
+      - name: Verify reproducible zero-dependency bundle
+        run: node scripts/verify-reproducible-bundle.mjs
+
+      - name: Verify CycloneDX 1.5 SBOM integrity
+        run: node scripts/generate-sbom.mjs --check
+
       - name: Dogfood takumi-verify Composite Action (advisory + SARIF)
         id: takumi_dogfood
         uses: ./.github/actions/takumi-verify
