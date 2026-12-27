@@ -628,4 +628,13 @@ describe('CLI JP PINT XML verification & takumi init', () => {
     ]);
     expect(invalidIssuerType.status).toBe(3);
   });
+
+  it('prints current package version for --version, -v, and version', () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
+    for (const flag of ['--version', '-v', 'version']) {
+      const res = runCli([flag]);
+      expect(res.status).toBe(0);
+      expect(res.stdout.trim()).toBe(pkg.version);
+    }
+  });
 });

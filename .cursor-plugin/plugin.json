@@ -1,8 +1,8 @@
 {
   "name": "takumi-loop",
   "displayName": "Takumi Loop（匠）",
-  "version": "0.6.1",
-  "description": "Deterministic Japanese e-invoice (JP PINT / GEPS / GECS) & NTA tax-issuer verifier with official citations and zero LLM calls in verdict execution.",
+  "version": "0.6.2",
+  "description": "Deterministic Japanese e-invoice (JP PINT 1.1.3/1.2.0, IBT-031 T-number Mod-9, Schematron, GEPS/GECS) & NTA tax-issuer verifier with official citations and zero LLM calls in verdict execution.",
   "author": {
     "name": "SUGUKURU Co., Ltd.",
     "url": "https://sugu-kuru.co.jp"

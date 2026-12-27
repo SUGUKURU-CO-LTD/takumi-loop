@@ -9,8 +9,8 @@
 | TypeScript 型検査 | `pnpm typecheck` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `evaluator`） |
 | ESLint | `pnpm lint` | 静的 | PASS | エラー0件（`core`, `server`, `tests`, `scripts`, `evaluator`） |
 | Build | `pnpm build` | 静的 | PASS | `dist/` 生成成功（`evaluator/` はビルド成果物から除外） |
-| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | 12ファイル / 110テスト全件合格（`takumi_verify_xml`・スコープ制限フック・ゼロ依存バンドル起動含む） |
-| MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 4ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否 |
+| Unit / Integration / Contract / Acceptance / Regression | `pnpm test` | 自動実行 | PASS | **`v0.6.2` 時点 17ファイル / 178テスト全件合格**（`takumi_verify_xml` での `JP-INV-05-T-NUMBER` / Schematron 統合・メタモルフィック 3,150反復・再現ビルド・CycloneDX 1.5 SBOM・`npm pack` 契約・CLI `--version`・スコープ制限フック含む） |
+| MCP Contract（実stdio） | `tests/contract/mcp-contract.test.ts` | 結合 | PASS | 5ツール公開、`ui://takumi-loop/result.html` MIME/CSP、任意パス/期待値注入拒否、`JP-INV-05-T-NUMBER`・`schematron: true` 検証 |
 | MCP Apps UI ランタイム実行 | `tests/contract/ui-runtime.test.ts` | 結合（DOMハーネス） | PASS | `ui/initialize` (`2026-01-26`, `appCapabilities: {}`)、全13必須項目表示、`https://` 以外遮断、XSS非展開、`修正例を比較` FAIL→PASS 遷移、`host-context-changed`、`tool-cancelled`、RPCエラー復帰（※実ブラウザ/Antigravity App描画とは区別） |
 | Hooks 異常系・境界 | `tests/integration/hooks.test.ts` | 結合 | PASS | 保護ファイル書込拒否、テスト弱体化拒否、`mv`/`Move-Item`/`Rename-Item`/`Clear-Content`/`truncate`/リダイレクト拒否、`TAKUMI_HOOKS_DISABLED=1` 全3フック、タイムアウト強制終了確認、欠落スクリプト確認 |
 | 自社MCP 読み取り専用プローブ | `tests/integration/mcp-houjin-bangou-probe.test.ts` | 静的プローブ | PASS | Section 10 優先6ファイル確認完了、`.isolated/mcp-houjin-bangou` 無変更 |
@@ -20,7 +20,7 @@
 | ドメイン固有変異 | `pnpm mutate:domain` | 自動実行 | PASS | 7/7 killed + 等価1件、survived 0 / error 0 |
 | StrykerJS 拡張ミューテーション | `pnpm mutate:stryker` | 自動実行 | PASS | 5ファイル 2,447変異（1,519 killed / 2 timeout / 894 survived / 32 no cov / 0 error、**62.16%**、全5ファイル `logicNoCov = 0`、UBL 2.1 互換拡張後、詳細: [benchmark.md](./benchmark.md)） |
 | OpenPeppol 公式 JP PINT サンプル XML ライブ検証 | 一時展開 (`resources.zip`) → `verifyJpPintInvoiceXml` | 実データ一時検証 | PASS | **9 / 9 件 `PASS`（exit `0`、`recognized_pint_jp_profile: true`、誤FAIL/誤ERROR 0件）**。一時展開ディレクトリ即削除・非同梱 |
-| 根拠URL鮮度監視（`scripts/check-sources.mjs`） | `pnpm check:sources` | オンライン監視 | PASS | 全13規則のユニークURL **17 / 17 件 HTTP `200`（`all_ok: true`、`failed_count: 0`）** |
+| 根拠URL鮮度監視（`scripts/check-sources.mjs`） | `pnpm check:sources` | オンライン監視 | PASS | 全14規則（`RULE_SET_VERSION = 1.4.0`）のユニークURL **19 / 19 件 HTTP `200`（`all_ok: true`、`failed_count: 0`）** |
 | 導入済みプラグイン v1.2.0 同期・実機検証 | `pnpm build` / `test` / `agy plugin validate --strict` / `node --preserve-symlinks` | 実機・CLI | PASS | `C:\Users\USER\.gemini\config\plugins\takumi-loop` で 62/62 合格・Validation passed・`takumi_list_rules` 12規則応答確認 |
 | Antigravity プラグインローカル導入 | `agy plugin install .` / `agy plugin list` | 実CLI | PASS | `takumi-loop (enabled, 0.3.0)` を `C:\Users\USER\.gemini\config\plugins\takumi-loop` に導入・再同期（2 skills / 2 agents / 1 rule / 1 MCP server / 3 hooks） |
 | MCP Apps UI 実機検証（Chrome + 実 stdio MCP） | ホストブリッジ `dist/server/index.js` | 実ブラウザ | PASS | 全6項目合格（`FAIL` Light / `修正例を比較`→`FAIL → PASS` / Dark Mode / `JP-ISSUER-03-FUTURE-EXPIRE v1.1.0` 実不具合 `FAIL` / `380x800` 横溢れなし）。JSエラー0件（ホスト側 `favicon.ico` 404のみ）。380px時の微細課題: バッジ2行折返し・`<select>` 省略・iframe高さ未再通知 |
@@ -31,11 +31,11 @@
 | PR #2 / PR #3 / PR #4 / PR #5 マージ（`main` = `ff94cd9`） | `gh pr view 2..5` | GitHub | **MERGED** | クロスホスト Hooks・`v1.3.0` 同期・StrykerJS 境界補強（59.86%）・3-OS CI マトリクス・構造工数比較 |
 | GitHub Actions 3-OS CI（PR #5 & `main` push） | Run `51526989771` / `51527326033` | GitHub Actions | **PASS** | `macos-latest`（24s）/ `ubuntu-latest`（41s）/ `windows-latest`（1m38s）全3 OS 合格 |
 | 構造工数比較スクリプト | `pnpm benchmark:effort` | 自動実行 | **PASS** | 反映面数 0 vs 4、欠陥 10/12 vs 12/12、`REVIEW` 0/4 vs 4/4（人間実作業時間は `UNVERIFIED`） |
-| Cursor GUI 実機 MCP 接続確認（Windows x64 `3.34.8`） | `takumi_verify_case` / `takumi_compare_results` | 実機GUI（Windows） | **PASS** | Cursor `3.34.8`（`c46d33c7`）で `inv01-gecs-with-geps-fail`（`FAIL`, `run-1798132487797-57abb33b`）および `takumi_compare_results`（`FAIL → PASS`, `run-1798132489757-511e0306`）のテキストフォールバック・公式根拠・未検証範囲出力を実測確認（2026-12-25 / `DRP-332`） |
+| Cursor GUI 実機 MCP 接続確認（Windows x64 `3.34.8`） | `takumi_verify_case` / `takumi_compare_results` | 実機GUI（Windows） | **PASS** | Cursor `3.34.8`（`c46d33c7`）で `inv01-gecs-with-geps-fail`（`FAIL`, `run-1798132487797-57abb33b`）および `takumi_compare_results`（`FAIL → PASS`, `run-1798132489757-511e0306`）のテキストフォールバック・公式根拠・未検証範囲出力を実測確認（2026-12-25） |
 | `mcp-houjin-bangou` Option C PR #189 マージ | `gh pr view 189` | GitHub | **MERGED** | https://github.com/SUGUKURU-CO-LTD/mcp-houjin-bangou/pull/189 （`9aec104`、4/4 CI `SUCCESS`：`test` / `analyze` / `CodeQL` / `dependency-review`） |
 | `v0.2.0` JP PINT XML & `takumi init` & Composite Action | `pnpm verify:all` | 自動実行 | **PASS** | ゼロ依存 XXE 安全パーサー（`core/adapters/jp-pint-xml.ts`）、合成 XML 6種、`takumi init` 上書き拒否、`.github/actions/takumi-verify/action.yml`（既定 `advisory`）、S8/D10 判定書・S9 デモ台本整備 |
 | Windows プラグイン無効化・再有効化・厳格検証 | `agy plugin disable` → `enable` → `validate --strict` | 実CLI（Windows） | **PASS** | `disabled` → `enabled` 復元確認、`Validation passed`（exit 0） |
-| クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（4ツール・13規則）、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
+| クロスホスト Hooks / サブプロセス検証 | `tests/integration/hooks.test.ts` & `cli-cross-host.test.ts` | 結合 | PASS | `TAKUMI_HOOK_HOST=claude` 3フック応答、`--preserve-symlinks` MCP 起動（5ツール・14規則）、隔離 `bundle/server.mjs` 起動、CLI `verify-all`（22ケース）・`JP-ISSUER-07` NDJSON 終了コード（`2`/`1`/`0`） |
 | 隔離リポジトリ無変更確認 | `git -C .isolated/mcp-houjin-bangou status --short` | 静的 | PASS | 差分0件（HEAD = `fd5775f77b81e796ca03457aa634472670284bd3`） |
 | 秘密情報スキャン | PowerShell regex scan | 静的 | PASS | 既知シークレット形式一致0件 |
 
@@ -84,7 +84,7 @@
 | 実際の GEPS / GECS への請求書送信・受付挙動 | `UNVERIFIED` | 指示により実送信は禁止（合成検証のみ） | 対象外（本プロジェクトは送信前検証に限定） |
 | 人間の実作業時間（導入工数・規則更新工数・2経路目適用30%削減実証） | `UNVERIFIED` | 自動ベンチマークでは人間工数を計測不可 | 同一公開仕様・同等担当条件での手動タイムトライアル実施 |
 | `mcp-houjin-bangou` 本番 PostgreSQL 数百万行および Web-API ライブ通信 | `UNVERIFIED` | 本番変更・外部通信禁止方針のため未接続 | 隔離検証DB構築時のみ実施 |
-| `git push` / main 反映 | **PASS（private）** | https://github.com/SUGUKURU-CO-LTD/takumi-loop へ初回 push 完了（`PRIVATE`）、`.github/workflows/ci.yml` 実行対象 | 完了（CI初回実行結果を監視・確認） |
+| `git push` / main 反映 | **PASS（`PUBLIC`）** | https://github.com/SUGUKURU-CO-LTD/takumi-loop （`PUBLIC` 公開済・PR #1〜#31 マージ済、`v0.6.1` Release 公開済、3-OS CI で再現ビルド＆CycloneDX 1.5 SBOM＆Action ドッグフーディング全件合格） | 完了（`v0.6.2` 整合 PR マージ後に `npm publish`・Marketplace 申請） |
 | `mcp-houjin-bangou` PR #188 反映 | **PASS（`MERGED`）** | 全4チェック（`test` / `CodeQL` / `analyze (javascript-typescript)` / `dependency-review`）SUCCESS でマージ済 | 完了（`JP-ISSUER-07` は別件） |
 
 ## 4. 未解決事項・次ステップ
@@ -92,4 +92,4 @@
 1. 2経路目適用・規則更新工数の手動タイムトライアル計測（[time-trial-protocol.md](./time-trial-protocol.md)）。
 2. `JP-ISSUER-07`（将来登録日309件）の `mcp-houjin-bangou` 側契約改訂判断（Option C 非破壊注記は PR #189 でマージ済、破壊的新ステータス案Aの要否のみ任意判断）。
 3. macOS native `agy` GUI および Claude Code / Codex 実機GUI接続試験（Cursor `3.34.8` Windows GUI は 2026-12-25 確認済、[multi-host-integration.md](./multi-host-integration.md)）。
-4. `.github/workflows/ci.yml` での `./.github/actions/takumi-verify` Action ドッグフーディング追記（導入済み `takumi-loop` `PreToolUse` フックが `.github/workflows/` を保護しているため、別の人間適用 CI PR で実施）。
+4. ~~`.github/workflows/ci.yml` での `./.github/actions/takumi-verify` Action ドッグフーディング追記~~ → **完了済（PR #25 で導入、3-OS CI 合格）**。

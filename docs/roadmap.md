@@ -33,9 +33,9 @@
   - ゼロビルド単一ファイル MCP バンドル（`bundle/server.mjs` + `bundle/ui/result.html`）＋macOS `realpathSync` 起動修正（**12ファイル・110テスト**）
   - 128×128 ロゴ・日英 `plugin.json`・`PRIVACY.md`・`SECURITY.md`・`docs/marketplace-submission.md`・英語審査ウォークスルー（公開切替・フォーム送信のみ人間決裁待ち）
 - **`v0.5.2` 品質・サプライチェーン・マルチホスト強化（PR #25〜#28 ＆ 本強化）**:
-  - `.github/workflows/ci.yml` での `takumi-verify` Composite Action ドッグフーディング（advisory + SARIF、PR #25 / `DRP-333`）
-  - Cursor `3.34.8` Windows x64 GUI 実機 MCP 接続確認（`takumi_verify_case` FAIL + `takumi_compare_results` FAIL → PASS、PR #26 / `DRP-332`）
-  - `.cursor-plugin/plugin.json` + `.cursor-plugin/mcp.json` 追加（PR #27 / `DRP-336`）および `package.json` `"files"` 同梱漏れ修正、`assets/logo.svg` Hex-Seal ロゴ刷新（PR #28）
+  - `.github/workflows/ci.yml` での `takumi-verify` Composite Action ドッグフーディング（advisory + SARIF、PR #25）
+  - Cursor `3.34.8` Windows x64 GUI 実機 MCP 接続確認（`takumi_verify_case` FAIL + `takumi_compare_results` FAIL → PASS、PR #26）
+  - `.cursor-plugin/plugin.json` + `.cursor-plugin/mcp.json` 追加（PR #27）および `package.json` `"files"` 同梱漏れ修正、`assets/logo.svg` Hex-Seal ロゴ刷新（PR #28）
   - ゼロ依存 **CycloneDX 1.5** SBOM 生成・検証（`scripts/generate-sbom.mjs`）、2回連続ビルドSHA-256再現検証（`scripts/verify-reproducible-bundle.mjs`）、ゼロ外部通信・`npm pack` 契約テスト（`tests/contract/enterprise-security.test.ts`）、情シス・法務審査向け FAQ（[enterprise-security-faq.md](./enterprise-security-faq.md)）
   - 並列強化: SARIF `0.5.2` 版整合・行/列 `region`・入力 XML `input_sha256`、オフライン `IBT-031` T番号検証＆ADR-0007、900+シード Metamorphic テスト
 - **`v0.6.0` 規則昇格・Hooks/証拠連携・CI サプライチェーン組込（2026-12-27）**:
@@ -45,11 +45,14 @@
 - **`v0.6.1` CLI / MCP / Action 統合（2026-12-28）**:
   - `JP-INV-05-T-NUMBER`（`IBT-031` 自動評価・`--issuer-type`・`--check-t-number`・行/列 `location`）および `jp-pint-schematron`（`--schematron` / 独立プロファイル `--profile jp-pint-schematron` / SARIF フォーマッター）を `takumi_verify_xml`・CLI・UI カード・Composite Action へ統合
   - 最小 XML スニペットとの後方互換性を維持し、`docs/release-checklist.md` の旧版表記・テスト件数を最新化
+- **`v0.6.2` 公開前最終整備（2026-12-28）**:
+  - CLI `--version` / `-v`、`package.json` npm メタデータ・サブパス export（`./adapters/jp-t-number`, `./version`）整備
+  - `PRIVACY.md` / `SECURITY.md` / `README*` / `docs/marketplace-submission.md` ほか全主要ドキュメントを `v0.6.2` へ最新化し、公開文書から内部管理番号・社内略語を除去
 
 ## 次フェーズ（人間確認・判断待ち）
 1. **人間による工数タイムトライアル（U4）**: 手順書・記録表および構造工数ベースライン（`pnpm benchmark:effort`）は [time-trial-protocol.md](./time-trial-protocol.md) に整備済み。人間実作業時間 `T_B` / `T_C` の実測のみ残置（※選択基準1は `mcp-houjin-bangou#188` で達成済）。
-2. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI および Cursor `3.34.8` Windows GUI（PR #26 / `DRP-332`）は合格済。macOS native `agy` GUI および Claude Code / Codex 実機UIでの接続確認は `UNVERIFIED`（[multi-host-integration.md](./multi-host-integration.md)）。
-3. **S9 レビュー・S10 壁承認判断**: [demo-draft.md](./demo-draft.md) の別担当照合・代表決裁後にのみ社外打診を実施。
+2. **他ホスト GUI 実機接続試験（U5）**: 3-OS CLI/CI および Cursor `3.34.8` Windows GUI（PR #26）は合格済。macOS native `agy` GUI および Claude Code / Codex 実機UIでの接続確認は `UNVERIFIED`（[multi-host-integration.md](./multi-host-integration.md)）。
+3. **S9 レビュー・S10 事前承認判断**: [demo-draft.md](./demo-draft.md) の別担当照合・代表決裁後にのみ社外打診を実施。
 
 ## 見送り項目（初期範囲外）
 Neo4j、Cloud Run隔離採点基盤、Confidential Space、Apigee、DuoDiscover、自動修復、常駐サイドカー、労務・入管・取適法の包括検証、Marketplace申請、課金機能。

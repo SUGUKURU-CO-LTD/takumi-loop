@@ -1,12 +1,37 @@
 {
   "name": "@sugukuru/takumi-loop",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "Takumi Loop (匠) — Antigravity native plugin & host-independent deterministic verification engine for Japanese statutory, public specification, and business logic rules.",
   "license": "Apache-2.0",
   "author": {
     "name": "SUGUKURU Co., Ltd.",
     "url": "https://sugu-kuru.co.jp"
   },
+  "homepage": "https://github.com/SUGUKURU-CO-LTD/takumi-loop#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SUGUKURU-CO-LTD/takumi-loop.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SUGUKURU-CO-LTD/takumi-loop/issues"
+  },
+  "keywords": [
+    "takumi-loop",
+    "mcp",
+    "mcp-apps",
+    "antigravity",
+    "cursor",
+    "japan",
+    "e-invoice",
+    "jp-pint",
+    "peppol",
+    "ubl",
+    "schematron",
+    "geps",
+    "gecs",
+    "nta",
+    "sarif"
+  ],
   "type": "module",
   "files": [
     "dist",
@@ -38,7 +63,9 @@
     "./adapters/jp-invoice": "./dist/core/adapters/jp-invoice.js",
     "./adapters/jp-pint-xml": "./dist/core/adapters/jp-pint-xml.js",
     "./adapters/jp-pint-schematron": "./dist/core/adapters/jp-pint-schematron.js",
-    "./adapters/jp-issuer": "./dist/core/adapters/jp-issuer.js"
+    "./adapters/jp-t-number": "./dist/core/adapters/jp-t-number.js",
+    "./adapters/jp-issuer": "./dist/core/adapters/jp-issuer.js",
+    "./version": "./dist/core/version.js"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -277,11 +277,11 @@ describe('SARIF 2.1.0 formatter', () => {
     expect(withoutUri.runs[0]?.results[0]?.locations).toBeUndefined();
   });
 
-  it('outputs semanticVersion 0.6.1 across all 5 formatters, input_sha256, and SARIF physicalLocation.region', () => {
+  it('outputs semanticVersion 0.6.2 across all 5 formatters, input_sha256, and SARIF physicalLocation.region', () => {
     const syntheticReport = runSyntheticVerification(['inv01-gecs-with-geps-fail']);
-    expect(syntheticReport.engine_version).toBe('0.6.1');
+    expect(syntheticReport.engine_version).toBe('0.6.2');
     const syntheticSarif = formatVerificationReportAsSarif(syntheticReport);
-    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(syntheticSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.2');
 
     const failXml = readFileSync(join(XML_DIR, 'gecs-with-geps-fail.xml'), 'utf8');
     const failReport = verifyJpPintInvoiceXml(failXml, {
@@ -289,7 +289,7 @@ describe('SARIF 2.1.0 formatter', () => {
       expected_id: '123456789',
     });
     const xmlSarif = formatXmlReportAsSarif(failReport, 'examples/jp-invoice/xml/gecs-with-geps-fail.xml');
-    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(xmlSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.2');
     expect(xmlSarif.runs[0]?.properties['input_sha256']).toBe(
       createHash('sha256').update(failXml, 'utf8').digest('hex'),
     );
@@ -320,7 +320,7 @@ describe('SARIF 2.1.0 formatter', () => {
       files: [{ file: 'examples/jp-invoice/xml/gecs-with-geps-fail.xml', report: failReport }],
       llm_calls: 0,
     });
-    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(batchSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.2');
     expect(batchSarif.runs[0]?.results[0]?.locations?.[0]?.physicalLocation.region).toMatchObject({
       startLine: 8,
       startColumn: 3,
@@ -334,7 +334,7 @@ describe('SARIF 2.1.0 formatter', () => {
       results: [],
       llm_calls: 0,
     });
-    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(issuerSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.2');
 
     // v0.6.1: T-number failure SARIF includes physicalLocation.region for IBT-031
     const tFailXml = readFileSync(join(XML_DIR, 't-number-corp-checksum-fail.xml'), 'utf8');
@@ -364,7 +364,7 @@ describe('SARIF 2.1.0 formatter', () => {
       'examples/jp-invoice/xml/broken-schematron.xml',
     );
     expect(schSarif.version).toBe('2.1.0');
-    expect(schSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.1');
+    expect(schSarif.runs[0]?.tool.driver.semanticVersion).toBe('0.6.2');
     expect(schSarif.runs[0]?.properties['input_sha256']).toBe(
       createHash('sha256').update(schBrokenXml, 'utf8').digest('hex'),
     );
