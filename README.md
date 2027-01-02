@@ -4,6 +4,8 @@
 
 Developed by **SUGUKURU Co., Ltd.**
 
+> **Maintenance status**: The rules reflect specifications as of December 2026. No further updates are planned. Check the latest official specifications before relying on a `PASS` result.
+
 Takumi Loop（匠）independently and deterministically verifies code outputs against Japanese statutory rules, public specifications (JP PINT, NTA), recipient-specific conditions (GEPS, GECS), and company settings — with zero LLM calls during scoring and full citation provenance.
 
 ## Quick Start
